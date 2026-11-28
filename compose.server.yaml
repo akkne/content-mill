@@ -45,6 +45,7 @@ services:
       S3_BUCKET: content-mill
       S3_ENDPOINT_URL: http://storage:8333
       S3_PUBLIC_ENDPOINT_URL: https://${MILL_DOMAIN:?}
+      MCP_PUBLIC_ORIGIN: https://${MILL_DOMAIN:?}
       HF_HOME: /var/cache/mill-whisper
       CONTENT_MILL_WHISPER_MODEL: ${CONTENT_MILL_WHISPER_MODEL:-small}
       OPENMOTION_URL: http://openmotion:4173
