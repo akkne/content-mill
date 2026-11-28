@@ -145,6 +145,10 @@ class Video:
                     )
                 if stage in ("edit", "reel_captions", "reel_plan"):
                     return {"edit": 55, "reel_captions": 60, "reel_plan": 65}[stage]
+                if stage == "reference_analysis" and self.settings.get(
+                    "speaker_source_id"
+                ):
+                    return 62
                 if stage == "reel_select":
                     return 35
                 return 5 + 50 * state.get("index", 0) // scene_count(self.settings)

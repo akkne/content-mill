@@ -126,7 +126,12 @@ def describe_video_error(error: BaseException, stage: str) -> dict:
         reason = HTTP_REASONS.get(error.status, "speech_unavailable")
     elif isinstance(error, subprocess.CalledProcessError):
         reason = "media_processing"
-    elif isinstance(error, RuntimeError) and stage in ("script", "edit", "storyboard"):
+    elif isinstance(error, RuntimeError) and stage in (
+        "script",
+        "edit",
+        "storyboard",
+        "reference_analysis",
+    ):
         reason = "model_failed"
     else:
         reason = "stage_failed"

@@ -13,8 +13,12 @@ from app.domain.video import Video
 from pydantic import ValidationError
 
 
-def test_source_recording_to_openmotion_resumes_without_resubmitting_layers():
+@pytest.mark.parametrize("reference_count", [0, 5])
+def test_source_recording_to_openmotion_resumes_without_resubmitting_layers(
+    reference_count,
+):
     recording = str(uuid4())
+    references = [str(uuid4()) for _ in range(reference_count)]
     video = Video(
         uuid4(),
         uuid4(),
@@ -25,7 +29,13 @@ def test_source_recording_to_openmotion_resumes_without_resubmitting_layers():
             "generated_overlays": True,
             "language": "English",
             "brief": "Space flight",
-            "sources": [],
+            "sources": [
+                {"id": recording, "name": "speaker.mp4", "format": "video/mp4"},
+                *(
+                    {"id": ref, "name": "design.png", "format": "image/png"}
+                    for ref in references
+                ),
+            ],
             "duration": 15,
             "reel_format": "reel-story",
             "production": {"stage": "reel_source", "files": {}},
@@ -47,6 +57,14 @@ def test_source_recording_to_openmotion_resumes_without_resubmitting_layers():
     media.motion_design.return_value = b"poster"
     frames, clips, motion, model, preview = (MagicMock() for _ in range(5))
     preview.render.return_value = b"preview"
+    preview.reference_frames.return_value = [(0, b"preview")]
+    model.generate_storyboard.return_value = json.dumps(
+        {
+            "appearance": "Blue paper",
+            "observed_motion": None,
+            "script_application": "Rotate the planet on Sentence 1.",
+        }
+    )
     score = json.dumps(
         {
             "layers": [
@@ -68,6 +86,7 @@ def test_source_recording_to_openmotion_resumes_without_resubmitting_layers():
         json.dumps(
             {
                 "art_direction": "Blue paper",
+                "design_reference_ids": references[-1:],
                 "overlays": [
                     {
                         "first": i,
@@ -101,13 +120,18 @@ def test_source_recording_to_openmotion_resumes_without_resubmitting_layers():
         motion=motion,
         describe_error=lambda *_: {},
     )
-    producer.read = lambda project, version: ("video/mp4", b"original")
+    producer.read = lambda project, version: (
+        "video/mp4" if version == recording else "image/png",
+        b"original",
+    )
     artifacts = {}
     producer.artifact = lambda _, name: artifacts[name]
     for _ in range(30):
         files, _ = producer.step(video)
         artifacts.update((name, body) for name, _, _, body in files)
-        video.settings["production"]["files"].update({name: {} for name, *_ in files})
+        video.settings["production"]["files"].update(
+            {name: {"version": name} for name, *_ in files}
+        )
         if video.status == "ready":
             break
     assert video.status == "ready" and artifacts["final.mp4"] == b"mp4"
@@ -126,6 +150,16 @@ def test_source_recording_to_openmotion_resumes_without_resubmitting_layers():
     ]
     assert json.loads(artifacts["captions.json"])[1]["text"] == "Sentence 1."
     assert "Sentence 7." in video.script
+    reviews = [
+        json.loads(call.args[1]) for call in model.generate_storyboard.call_args_list
+    ]
+    assert [r["source"]["id"] for r in reviews] == references
+    assert all(r["script"] == video.script for r in reviews)
+    plan_request = json.loads(model.generate.call_args.args[1])
+    assert [
+        n["version_id"] for n in plan_request.get("reference_analysis", [])
+    ] == references
+    assert plan_request["design_reference_choices_in_image_order"] == references[:4]
 
 
 @pytest.mark.parametrize("ranges", [[(0, 1)], [(1, 2), (2, 3)], [(1, 8)]])

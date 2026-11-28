@@ -15,13 +15,20 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from app.application.agents.ports import PreviewRenderer
 from app.application.knowledge.ports import DocumentStore
 from app.application.knowledge.seed_documents import create_entry
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.scripts.jobs import ScriptModel
 from app.application.videos.cast import avatar_references, validate_cast_scene
 from app.application.videos.reel_media import ReelMedia
+from app.application.videos.references import (
+    ANALYZE,
+    APPLY,
+    ReferenceNotes,
+    ReferencePreview,
+    reference_filename,
+    visual_references,
+)
 from app.application.videos.spoken_script import matches_script
 from app.application.videos.style_guide import GuideReader, attach_style_guide
 from app.domain.knowledge import ExampleEntry
@@ -425,7 +432,7 @@ class VideoProduction:
         frames: FrameGenerator,
         clips: ClipGenerator,
         editor: VideoEditor,
-        preview: PreviewRenderer,
+        preview: ReferencePreview,
         speech: CastSpeech | None = None,
         *,
         missing_model_error: str = "codex_unavailable",
@@ -482,6 +489,7 @@ class VideoProduction:
         try:
             with ExitStack() as stack:
                 if state["stage"] in {
+                    "reference_analysis",
                     "storyboard",
                     "reel_source",
                     "reel_select",
@@ -683,6 +691,8 @@ class VideoProduction:
             from app.application.videos.reel import ReelEdit
 
             return ReelEdit(self, video).step()
+        if stage == "reference_analysis":
+            return self.analyze_reference(video)
         if stage == "storyboard":
             return self.storyboard(video)
 
@@ -1095,6 +1105,89 @@ class VideoProduction:
         files = video.settings["production"]["files"]
         return self.read(video.project_id, files[name]["version"])[1]
 
+    @staticmethod
+    def copy_input(inputs: dict, source: dict, fmt: str, data: bytes):
+        name = f"input-{len(inputs) + 1:03}-{source['name'][:140]}"
+        kind = "document" if fmt in {"markdown", "plain"} else fmt.split("/")[0]
+        inputs[source["id"]] = name
+        return (
+            name,
+            kind if kind in {"document", "video", "audio", "image"} else "file",
+            fmt,
+            data,
+        )
+
+    def reference_notes(self, video: Video) -> list[dict]:
+        files = video.settings["production"].get("files", {})
+        return [
+            json.loads(self.artifact(video, name))
+            for source in visual_references(video.settings)
+            if (name := reference_filename(source["id"])) in files
+        ]
+
+    def analyze_reference(self, video: Video):
+        settings = video.settings
+        state = settings["production"]
+        pending = [
+            source
+            for source in visual_references(settings)
+            if reference_filename(source["id"]) not in state.get("files", {})
+        ]
+        following = "reel_plan" if settings.get("speaker_source_id") else "storyboard"
+        if not pending:
+            state["stage"] = following
+            return [], 0
+        source = pending[0]
+        version = source["id"]
+        inputs = state.setdefault("inputs", {})
+        files = []
+        if version in inputs:
+            fmt = source["format"]
+            data = self.artifact(video, inputs[version])
+        else:
+            fmt, data = self.read(video.project_id, version)
+            files.append(self.copy_input(inputs, source, fmt, data))
+        samples = self.preview.reference_frames(data, fmt)
+        payload = {
+            "source": source,
+            "sample_times_ms": [time for time, _ in samples]
+            if fmt.startswith("video/")
+            else [],
+            "brief": settings["brief"],
+            "script": video.script,
+            "language": settings["language"],
+            "editing_direction": editing_direction(settings),
+            "product_photo": version == settings.get("product_photo_id"),
+            "cast_roles": [
+                {"name": c["display_name"], "role": f["role"]}
+                for c in settings.get("characters", [])
+                for f in c["files"]
+                if f["version_id"] == version
+            ],
+        }
+        notes = model_json(
+            self.model.generate_storyboard,
+            ReferenceNotes,
+            ANALYZE,
+            payload,
+            [base64.b64encode(image).decode() for _, image in samples],
+            [(version, fmt, data)],
+        )
+        files.append(
+            document(
+                reference_filename(version),
+                {
+                    "version_id": version,
+                    "name": source["name"],
+                    "sample_times_ms": payload["sample_times_ms"],
+                    **notes.model_dump(),
+                },
+            )
+        )
+        if len(pending) == 1:
+            state["stage"] = following
+        return files, 0
+
     def storyboard(self, video: Video):
         state = video.settings["production"]
         duration = video.settings["duration"]
@@ -1139,19 +1232,7 @@ class VideoProduction:
                 else video.project_id,
                 source["id"],
             )
-            name = f"input-{len(inputs) + 1:03}-{source['name'][:140]}"
-            kind = {"markdown": "document", "plain": "document"}.get(
-                fmt, fmt.split("/")[0]
-            )
-            inputs[source["id"]] = name
-            return [
-                (
-                    name,
-                    kind if kind in {"document", "video", "audio", "image"} else "file",
-                    fmt,
-                    data,
-                )
-            ], 0
+            return [self.copy_input(inputs, source, fmt, data)], 0
         with self.work() as work:
             context = asdict(work.repository.context(video.project_id))
         materials, previews, visuals = [], [], set()
@@ -1209,6 +1290,9 @@ class VideoProduction:
             )
 
         directions = PLAN
+        if notes := self.reference_notes(video):
+            payload["reference_analysis"] = notes
+            directions += " " + APPLY
         if video.settings.get("short_shots"):
             directions += (
                 " "
