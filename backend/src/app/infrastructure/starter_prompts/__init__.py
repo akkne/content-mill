@@ -5,6 +5,7 @@ from app.domain.knowledge import ExampleEntry
 
 # Stage, project document name and packaged Markdown source.
 CATALOG = (
+    ("Монтаж и субтитры", "Рабочая папка v2.md", "00-v2-workspace.md"),
     ("Бриф и источники", "Проверка фактов.md", "01-facts.md"),
     ("Сценарий и хуки", "Первый кадр и хук.md", "02-hook.md"),
     ("Сценарий и хуки", "Сценарий и реплики.md", "03-script.md"),
@@ -15,6 +16,7 @@ CATALOG = (
     ("Анимации", "Задание на движение.md", "07-motion.md"),
     ("Монтаж и субтитры", "Монтажный лист.md", "08-edit.md"),
     ("Рендер и проверка", "Проверка рендера.md", "09-review.md"),
+    ("Рендер и проверка", "Сохранение и ссылка.md", "11-v2-delivery.md"),
 )
 
 
@@ -31,4 +33,19 @@ def starter_prompts() -> tuple[ExampleEntry, ...]:
             "markdown",
         )
         for stage, name, filename in CATALOG
+    )
+
+
+def montage_workflow() -> str:
+    stages = (
+        "00-v2-workspace.md",
+        "01-facts.md",
+        "06-assets.md",
+        "08-edit.md",
+        "09-review.md",
+        "11-v2-delivery.md",
+    )
+    root = files(__package__)
+    return "\n\n".join(
+        root.joinpath(name).read_text("utf-8").strip() for name in stages
     )

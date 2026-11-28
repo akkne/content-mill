@@ -14,6 +14,7 @@ from starlette.types import Receive, Scope, Send
 
 from app.application.agents.ports import AgentScope
 from app.container import agent_files
+from app.infrastructure.starter_prompts import montage_workflow
 
 current_scope: ContextVar[AgentScope] = ContextVar("mcp_project")
 Kind = Literal["document", "image", "video", "audio", "file"]
@@ -47,6 +48,11 @@ def create_mcp() -> FastMCP:
             allowed_origins=origins,
         ),
     )
+
+    @server.tool()
+    def get_montage_workflow() -> str:
+        """Get the Content Mill workflow for a local editing agent to make, save and share a video with v2."""
+        return montage_workflow()
 
     @server.tool()
     async def find_assets(

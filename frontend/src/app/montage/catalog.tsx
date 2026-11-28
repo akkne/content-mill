@@ -117,6 +117,28 @@ export function Catalog({
           {t("Референсы анимации", "Animation references")} · {styles.length}
         </button>
       </div>
+      <details className="my-4 rounded-2xl border border-line bg-surface p-4">
+        <summary className="cursor-pointer font-bold">
+          {t("Монтаж с агентом через v2", "Edit a video with an agent using v2")}
+        </summary>
+        <p className="mt-3 text-sm">
+          {t(
+            "Передайте это задание терминальному агенту, подключённому к MCP проекта.",
+            "Give this request to a terminal agent connected to the project’s MCP server.",
+          )}
+        </p>
+        <blockquote className="my-2 select-all border-l-2 border-line px-3">
+          {t(
+            "Вызови get_montage_workflow и выполни его. Смонтируй ролик и верни ссылку v2.",
+            "Call get_montage_workflow and follow it. Edit my video and give me the v2 link.",
+          )}
+        </blockquote>
+        {project && (
+          <Link className="text-sm underline" href={`/projects/${project}/integrations`}>
+            {t("Подключить агента к проекту", "Connect an agent to this project")}
+          </Link>
+        )}
+      </details>
       <div className="my-5 grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-4">
         <label className={fieldLabel}>
           {t("Найти стиль", "Find a style")}
