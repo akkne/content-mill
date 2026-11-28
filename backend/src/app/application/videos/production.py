@@ -26,8 +26,6 @@ from app.application.videos.references import (
     APPLY,
     ReferenceNotes,
     ReferencePreview,
-    reference_filename,
-    visual_references,
 )
 from app.application.videos.spoken_script import matches_script
 from app.application.videos.style_guide import GuideReader, attach_style_guide
@@ -39,6 +37,7 @@ from app.domain.video import (
     editing_direction,
     scene_count,
 )
+from app.domain.video_references import reference_filename, visual_references
 
 Description = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
