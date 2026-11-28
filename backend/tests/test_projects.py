@@ -1696,3 +1696,119 @@ def test_motion_assignment_is_owned_and_idempotent(login):
         reel = client.get("/api/v1/motion/reels", headers=owner).json()[0]
         assert client.put(path + "/" + reel["id"], headers=owner).status_code == 200
         assert set(client.get(path, headers=owner).json()) == {style["id"], reel["id"]}
+
+
+def test_reference_review_precedes_storyboard_and_survives_retry(
+    login, video_model, monkeypatch
+):
+    from unittest.mock import Mock
+
+    from app.container import video_production
+
+    owner = login()
+    worker = video_production()
+    worker.model = Mock()
+    monkeypatch.setattr(
+        "app.lifespan.video_production", lambda: Mock(run_next=lambda: False)
+    )
+    monkeypatch.setenv("POLZA_API_KEY", "test")
+    monkeypatch.setenv("HEYGEN_API_KEY", "test")
+    with TestClient(app, headers=owner) as client:
+        project = client.post("/api/v1/projects", json={"name": "Референсы"}).json()[
+            "id"
+        ]
+        user = client.get("/api/v1/me").json()["id"]
+        knowledge_service().import_examples(
+            UUID(project), UUID(user), example_entries()
+        )
+        base = f"/api/v1/projects/{project}/videos"
+        sources = client.get(base + "/options").json()["sources"]
+        visuals = [
+            next(s["id"] for s in sources if s["format"] == fmt)
+            for fmt in ("image/png", "video/mp4")
+        ]
+        draft = client.post(
+            base, json={"title": "Цвет и движение", "duration": 15, "sources": visuals}
+        ).json()
+        path = f"{base}/{draft['id']}"
+        script = "Камера приближается к детали."
+        client.post(
+            path + "/actions", json={"action": "script", "value": script}
+        ).raise_for_status()
+
+        def resume():
+            return client.post(path + "/actions", json={"action": "assemble"}).json()[
+                "settings"
+            ]["production"]["stage"]
+
+        reviews = []
+
+        def review(instructions, text, images, materials):
+            data = json.loads(text)
+            ((version, fmt, original),) = materials
+            assert data["script"] == script and original
+            assert data["source"]["id"] == version
+            times = data["sample_times_ms"]
+            if fmt.startswith("video/"):
+                assert 1 < len(times) == len(images) <= 6 and times == sorted(
+                    set(times)
+                )
+                assert len(set(images)) > 1
+            else:
+                assert times == [] and len(images) == 1
+            for image in images:
+                assert Image.open(BytesIO(b64decode(image))).format == "JPEG"
+            reviews.append(version)
+            return json.dumps(
+                {
+                    "appearance": "Цвет и композиция",
+                    "observed_motion": None,
+                    "script_application": "Крупный план детали",
+                }
+            )
+
+        assert resume() == "reference_analysis"
+        worker.model.generate_storyboard.side_effect = review
+        assert worker.run_next()
+        worker.model.generate_storyboard.side_effect = ValueError("Invalid review")
+        assert worker.run_next()
+        assert client.get(path).json()["status"] == "failed"
+        assert resume() == "reference_analysis"
+        worker.model.generate_storyboard.side_effect = review
+        assert worker.run_next()
+        assert sorted(reviews) == sorted(visuals)
+        state = client.get(path).json()["settings"]["production"]
+        assert state["stage"] == "storyboard"
+        assert set(state["inputs"]) == set(visuals)
+
+        def storyboard(instructions, text, images, originals):
+            data = json.loads(text)
+            assert data["script"] == script
+            assert {n["version_id"] for n in data["reference_analysis"]} == set(visuals)
+            assert all(
+                n["script_application"] == "Крупный план детали"
+                for n in data["reference_analysis"]
+            )
+            shot = {
+                "keep_ms": 3750,
+                "label": "Деталь",
+                "composition": "Крупный план",
+                "cast_and_wardrobe": "Товар",
+                "cut": "На движении",
+                "image_prompt": "Деталь в центре",
+                "video_prompt": "Камера приближается",
+                "utterances": [],
+                "reference_ids": visuals,
+            }
+            return json.dumps(
+                {
+                    "scenes": [
+                        dict(shot, at_ms=i * 3750, camera_setup=camera)
+                        for i, camera in enumerate(["wide", "profile"] * 2)
+                    ]
+                }
+            )
+
+        worker.model.generate_storyboard.side_effect = storyboard
+        assert worker.run_next()
+        assert client.get(path).json()["settings"]["production"]["stage"] == "frame"

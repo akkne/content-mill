@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from app.application.agents.ports import AgentScope
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, resolve_cast
+from app.application.videos.references import planning_stage
 from app.domain.motion import DEFAULT_STYLE, REELS, STYLES
 from app.domain.project import ProjectContext, ProjectNotFound
 from app.domain.video import (
@@ -194,7 +195,7 @@ class VideoService:
                 video.settings["production"] = {
                     "stage": "reel_source"
                     if settings.get("speaker_source_id")
-                    else "storyboard"
+                    else planning_stage(settings)
                 }
                 video.ready_at = video.created_at
             work.videos.save(video)
@@ -319,7 +320,7 @@ class VideoService:
                         {
                             "stage": "reel_source"
                             if video.settings.get("speaker_source_id")
-                            else "storyboard"
+                            else planning_stage(video.settings)
                         },
                     )
                     state.pop("error", None)

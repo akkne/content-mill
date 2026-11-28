@@ -58,6 +58,7 @@ export function VideoEditor({
     overlay_animate: t("Анимация иллюстрации · GPT","Animating illustration · GPT"),
     collect_overlay_animation: t("Подготовка прозрачного слоя","Preparing the transparent overlay"),
     reel_export: t("Сборка слоёв · OpenMotion","Assembling layers · OpenMotion"),
+    reference_analysis: t("Анализ визуальных референсов", "Analyzing visual references"),
     storyboard: t("Раскадровка и промпты", "Storyboard and prompts"),
     frame: t("Стартовый кадр · Nano Banana 2.1", "First frame · Nano Banana 2.1"),
     collect_frame: t("Получение кадра · Nano Banana", "Retrieving frame · Nano Banana"),
@@ -226,7 +227,7 @@ export function VideoEditor({
                 : uncertainOrder && resumeStage === "sync" ? t("Проверьте заказ в кабинете HeyGen перед повторной отправкой.", "Check the order in your HeyGen account before resubmitting.")
                 : uncertainOrder ? t("Сверьте заказ в истории провайдера перед повторной отправкой. Создание ещё одного заказа может привести к повторной оплате.", "Check your provider order history before resubmitting. Creating another order may incur a second charge.")
                 : newOrder ? t("Повтор отправит новый заказ для этой сцены. Провайдер может списать средства.", "Retry submits a new order for this scene. The provider may charge for it.")
-                : ["edit", "storyboard"].includes(resumeStage) ? t("Повтор продолжит этап подготовки. Новый вызов модели расходует квоту.", "Retry resumes preparation. A new model call uses quota.")
+                : ["edit", "storyboard", "reference_analysis"].includes(resumeStage) ? t("Повтор продолжит этап подготовки. Новый вызов модели расходует квоту.", "Retry resumes preparation. A new model call uses quota.")
                 : t("Повтор возобновит обработку с сохранённого этапа.", "Retry resumes processing from the saved stage.")}</p>
               <button disabled={pending} className={secondaryButton + " justify-self-start"} onClick={() => act("assemble", uncertainOrder ? "new_order" : "")}>{uncertainOrder ? t("Создать новый платный заказ", "Create a new paid order") : polling ? t("Получить результат заказа", "Retrieve order result") : t("Повторить этап", "Retry stage")}</button>
             </div>}

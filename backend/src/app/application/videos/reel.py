@@ -24,6 +24,7 @@ from app.application.videos.production import (
     model_json,
 )
 from app.application.videos.reel_media import Index, Word
+from app.application.videos.references import APPLY, planning_stage
 from app.domain.video import Video, editing_direction
 
 Prompt = Annotated[str, Field(min_length=1, max_length=650)]
@@ -282,7 +283,9 @@ class ReelEdit:
             return [], 0
         if not phrases or (len(phrases) < 2 and not self.settings.get("short_shots")):
             raise ProductionError("no_speech")
-        self.state["stage"] = "reel_plan"
+        self.state["stage"] = (
+            planning_stage(self.settings) if self.source else "reel_plan"
+        )
         if self.source:
             self.video.script = " ".join(p.text for p in phrases)
         return [
@@ -332,6 +335,16 @@ class ReelEdit:
             ],
             "product_photo_id": self.settings.get("product_photo_id"),
         }
+        directions = WHITE_PLAN if self.settings.get("short_shots") else PLAN
+        allowed_references = set(reference_ids)
+        if reference_notes := self.job.reference_notes(self.video):
+            payload["reference_analysis"] = reference_notes
+            allowed_references.update(n["version_id"] for n in reference_notes)
+            directions += (
+                " "
+                + APPLY
+                + " For design_reference_ids choose from the preview IDs or the reviewed version_id values."
+            )
         images = [base64.b64encode(preview).decode(), *refs]
         if self.settings.get("short_shots"):
             words = json.loads(self.read("transcript.json"))
@@ -343,7 +356,7 @@ class ReelEdit:
                     choices = model_json(
                         self.job.model.generate,
                         WhiteCutawayPlan,
-                        WHITE_PLAN,
+                        directions,
                         payload,
                         images,
                     )
@@ -353,7 +366,7 @@ class ReelEdit:
                         phrases,
                         bool(payload["product_photo_id"]),
                         music_ids,
-                        reference_ids,
+                        allowed_references,
                         white_cutaways=True,
                     )
                     break
@@ -362,13 +375,15 @@ class ReelEdit:
                         raise
                     payload["correction"] = str(error)[:600]
         else:
-            plan = model_json(self.job.model.generate, ReelPlan, PLAN, payload, images)
+            plan = model_json(
+                self.job.model.generate, ReelPlan, directions, payload, images
+            )
             validate_plan(
                 plan,
                 phrases,
                 bool(payload["product_photo_id"]),
                 music_ids,
-                reference_ids,
+                allowed_references,
             )
         self.video.journal = [
             f"{start / 1000:g}–{end / 1000:g} · {phrases[o.first].text} · {o.design}"

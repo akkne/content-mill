@@ -170,7 +170,7 @@ export function Wizard({
               <label className="grid gap-2 rounded-xl border border-dashed border-line p-4">
                 <strong>{t("Свои кадры и фото товара", "Your footage and product photos")}</strong>
                 <span className="text-muted">
-                  {t("Файлы сохранятся в базе знаний проекта.", "Files will be saved to the project knowledge base.")}
+                  {t("Файлы сохранятся в базе знаний проекта. После подготовки сценария модель изучит выбранные фото и видео для планов съёмки и анимаций.", "Files are saved to the project knowledge base. Once the script is ready, the model studies the selected photos and videos to plan shots and animations.")}
                 </span>
                 <input
                   type="file"
