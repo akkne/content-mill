@@ -70,7 +70,7 @@ export async function renameProject(id: string, revision: number, name: string) 
 export async function manageAgentToken(id: string, action: "issue" | "revoke"): Promise<{token?: string; message: string}> {
   const t = await getTranslator();
   try {
-    const response = await projectRequest(`/api/v1/projects/${encodeURIComponent(id)}/mcp-token`, {
+    const response = await projectRequest(`/api/v1/projects/${encodeURIComponent(id)}/mcp-token${action === "issue" ? "?ttl_hours=720" : ""}`, {
       method: action === "issue" ? "POST" : "DELETE",
     });
     if (!response.ok) return {message: t("Не удалось изменить доступ агента.", "Could not change agent access.")};

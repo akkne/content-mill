@@ -26,6 +26,12 @@ class SqlAgentRepository:
     def __init__(self, session: Session):
         self.session = session
 
+    def scope(self, project_id: UUID) -> AgentScope | None:
+        owner = self.session.scalar(
+            select(Project.owner_id).where(Project.id == project_id)
+        )
+        return AgentScope(project_id, owner) if owner else None
+
     def replace_token(self, scope: AgentScope, digest: str, expires: datetime) -> None:
         values = {
             "owner_id": scope.owner_id,

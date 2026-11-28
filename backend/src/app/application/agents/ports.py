@@ -13,6 +13,7 @@ class AgentScope:
 
 
 class AgentRepository(Protocol):
+    def scope(self, project_id: UUID) -> AgentScope | None: ...
     def replace_token(
         self, scope: AgentScope, digest: str, expires: datetime
     ) -> None: ...
