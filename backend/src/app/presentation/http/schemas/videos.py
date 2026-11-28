@@ -32,6 +32,7 @@ class VideoInput(BaseModel):
     product_photo_id: UUID | None = None
     heygen_lipsync: bool = False
     assemble: bool = False
+    creation_id: UUID | None = None
 
 
 class VideoAction(BaseModel):

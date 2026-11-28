@@ -127,7 +127,7 @@ def video_service() -> VideoService:
 
 
 def video_production() -> VideoProduction:
-    models, _ = text_models()
+    models, selected = text_models()
     montage, missing = montage_model(models)
     api = PolzaMedia(os.getenv("POLZA_API_KEY", "").strip())
     return VideoProduction(
@@ -139,6 +139,9 @@ def video_production() -> VideoProduction:
         FFmpegEditor(),
         AssetPreview(),
         voice_catalog() if os.getenv("LUMEAN_API_KEY", "").strip() else None,
+        script_generator=VideoTextGenerator(
+            models.get(selected), agent_files(), read_style_guide
+        ),
         missing_model_error=missing,
         legacy_clip_result=partial(
             api.collect, limit=64 * 1024 * 1024, rejected="clip_rejected"

@@ -35,7 +35,7 @@ export default async function VideoPage({
           {t("Открыть монтаж в Studio","Open edit in Studio")} ↗
         </a>
       )}
-      <VideoEditor item={item} project={project.name} projectId={id} />
+      <VideoEditor key={item.id + (item.settings.production?.stage === "script" ? "-pending-script" : "")} item={item} project={project.name} projectId={id} />
     </>
   );
 }
