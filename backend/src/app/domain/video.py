@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from app.domain.motion import REELS, STYLES
+from app.domain.video_references import reference_filename, visual_references
 
 MOCK_SECONDS = 12
 VIDEO_DURATIONS = [15, 20, 30, 40, 45, 60]
@@ -124,10 +125,23 @@ class Video:
     def progress(self) -> int:
         state = self.settings.get("production")
         if state and self.status in ("generating", "failed"):
-            if self.settings.get("generated_overlays"):
-                stage = state["stage"]
-                if stage in ("render", "reel_export"):
-                    return 96
+            stage = state["stage"]
+            overlays = self.settings.get("generated_overlays")
+            if stage == "reference_analysis":
+                refs = visual_references(self.settings)
+                files = state.get("files", {})
+                done = sum(reference_filename(ref["id"]) in files for ref in refs)
+                start, span = (
+                    (62, 3) if self.settings.get("speaker_source_id") else (5, 10)
+                )
+                return start + span * done // max(1, len(refs))
+            if stage == "storyboard":
+                return 15
+            if stage in ("render", "reel_export"):
+                return 96
+            if stage == "edit":
+                return 90 if not overlays or state.get("silent_edit") else 55
+            if overlays:
                 if stage.startswith("reel_motion_"):
                     return 68 + (
                         26 * state.get("overlay_index", 0)
@@ -143,19 +157,24 @@ class Video:
                     return base + 13 * state.get("overlay_index", 0) // max(
                         1, state.get("overlay_count", 1)
                     )
-                if stage in ("edit", "reel_captions", "reel_plan"):
-                    return {"edit": 55, "reel_captions": 60, "reel_plan": 65}[stage]
-                if stage == "reference_analysis" and self.settings.get(
-                    "speaker_source_id"
-                ):
-                    return 62
-                if stage == "reel_select":
-                    return 35
-                return 5 + 50 * state.get("index", 0) // scene_count(self.settings)
-            return min(
-                95,
-                5 + 85 * state.get("index", 0) // scene_count(self.settings),
+                reel_stages = {
+                    "reel_source": 5,
+                    "reel_select": 35,
+                    "reel_captions": 60,
+                    "reel_plan": 65,
+                }
+                if stage in reel_stages:
+                    return reel_stages[stage]
+            if stage == "script":
+                return 2
+            # Each scene starts with a frame and finishes with a clip or dubbed audio.
+            part = {"frame": 0, "collect_frame": 1, "submit": 2, "collect": 3}.get(
+                stage, 3
             )
+            count = scene_count(self.settings)
+            scene_end = 55 if overlays else 90
+            units = 4 * state.get("index", 0) + part
+            return min(scene_end, 20 + (scene_end - 20) * units // (4 * count))
         if not self.ready_at or self.status != "generating":
             return 100
         remaining = (self.ready_at - datetime.now(UTC)).total_seconds()

@@ -5,6 +5,7 @@ from typing import Annotated, Protocol
 from pydantic import BaseModel, StringConstraints
 
 from app.application.agents.ports import PreviewRenderer
+from app.domain.video_references import visual_references
 
 
 class ReferencePreview(PreviewRenderer, Protocol):
@@ -37,27 +38,7 @@ framing, colour, subject or camera movement, animation timing and transitions in
 the relevant shot or insert briefs. Keep the script, assigned identities and format intact."""
 
 
-def visual_references(settings: dict) -> list[dict]:
-    implicit = {
-        f["version_id"]
-        for character in settings.get("characters", [])
-        for f in character["files"]
-        if not f.get("selected", True)
-    }
-    return [
-        source
-        for source in settings.get("sources", [])
-        if source["format"].startswith(("image/", "video/"))
-        and source["id"] != settings.get("speaker_source_id")
-        and source["id"] not in implicit
-    ]
-
-
 def planning_stage(settings: dict) -> str:
     if visual_references(settings):
         return "reference_analysis"
     return "reel_plan" if settings.get("speaker_source_id") else "storyboard"
-
-
-def reference_filename(version: str) -> str:
-    return f"reference-{version}.json"
