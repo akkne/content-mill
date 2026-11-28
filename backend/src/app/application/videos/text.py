@@ -14,6 +14,7 @@ from app.domain.project import ProjectContext
 from app.domain.video import (
     FRAGMENT_DIRECTION,
     SHORT_SHOT_DIRECTION,
+    SPEECH_PACING_DIRECTION,
     VideoSource,
     VideoTextUnavailable,
     editing_direction,
@@ -181,6 +182,8 @@ class VideoTextGenerator:
                 "Если задан состав, реплики могут принадлежать только персонажам с голосом. "
                 "Верни только JSON "
                 "по output_schema. Если заданы scenes, сумма duration_ms равна длительности ролика в мс. Объединяй последовательные фразы одного говорящего в одну реплику, пока не меняется план или говорящий."
+                + " "
+                + SPEECH_PACING_DIRECTION
                 + (
                     " " + SHORT_SHOT_DIRECTION + " " + FRAGMENT_DIRECTION
                     if settings.get("short_shots")
