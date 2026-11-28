@@ -46,7 +46,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <ProjectSettings project={project} />
         {scripts ? <ScriptPanel id={id} {...scripts} /> : <p role="status">{t("Не удалось загрузить сценарии. Обновите страницу.", "Could not load scripts. Refresh the page.")}</p>}
         <ContextEditor initial={context} />
-        <Link className={backLink} href={`/projects/${id}/integrations`}>{t("Внешние интеграции", "External integrations")}</Link>
+        {user.is_admin && <Link className={backLink} href={`/projects/${id}/integrations`}>{t("Внешние интеграции", "External integrations")}</Link>}
       </main>
     </AppShell>
   );

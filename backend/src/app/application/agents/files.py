@@ -21,19 +21,23 @@ class AgentFiles:
         self.store = store
         self.renderer = renderer
 
-    def issue(self, scope: AgentScope) -> dict:
+    def issue(self, project_id: UUID, ttl_hours: int = 1) -> dict:
+        if not 1 <= ttl_hours <= 720:
+            raise ValueError("TTL must be between 1 and 720 hours")
         token = "cm_mcp_" + secrets.token_urlsafe(32)
-        expires = datetime.now(UTC) + timedelta(hours=1)
+        expires = datetime.now(UTC) + timedelta(hours=ttl_hours)
         with self.work() as work:
-            if not work.repository.get_owned(scope.project_id, scope.owner_id):
+            scope = work.agent.scope(project_id)
+            if scope is None:
                 raise ProjectNotFound
             work.agent.replace_token(scope, sha256(token.encode()).hexdigest(), expires)
             work.commit()
         return {"token": token, "expires_at": expires}
 
-    def revoke(self, scope: AgentScope) -> None:
+    def revoke(self, project_id: UUID) -> None:
         with self.work() as work:
-            if not work.repository.get_owned(scope.project_id, scope.owner_id):
+            scope = work.agent.scope(project_id)
+            if scope is None:
                 raise ProjectNotFound
             work.agent.revoke(scope)
             work.commit()

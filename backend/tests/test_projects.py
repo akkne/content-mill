@@ -1187,8 +1187,8 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
         assert client.get(path, headers=owner).status_code == 404
 
 
-def test_project_mcp_tools_and_scope(login):
-    owner, stranger = login(), login()
+def test_project_mcp_tools_and_scope(login, monkeypatch):
+    owner, stranger, admin = login(), login(), login()
     with TestClient(app, base_url="http://localhost") as client:
 
         def create(headers):
@@ -1200,16 +1200,38 @@ def test_project_mcp_tools_and_scope(login):
         project = create(owner)
         other = create(stranger)
         endpoint = project + "/mcp-token"
+        monkeypatch.setenv(
+            "MILL_ADMIN_USER_ID", client.get("/api/v1/me", headers=admin).json()["id"]
+        )
+        for method in (client.post, client.delete):
+            assert method(endpoint, headers=owner).status_code == 403
+            assert method(endpoint, headers=stranger).status_code == 403
+        assert (
+            client.post(endpoint, params={"ttl_hours": 721}, headers=admin).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                f"/api/v1/projects/{uuid4()}/mcp-token", headers=admin
+            ).status_code
+            == 404
+        )
 
-        def issue(path, headers):
-            response = client.post(path + "/mcp-token", headers=headers)
+        def issue(path):
+            response = client.post(
+                path + "/mcp-token", headers=admin, params={"ttl_hours": 720}
+            )
             assert response.status_code == 201
+            expires = datetime.fromisoformat(response.json()["expires_at"])
+            assert (
+                timedelta(days=29) < expires - datetime.now(UTC) <= timedelta(days=30)
+            )
             return {
                 "Authorization": "Bearer " + response.json()["token"],
                 "Accept": "application/json, text/event-stream",
             }
 
-        token = issue(project, owner)
+        token = issue(project)
 
         def rpc(headers, method, params):
             return client.post(
@@ -1223,7 +1245,6 @@ def test_project_mcp_tools_and_scope(login):
                 "result"
             ]
 
-        assert client.post(endpoint, headers=stranger).status_code == 404
         assert client.get("/api/v1/me", headers=token).status_code == 401
         assert rpc(owner, "tools/list", {}).status_code == 401
         assert (
@@ -1267,7 +1288,7 @@ def test_project_mcp_tools_and_scope(login):
             "structuredContent"
         ]
         assert len(text["text"]) == 8 and text["next_offset"] == 8
-        assert call(issue(other, stranger), "read_document", version_id=vid)["isError"]
+        assert call(issue(other), "read_document", version_id=vid)["isError"]
         project_id = UUID(project.rsplit("/", 1)[1])
         user_id = UUID(client.get("/api/v1/me", headers=owner).json()["id"])
         knowledge_service().import_examples(project_id, user_id, example_entries())
@@ -1278,11 +1299,11 @@ def test_project_mcp_tools_and_scope(login):
             ][0]
             assert block["type"] == "image" and block["mimeType"] == "image/jpeg"
             assert max(Image.open(BytesIO(b64decode(block["data"]))).size) <= 768
-        replacement = issue(project, owner)
+        replacement = issue(project)
         assert rpc(token, "tools/list", {}).status_code == 401
-        assert client.delete(endpoint, headers=owner).status_code == 204
+        assert client.delete(endpoint, headers=admin).status_code == 204
         assert rpc(replacement, "tools/list", {}).status_code == 401
-        expired = issue(project, owner)
+        expired = issue(project)
         with session_factory()() as session:
             session.execute(
                 update(ProjectAgentTokenModel)

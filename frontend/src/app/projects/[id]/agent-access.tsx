@@ -19,7 +19,7 @@ export function AgentAccess({ projectId }: { projectId: string }) {
   }
   return <details className={workPanel}>
     <summary>{t("Доступ агента по MCP", "MCP agent access")}</summary>
-    <p className="my-3 text-muted">{t("Claude Code и Codex смогут читать файлы этого проекта. Токен действует один час. Выпуск нового токена заменяет предыдущий.", "Claude Code and Codex can read this project's files. Tokens expire after one hour. Issuing a new token replaces the previous one.")}</p>
+    <p className="my-3 text-muted">{t("Claude Code и Codex смогут читать файлы этого проекта. Токен действует 30 дней. Выпуск нового токена заменяет предыдущий.", "Claude Code and Codex can read this project's files. Tokens expire after 30 days. Issuing a new token replaces the previous one.")}</p>
     <div className="flex flex-wrap gap-2">
       <button className={primaryButton} disabled={pending} onClick={() => change("issue")}>{t("Выдать токен", "Issue token")}</button>
       <button className={secondaryButton} disabled={pending} onClick={() => change("revoke")}>{t("Отозвать доступ", "Revoke access")}</button>
