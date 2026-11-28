@@ -702,7 +702,7 @@ def test_starter_folders_and_reusable_voice(login, video_model):
             for n in tree
             if n["kind"] == "document" and n["name"] != "Описание аватара.md"
         ]
-        assert len(documents) == 10
+        assert len(documents) == 12
         for node in documents:
             saved = client.get(f"{base}/{node['id']}/content").json()
             assert saved["version"] == 1 and saved["content"].startswith("# ")
@@ -711,6 +711,14 @@ def test_starter_folders_and_reusable_voice(login, video_model):
         def children(parent):
             return {n["name"] for n in tree if n["parent_id"] == by_name[parent]["id"]}
 
+        assert children("Монтаж и субтитры") == {
+            "Рабочая папка v2.md",
+            "Монтажный лист.md",
+        }
+        assert children("Рендер и проверка") == {
+            "Проверка рендера.md",
+            "Сохранение и ссылка.md",
+        }
         assert children("Бренд") == {"Товары", "Формат", "Правила бренда"}
         assert not children("Голоса")
         assert "Описание аватара.md" in children("Основной аватар")
@@ -1233,7 +1241,21 @@ def test_project_mcp_tools_and_scope(login):
         assert {
             item["name"]
             for item in rpc(token, "tools/list", {}).json()["result"]["tools"]
-        } == {"find_assets", "read_document", "preview_asset"}
+        } == {"find_assets", "read_document", "preview_asset", "get_montage_workflow"}
+        workflow = call(token, "get_montage_workflow")["content"][0]["text"]
+        steps = [
+            "v2 init",
+            "Какой ролик нужно сделать?",
+            "v2 import",
+            "out/final.mp4",
+            "ffprobe",
+            "v2 save",
+            "v2 push",
+            "v2 login",
+            "новое название",
+        ]
+        positions = [workflow.index(step) for step in steps]
+        assert positions == sorted(positions)
         reply = call(token, "find_assets", query="Промпты", limit=1)
         assert not reply["isError"], reply
         result = reply["structuredContent"]
