@@ -47,6 +47,7 @@ export function VideoEditor({
   const final = files["final.mp4"];
   const mediaUrl = final ? fileUrl(final.node) : originalUrl;
   const stages: Record<string, string> = {
+    script: t("Подготовка сценария", "Script preparation"),
     reel_source: t("Распознавание исходной записи","Transcribing recording"),
     reel_select: t("Выбор отрывка · GPT","Selecting a short · GPT"),
     reel_captions: t("Субтитры · локальный Whisper","Captions · local Whisper"),
@@ -227,7 +228,7 @@ export function VideoEditor({
                 : uncertainOrder && resumeStage === "sync" ? t("Проверьте заказ в кабинете HeyGen перед повторной отправкой.", "Check the order in your HeyGen account before resubmitting.")
                 : uncertainOrder ? t("Сверьте заказ в истории провайдера перед повторной отправкой. Создание ещё одного заказа может привести к повторной оплате.", "Check your provider order history before resubmitting. Creating another order may incur a second charge.")
                 : newOrder ? t("Повтор отправит новый заказ для этой сцены. Провайдер может списать средства.", "Retry submits a new order for this scene. The provider may charge for it.")
-                : ["edit", "storyboard", "reference_analysis"].includes(resumeStage) ? t("Повтор продолжит этап подготовки. Новый вызов модели расходует квоту.", "Retry resumes preparation. A new model call uses quota.")
+                : ["script", "edit", "storyboard", "reference_analysis"].includes(resumeStage) ? t("Повтор продолжит этап подготовки. Новый вызов модели расходует квоту.", "Retry resumes preparation. A new model call uses quota.")
                 : t("Повтор возобновит обработку с сохранённого этапа.", "Retry resumes processing from the saved stage.")}</p>
               <button disabled={pending} className={secondaryButton + " justify-self-start"} onClick={() => act("assemble", uncertainOrder ? "new_order" : "")}>{uncertainOrder ? t("Создать новый платный заказ", "Create a new paid order") : polling ? t("Получить результат заказа", "Retrieve order result") : t("Повторить этап", "Retry stage")}</button>
             </div>}

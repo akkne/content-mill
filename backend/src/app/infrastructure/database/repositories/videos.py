@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.domain.video import Video, VideoSource
@@ -112,6 +113,17 @@ class VideoRepository:
         )
         row = self.session.scalar(stmt.with_for_update() if lock else stmt)
         return as_video(row) if row else None
+
+    def insert(self, video: Video) -> bool:
+        return (
+            self.session.scalar(
+                insert(VideoModel)
+                .values(**vars(video))
+                .on_conflict_do_nothing(index_elements=[VideoModel.id])
+                .returning(VideoModel.id)
+            )
+            is not None
+        )
 
     def save(self, video: Video) -> None:
         self.session.merge(VideoModel(**vars(video)))

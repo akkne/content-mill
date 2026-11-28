@@ -1855,3 +1855,62 @@ def test_reference_review_precedes_storyboard_and_survives_retry(
         worker.model.generate_storyboard.side_effect = storyboard
         assert worker.run_next()
         assert client.get(path).json()["settings"]["production"]["stage"] == "frame"
+
+
+def test_assembly_opens_one_video_before_script_generation(
+    login, video_model, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from app.container import video_production
+    from app.domain.video import VideoTextUnavailable
+
+    worker = video_production()
+    monkeypatch.setattr(
+        "app.lifespan.video_production", lambda: SimpleNamespace(run_next=lambda: False)
+    )
+    monkeypatch.setenv("POLZA_API_KEY", "test")
+    monkeypatch.setenv("HEYGEN_API_KEY", "test")
+    owner = login()
+    calls = []
+    prepare = worker.script_generator.prepare
+
+    def prepare_script(*args):
+        calls.append(args[1])
+        if len(calls) == 1:
+            raise VideoTextUnavailable() from TimeoutError()
+        return prepare(*args)
+
+    monkeypatch.setattr(worker.script_generator, "prepare", prepare_script)
+    with TestClient(app, headers=owner) as client:
+        project = client.post("/api/v1/projects", json={"name": "Мастер"}).json()["id"]
+        base = f"/api/v1/projects/{project}/videos"
+        source = client.get(base + "/options").json()["sources"][0]["id"]
+        payload = {
+            "title": "Обзор",
+            "assemble": True,
+            "sources": [source],
+            "creation_id": str(uuid4()),
+        }
+        response = client.post(base, json=payload)
+        assert response.status_code == 201
+        path = f"{base}/{response.json()['id']}"
+        item = client.get(path).json()
+        assert item["status"] == "generating" and item["script"] == ""
+        assert item["settings"]["production"]["stage"] == "script"
+        assert client.post(base, json=payload).json()["id"] == item["id"]
+        assert len(client.get(base).json()["items"]) == 1
+        assert calls == []
+        assert worker.run_next()
+        failed = client.get(path).json()
+        assert failed["settings"]["production"]["failure"] == {
+            "stage": "script",
+            "reason": "timeout",
+        }
+        assert failed["status"] == "failed"
+        client.post(path + "/actions", json={"action": "assemble"}).raise_for_status()
+        assert worker.run_next()
+        prepared = client.get(path).json()
+        assert prepared["settings"]["production"]["stage"] == "storyboard"
+        assert prepared["script"] and prepared["caption"] and prepared["journal"]
+        assert calls == ["Обзор", "Обзор"]
