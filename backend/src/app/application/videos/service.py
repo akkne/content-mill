@@ -76,11 +76,16 @@ class VideoService:
         settings: dict,
         sources: list[UUID],
         assemble: bool,
+        creation_id: UUID | None = None,
     ) -> Video:
         with self.work() as work:
             current = work.repository.get_owned(project, owner)
             if not current:
                 raise ProjectNotFound
+            if assemble and creation_id:
+                existing = work.videos.get(project, creation_id, lock=False)
+                if existing:
+                    return existing
             if assemble:
                 self.check_assembly(settings)
             context = work.repository.context(project)
@@ -170,7 +175,7 @@ class VideoService:
                     for s in materials
                 ],
             }
-            if speaker:
+            if speaker or assemble:
                 script, caption, journal = "", title, []
             else:
                 script, caption, journal = self.generator.prepare(
@@ -181,7 +186,7 @@ class VideoService:
                     materials,
                 )
             video = Video(
-                uuid4(),
+                creation_id if assemble and creation_id else uuid4(),
                 project,
                 title,
                 "generating" if assemble else "draft",
@@ -195,10 +200,16 @@ class VideoService:
                 video.settings["production"] = {
                     "stage": "reel_source"
                     if settings.get("speaker_source_id")
-                    else planning_stage(settings)
+                    else "script"
                 }
                 video.ready_at = video.created_at
-            work.videos.save(video)
+            if not work.videos.insert(video):
+                existing = work.videos.get(project, video.id, lock=False)
+                if not existing:
+                    raise InvalidVideo(
+                        "Не удалось создать ролик с этим идентификатором"
+                    )
+                return existing
             work.commit()
             return video
 

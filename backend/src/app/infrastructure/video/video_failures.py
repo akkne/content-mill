@@ -8,6 +8,7 @@ import httpx
 from app.application.videos.production import ProductionError
 from app.application.voices.catalog import CatalogError
 from app.domain.knowledge import DocumentStorageError
+from app.domain.video import VideoTextUnavailable
 
 HTTP_REASONS = {
     400: "invalid_input",
@@ -103,7 +104,9 @@ def describe_video_error(error: BaseException, stage: str) -> dict:
         return {**detail, "reason": error.code, **error.detail}
     if isinstance(error, DocumentStorageError):
         return {**detail, "reason": "storage"}
-    if isinstance(error, CatalogError) and error.__cause__:
+    if isinstance(error, VideoTextUnavailable) and not error.__cause__:
+        return {**detail, "reason": "model_failed"}
+    if isinstance(error, (CatalogError, VideoTextUnavailable)) and error.__cause__:
         return describe_video_error(error.__cause__, stage)
     if isinstance(error, httpx.HTTPStatusError):
         return {**detail, **http_failure(error)}

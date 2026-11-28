@@ -22,13 +22,15 @@ import {
 } from "../../knowledge/upload-media";
 import { CastPicker, type CastRow } from "./cast-picker";
 import { Cover } from "../cover";
-import { saveVideo } from "../actions";
+import { createVideo } from "../actions";
 
 
 export function Wizard({
   projectId,
+  initialCreationId,
   data, library, initialStyle, initialReel,
 }: {
+  initialCreationId: string;
   projectId: string; library:{styles:MotionStyle[];reels:ReelFormat[];saved:string[]}; initialReel?:string; initialStyle?:string;
   data: VideoOptions;
 }) {
@@ -74,8 +76,11 @@ export function Wizard({
   const style=library.styles.find(s=>s.id===styleId);
   const [duration, setDuration] = useState(data.defaults.duration);
   const [review, setReview] = useState<FormData>();
+  const [creationId] = useState(initialCreationId);
+  const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const saving = pending || opening;
   const selectedVersions = resolveMaterials(selection, data.folders, sources, avatarFolders);
   const attachments = sources.filter(source => selectedVersions.has(source.id));
   const photos = attachments.filter(source => source.format?.startsWith("image/"));
@@ -104,6 +109,7 @@ export function Wizard({
           className={workPanel + " self-start"}
           onSubmit={(e) => {
             e.preventDefault();
+            if (saving) return;
             if(cast.some(r=>!r.character_id)){setError(t("Выберите аватар в каждой строке.","Choose an avatar for each row."));setStep(0);return;}
             if (selectedVersions.size > 100) {
               setError(t("Выберите не более 100 файлов для ролика.", "Select up to 100 files for the video."));
@@ -120,9 +126,22 @@ export function Wizard({
               return;
             }
             values.set("action", step === 2 ? "assemble" : "draft");
-            start(async () =>
-              setError(await saveVideo(projectId, null, values)),
-            );
+            if (step === 2) values.set("creation_id", creationId);
+            start(async () => {
+              let result;
+              try {
+                result = await createVideo(projectId, values);
+              } catch {
+                setError(t("Ответ сервера не получен. Проверьте список роликов проекта.", "No response from the server. Check the project’s video list."));
+                return;
+              }
+              if ("error" in result) {
+                setError(result.error);
+                return;
+              }
+              setOpening(true);
+              window.location.replace(`/projects/${projectId}/videos/${encodeURIComponent(result.id)}`);
+            });
           }}
         >
           <div hidden={step !== 0}>
@@ -176,7 +195,7 @@ export function Wizard({
                   type="file"
                   multiple
                   accept={acceptedMedia}
-                  disabled={pending || uploading}
+                  disabled={saving || uploading}
                   onChange={async (e) => {
                     const files = Array.from(e.target.files || []);
                     e.target.value = "";
@@ -216,7 +235,7 @@ export function Wizard({
                 {uploading && <span role="status">{t("Загрузка файлов…", "Uploading files…")}</span>}
               </label>
               <MaterialPicker project={data.project} folders={data.folders} sources={sources}
-                selection={selection} avatarFolders={avatarFolders} onChange={changeSelection} disabled={pending || uploading} />
+                selection={selection} avatarFolders={avatarFolders} onChange={changeSelection} disabled={saving || uploading} />
               {recordings.length > 0 && <label className={fieldLabel}>
                 {t("Запись спикера для нарезки", "Speaker recording to clip")}
                 <select className={field} value={recording?.id ?? ""} onChange={e => {setRecordingId(e.target.value); if (e.target.value) changeCast([]);}}>
@@ -320,7 +339,7 @@ export function Wizard({
             {step ? (
               <button
                 type="button"
-                disabled={pending || uploading}
+                disabled={saving || uploading}
                 className={secondaryButton}
                 onClick={(event) => {
                   event.preventDefault();
@@ -331,7 +350,7 @@ export function Wizard({
               </button>
             ) : (
               <button
-                disabled={pending || uploading}
+                disabled={saving || uploading}
                 type="submit"
                 value="draft"
                 className={secondaryButton}
@@ -341,10 +360,10 @@ export function Wizard({
             )}
             <button
               className={primaryButton}
-              disabled={pending || uploading}
+              disabled={saving || uploading}
               type="submit"
             >
-              {pending
+              {saving
                 ? t("Сохранение…", "Saving…")
                 : step === 2
                   ? t("Собрать видео · платная генерация", "Generate video · paid")

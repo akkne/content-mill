@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { loadVideos, type VideoOptions } from "@/lib/videos";
 import { motionLibrary } from "@/lib/motion";
 import { Wizard } from "./wizard";
@@ -13,6 +14,7 @@ export default async function NewVideo({
   return (
     <Wizard
       projectId={id}
+      initialCreationId={randomUUID()}
       library={await motionLibrary(id)}
       initialReel={(await searchParams).reel}
       initialStyle={(await searchParams).style}

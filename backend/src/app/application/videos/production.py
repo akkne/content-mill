@@ -26,7 +26,9 @@ from app.application.videos.references import (
     APPLY,
     ReferenceNotes,
     ReferencePreview,
+    planning_stage,
 )
+from app.application.videos.service import VideoGenerator
 from app.application.videos.spoken_script import matches_script
 from app.application.videos.style_guide import GuideReader, attach_style_guide
 from app.domain.knowledge import ExampleEntry
@@ -434,6 +436,7 @@ class VideoProduction:
         preview: ReferencePreview,
         speech: CastSpeech | None = None,
         *,
+        script_generator: VideoGenerator | None = None,
         missing_model_error: str = "codex_unavailable",
         motion: MotionRenderer | None = None,
         reel_media: ReelMedia | None = None,
@@ -442,6 +445,7 @@ class VideoProduction:
         lipsync: LipSync | None = None,
         describe_error: Callable[[BaseException, str], dict],
     ):
+        self.script_generator = script_generator
         self.missing_model_error = missing_model_error
         self.reel_media = reel_media
         self.motion = motion
@@ -488,6 +492,7 @@ class VideoProduction:
         try:
             with ExitStack() as stack:
                 if state["stage"] in {
+                    "script",
                     "reference_analysis",
                     "storyboard",
                     "reel_source",
@@ -657,9 +662,28 @@ class VideoProduction:
             raise ProductionError("missing_source")
         return asset[2].format, self.store.get(asset[2].storage_key)
 
+    def prepare_script(self, video: Video):
+        if self.script_generator is None:
+            raise ProductionError("model_failed")
+        source_ids = [UUID(source["id"]) for source in video.settings["sources"]]
+        with self.work() as work:
+            scope = work.agent.scope(video.project_id)
+            context = work.repository.context(video.project_id)
+            sources = work.videos.sources(video.project_id, source_ids)
+        if scope is None or len(sources) != len(source_ids):
+            raise ProductionError("missing_source")
+        settings = {k: v for k, v in video.settings.items() if k != "production"}
+        video.script, video.caption, video.journal = self.script_generator.prepare(
+            scope, video.title, settings, context, sources
+        )
+        video.settings["production"]["stage"] = planning_stage(settings)
+        return [], 0
+
     def step(self, video: Video):
         state = video.settings["production"]
         stage = state["stage"]
+        if stage == "script":
+            return self.prepare_script(video)
         if self.model is None:
             raise ProductionError(self.missing_model_error)
 
