@@ -82,7 +82,7 @@ def setup_edit():
         start_frame=30,
         end_frame=60,
     )
-    plan = Obj(scenes=[scene], fps=30, model_dump=dict)
+    plan = Obj(scenes=[scene], fps=30, language="ru", model_dump=dict)
     return edit, plan, calls, candidate, kb
 
 
@@ -100,18 +100,64 @@ def test_photo_pin_and_offline_credits():
     assert b"https://example.org/kiosk" in files[1][-1]
 
 
-def test_documentary_needs_place_evidence_and_replacement_keeps_timing():
+def test_missing_evidence_uses_cue_and_continues_to_next_scene():
     edit, plan, calls, candidate, _ = setup_edit()
+    first = plan.scenes[0]
+    other = first.visual.model_copy(deep=True)
+    plan.scenes.append(Obj(visual=other, direction="", start_frame=60, end_frame=90))
     candidate.source.evidence = "A kiosk, 1960."
     assert pick_photo(edit, plan)[0] == [] and calls == ["catalog", "chromium"]
-    issue = edit.state["photo_issue"]
-    assert edit.video.status == "draft"
+    assert edit.video.status == "generating"
+    assert edit.state["photo_fallbacks"] == {"0": "у киоска"}
+    assert "photo_issue" not in edit.state
+
+    candidate.source.evidence += " Riga."
+    assert pick_photo(edit, plan)[0][0][0] == "photo-02.jpg"
+    assert first.visual.kind == "statement" and first.visual.title == "у киоска"
+    assert (first.start_frame, first.end_frame) == (30, 60)
+    assert calls == ["catalog", "chromium", "catalog"]
+    assert pick_photo(edit, plan)[0][0][0] == "edit-plan.json"
+    assert edit.state["stage"] == "reference_draft"
+    assert calls == ["catalog", "chromium", "catalog"]
+
+
+@pytest.mark.parametrize("resuming", [False, True])
+def test_long_query_is_shortened_once_and_remains_documentary(resuming):
+    edit, plan, _, candidate, _ = setup_edit()
+    brief = plan.scenes[0].visual.brief
+    brief.query = "original 1960 Riga Kiosk front cover photograph"
+    if resuming:
+        edit.state["photo_issue"] = {"scene": 0, "brief": brief.model_dump()}
+    queries = []
+
+    def search(q):
+        queries.append(q)
+        return [candidate] if q == "1960 Riga Kiosk" else []
+
+    edit.job.photo_catalog.search = search
+    edit.job.photo_catalog.browse = lambda q: []
+    assert pick_photo(edit, plan)[0][0][0] == "photo-01.jpg"
+    assert queries == ([] if resuming else [brief.query]) + ["1960 Riga Kiosk"]
+    assert "photo_issue" not in edit.state
+
+
+def test_product_photo_falls_back_without_searching_for_a_different_product():
+    edit, plan, calls, _, _ = setup_edit()
+    edit.settings["product_photo_id"] = plan.scenes[0].visual.asset = "chosen"
+    assert pick_photo(edit, plan)[0] == []
+    pick_photo(edit, plan)
+    assert not calls and plan.scenes[0].visual.kind == "statement"
+
+
+def test_legacy_replacement_keeps_timing():
+    edit, plan, _, _, _ = setup_edit()
+    issue = {"id": "old", "brief": plan.scenes[0].visual.brief.model_dump()}
     with pytest.raises(ValueError):
         replacement(json.dumps({"id": "stale"}), issue)
     revised = replacement(
         json.dumps(
             {
-                "id": issue["id"],
+                "id": "old",
                 "image_type": "illustrative",
                 "cue": "new",
                 "duration_seconds": 99,

@@ -7,12 +7,16 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal, Protocol
-from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
 from app.application.videos.production import document, model_json
-from app.application.videos.reference_plan import Card, PhotoBrief, PhotoSource
+from app.application.videos.reference_plan import (
+    Card,
+    PhotoBrief,
+    PhotoSource,
+    Statement,
+)
 from app.domain.knowledge import InvalidNodeOperation
 
 
@@ -120,6 +124,15 @@ def pick_photo(edit, plan):
             scene.visual.brief = PhotoBrief.model_validate(
                 state["photo_replacements"][key]
             )
+        if key in state.get("photo_fallbacks", {}):
+            cue = state["photo_fallbacks"][key]
+            scene.visual = Statement(kind="statement", title=cue)
+            scene.direction = (
+                f"Показать текст «{cue}» до конца сцены."
+                if plan.language == "ru"
+                else f"Display “{cue}” until the end of the scene."
+            )
+            continue
         if key in selected:
             record = selected[key]
             scene.visual.asset = record["file"]
@@ -155,28 +168,46 @@ def pick_photo(edit, plan):
     ], 0
 
 
+def shorter_query(query: str) -> str:
+    """Keep names and dates from long briefs that also describe the camera shot."""
+    words = query.split()
+    if len(words) <= 5:
+        return query
+    names = [word for word in words if word[:1].isupper() or word.isdigit()]
+    return " ".join((names or words)[:5])
+
+
 def choose_for_scene(edit, plan, scene, index):
     brief = scene.visual.brief
     preferred = scene.visual.asset
-    required = (
-        preferred
-        and preferred == edit.settings.get("product_photo_id")
-        and str(index) not in edit.state.get("photo_replacements", {})
-    )
+    required = preferred and preferred == edit.settings.get("product_photo_id")
     catalog = edit.job.photo_catalog
-    rejections = []
-    stages = [("collection", lambda: collection(edit, brief, preferred))]
+    issue = edit.state.get("photo_issue", {})
+    searched = issue.get("scene") == index
+    stages = []
+    if not searched:
+        stages.append(("collection", lambda: collection(edit, brief, preferred)))
     if not required:
-        stages.extend(
-            [
-                ("catalog", lambda: catalog.search(brief.query)),
-                ("chromium", lambda: catalog.browse(brief.query)),
-            ]
-        )
+        queries = [] if searched else [brief.query]
+        short = shorter_query(brief.query)
+        if short != brief.query:
+            queries.append(short)
+        for query in queries:
+            stages.extend(
+                [
+                    ("catalog", lambda q=query: catalog.search(q)),
+                    ("chromium", lambda q=query: catalog.browse(q)),
+                ]
+            )
+    seen = set()
     for origin, search in stages:
         for candidate in search():
             if required and candidate.image != preferred:
                 continue
+            identity = (origin, candidate.image)
+            if identity in seen:
+                continue
+            seen.add(identity)
             data = (
                 edit.asset(candidate.image)
                 if origin == "collection"
@@ -221,7 +252,6 @@ def choose_for_scene(edit, plan, scene, index):
                 or not assessment.composition_works
                 or (brief.image_type == "documentary" and not confirmed)
             ):
-                rejections.append(assessment.reason)
                 continue
             prefix = f"photo-{index + 1:02}"
             name = (
@@ -245,6 +275,8 @@ def choose_for_scene(edit, plan, scene, index):
             edit.state["selected_photos"][str(index)] = {
                 k: receipt[k] for k in ("file", "sha256", "source", "review")
             }
+            if searched:
+                edit.state.pop("photo_issue")
             return [
                 (name, "image", fmt, data),
                 (
@@ -255,18 +287,9 @@ def choose_for_scene(edit, plan, scene, index):
                 ),
                 document(prefix + ".photo.json", receipt),
             ], 0
-    edit.state.update(
-        stage="reference_photo_replace",
-        photo_issue={
-            "id": str(uuid4()),
-            "scene": index,
-            "brief": brief.model_dump(),
-            "reasons": rejections[-3:],
-            "start_frame": scene.start_frame,
-            "end_frame": scene.end_frame,
-        },
-    )
-    edit.video.status = "draft"
+    edit.state.setdefault("photo_fallbacks", {})[str(index)] = brief.cue
+    if searched:
+        edit.state.pop("photo_issue")
     return [], 0
 
 

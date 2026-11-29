@@ -65,7 +65,7 @@ Use a statement for a concise question or conclusion, not a replacement for avai
 On each scene give the fact's provenance in source. Use language for all display text.
 Use product_photo_id on the relevant claim when supplied. For EVERY photo and reveal supply a brief:
 subject, era/place if relevant, exact cue heard in that scene, duration_seconds, documentary or
-illustrative, and a concise English search query with distinctive terms. Derive these from the
+illustrative, and a short English catalogue query (2–5 terms naming the object and date). Keep camera and crop instructions in direction. Derive these from the
 screenwriter's photo instructions. Documentary means the source must prove the subject and context.
 For existing images use an exact inventory ID as asset; otherwise use an empty asset and let the
 photo editor search. Leave provenance, sha256 and framing to the photo editor. Cover the whole speech in caption groups of 1–5 words, contiguous
@@ -465,6 +465,11 @@ class ReferenceEdit:
         film, report = self.job.reference_renderer.render(
             plan, audio, images, faces, draft
         )
+        if fallbacks := self.state.get("photo_fallbacks"):
+            report["photo_fallbacks"] = [
+                {"scene": int(index) + 1, "cue": cue}
+                for index, cue in fallbacks.items()
+            ]
         if draft:
             self.state["stage"] = "reference_final" if source else "reference_approve"
             if not source:

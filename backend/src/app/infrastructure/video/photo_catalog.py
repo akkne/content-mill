@@ -1,5 +1,6 @@
 """Rights-labelled museum records and a browser search of Commons file pages."""
 
+import logging
 import os
 import re
 from contextlib import ExitStack
@@ -77,6 +78,16 @@ class EditorialPhotoCatalog:
                 )
 
     def browse(self, query):
+        from playwright.sync_api import Error as BrowserError
+
+        try:
+            yield from self._commons_candidates(query)
+        except BrowserError as error:
+            logging.getLogger(__name__).warning(
+                "Commons photo search failed (%s)", type(error).__name__
+            )
+
+    def _commons_candidates(self, query):
         from playwright.sync_api import TimeoutError as BrowserTimeout
         from playwright.sync_api import sync_playwright
 
@@ -131,7 +142,7 @@ class EditorialPhotoCatalog:
                     url:el.querySelector('.licensetpl_link')?.textContent.trim() || el.querySelector('a[href*="creativecommons.org/"]')?.href || ''
                   }));
                   return {title:text('#firstHeading'),author:cell('#fileinfotpl_aut'),credit:cell('#fileinfotpl_credit'),
-                    details:[cell('#fileinfotpl_desc'),cell('#fileinfotpl_date'),cell('#fileinfotpl_src'),text('#fileinfotpl_art_title + td')].join(' '),
+                    details:[cell('#fileinfotpl_desc'),cell('#fileinfotpl_date'),cell('#fileinfotpl_src'),text('#fileinfotpl_art_title + td'),text('#mw-normal-catlinks ul')].join(' '),
                     image:document.querySelector('.fullImageLink a')?.href,preview:document.querySelector('.fullImageLink img')?.src,licenses,
                     snapshot:text('#mw-content-text').slice(0,30000)};
                 }""")
