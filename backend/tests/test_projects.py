@@ -1804,6 +1804,8 @@ def test_reference_review_precedes_storyboard_and_survives_retry(
         worker.speech.submit_line.return_value = "one-order"
         audio = wav_bytes(bytes(15001 * 48))
         worker.speech.collect_line.return_value = audio
+        worker.editor = Mock()
+        worker.editor.narration_track.return_value = (audio, 15001)
         assert worker.run_next()
         assert worker.speech.submit_line.call_args.args[1] == script
         with session_factory().begin() as session:
