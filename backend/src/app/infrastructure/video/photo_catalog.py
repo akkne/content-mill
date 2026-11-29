@@ -2,6 +2,7 @@
 
 import os
 import re
+from contextlib import ExitStack
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -80,12 +81,13 @@ class EditorialPhotoCatalog:
         from playwright.sync_api import TimeoutError as BrowserTimeout
         from playwright.sync_api import sync_playwright
 
-        with sync_playwright() as api:
+        with sync_playwright() as api, ExitStack() as cleanup:
             browser = api.chromium.launch(
                 executable_path=os.getenv("PHOTO_CHROMIUM", "/usr/bin/chromium"),
                 headless=True,
                 args=["--disable-dev-shm-usage"],
             )
+            cleanup.callback(browser.close)
             page = browser.new_page(user_agent=AGENT)
             # Keep the browser on the catalogue and its media CDN.
             hosts = {
@@ -103,6 +105,7 @@ class EditorialPhotoCatalog:
                     else route.abort()
                 ),
             )
+            cleanup.callback(page.unroute_all, behavior="wait")
             page.set_default_timeout(18000)
             page.goto(
                 COMMONS + "/wiki/Special:MediaSearch?type=image&search=" + quote(query),
