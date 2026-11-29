@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 from app.application.agents.ports import AgentScope
 from app.application.projects.ports import ProjectUnitOfWorkFactory
-from app.application.videos.cast import cast_options, resolve_cast
+from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.references import planning_stage
 from app.domain.motion import DEFAULT_STYLE, REELS, STYLES
 from app.domain.project import ProjectContext, ProjectNotFound
@@ -151,10 +151,39 @@ class VideoService:
                     materials,
                     work.videos.voice_deliveries(project),
                 )
+            selected_voice = settings.pop("narrator_id", None)
+            if not speaker:
+                settings["narration_first"] = True
+                if voice and voice != "Без озвучки" and not selected_voice:
+                    selected_voice = next(
+                        (
+                            n.id
+                            for n in work.knowledge.list(project)
+                            if str(n.library_voice_id) == voice
+                            and n.elevenlabs_voice_id
+                        ),
+                        None,
+                    )
+                settings["narrator"] = (
+                    narrator_voice(work, project, str(selected_voice))
+                    if selected_voice
+                    else next(
+                        (
+                            p["voice"]
+                            for p in settings.get("characters", [])
+                            if p["voice"]
+                        ),
+                        None,
+                    )
+                )
+                if assemble and not settings["narrator"]:
+                    raise InvalidVideo("Выберите голос рассказчика из проекта.")
             if settings.get("heygen_lipsync") and (
                 not self.lipsync_available
                 or not any(
-                    person.get("voice") for person in settings.get("characters", [])
+                    person.get("voice") == settings.get("narrator")
+                    and person.get("voice")
+                    for person in settings.get("characters", [])
                 )
             ):
                 raise InvalidVideo(
@@ -316,6 +345,18 @@ class VideoService:
                     video.caption = value
                 elif action == "assemble" and video.status in ("draft", "failed"):
                     self.check_assembly(video.settings)
+                    if video.settings.get("narration_first") and not video.settings.get(
+                        "narrator"
+                    ):
+                        video.settings["narrator"] = narrator_voice(
+                            work, project, value
+                        )
+                    if (
+                        video.settings.get("narration_first")
+                        and not video.script.strip()
+                        and video.status == "draft"
+                    ):
+                        raise InvalidVideo("Для озвучки нужен текст сценария.")
                     if (
                         video.needs_order_check()
                         and value != "new_order"
@@ -331,6 +372,8 @@ class VideoService:
                         {
                             "stage": "reel_source"
                             if video.settings.get("speaker_source_id")
+                            else "narration"
+                            if video.settings.get("narration_first")
                             else planning_stage(video.settings)
                         },
                     )
@@ -339,6 +382,8 @@ class VideoService:
                         "terminal"
                     ):
                         state["retry_motion_export"] = True
+                    if state["stage"] == "narration" and value == "new_order":
+                        state.pop("narration_request", None)
                     state.pop("failure", None)
                     video.ready_at = datetime.now(UTC)
                 elif action == "duplicate":

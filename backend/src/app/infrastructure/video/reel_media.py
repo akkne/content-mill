@@ -77,6 +77,81 @@ class ReelMediaEditor:
             )
             return (folder / "rough.mp4").read_bytes()
 
+    def narrated_cut(
+        self, sources: list[bytes], durations: list[int], audio: bytes
+    ) -> bytes:
+        with TemporaryDirectory(prefix="cm-narrated-cut-") as tmp:
+            folder = Path(tmp)
+            (folder / "narration.wav").write_bytes(audio)
+            parts = []
+            elapsed = frames = 0
+            for i, (clip, keep_ms) in enumerate(zip(sources, durations, strict=True)):
+                elapsed += keep_ms
+                # Round cumulative cut boundaries and cover the last sample of speech.
+                end_frame = (
+                    (elapsed * 24 + 999) // 1000
+                    if i == len(sources) - 1
+                    else round(elapsed * 24 / 1000)
+                )
+                count = end_frame - frames
+                frames = end_frame
+                if not count:
+                    continue
+                (folder / "source.mp4").write_bytes(clip)
+                name = f"part-{i}.mp4"
+                ffmpeg(
+                    folder,
+                    [
+                        "-f",
+                        "mov",
+                        "-i",
+                        "source.mp4",
+                        "-map",
+                        "0:v:0",
+                        "-an",
+                        "-vf",
+                        "fps=24:start_time=0,scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,tpad=stop_mode=clone:stop=-1",
+                        "-frames:v",
+                        str(count),
+                        "-pix_fmt",
+                        "yuv420p",
+                        "-c:v",
+                        "libx264",
+                        "-preset",
+                        "veryfast",
+                        name,
+                    ],
+                )
+                parts.append(name)
+            (folder / "parts.txt").write_text(
+                "".join(f"file '{name}'\n" for name in parts)
+            )
+            ffmpeg(
+                folder,
+                [
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "1",
+                    "-i",
+                    "parts.txt",
+                    "-i",
+                    "narration.wav",
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "1:a:0",
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-movflags",
+                    "+faststart",
+                    "rough.mp4",
+                ],
+            )
+            return (folder / "rough.mp4").read_bytes()
+
     def check_design(self, image: bytes) -> None:
         with Image.open(BytesIO(image), formats=["PNG"]) as raw:
             pixels = raw.convert("RGB").resize((64, 64)).getdata()

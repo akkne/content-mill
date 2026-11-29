@@ -22,7 +22,9 @@ export function VideoEditor({
   item,
   project,
   projectId,
+  voices,
 }: {
+  voices: {id: string; name: string}[];
   item: ProjectVideo;
   project: string;
   projectId: string;
@@ -47,6 +49,9 @@ export function VideoEditor({
   const final = files["final.mp4"];
   const mediaUrl = final ? fileUrl(final.node) : originalUrl;
   const stages: Record<string, string> = {
+    narration: t("Озвучка всего сценария", "Recording the full script"),
+    collect_narration: t("Получение озвучки", "Retrieving narration"),
+    narration_timing: t("Таймкоды озвучки · Codex", "Narration timestamps · Codex"),
     script: t("Подготовка сценария", "Script preparation"),
     reel_source: t("Распознавание исходной записи","Transcribing recording"),
     reel_select: t("Выбор отрывка · GPT","Selecting a short · GPT"),
@@ -84,14 +89,16 @@ export function VideoEditor({
   const stoppedStage = failure?.stage ?? production?.stage ?? "";
   const resumeStage = production?.stage ?? "";
   const polling = resumeStage.startsWith("collect") && !!production?.operation;
-  const newOrder = ["frame", "submit", "sync", "speech"].includes(resumeStage);
+  const newOrder = ["narration", "frame", "submit", "sync", "speech"].includes(resumeStage);
   const sceneStage = ["frame", "collect_frame", "submit", "collect", "speech", "collect_speech", "sync", "collect_sync", "mix_speech", "dub"].includes(stoppedStage);
-  const uncertainOrder = ["frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
+  const uncertainOrder = ["narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
   const failed = item.status === "failed";
   const draft = item.status === "draft";
   const [tab, setTab] = useState("publication");
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState("");
+  const needsVoice = draft && item.settings.narration_first && !item.settings.narrator;
+  const [voice, setVoice] = useState("");
   const [script, setScript] = useState(item.script);
   const [caption, setCaption] = useState(item.caption);
   const [date, setDate] = useState("");
@@ -145,6 +152,8 @@ export function VideoEditor({
           >
             {t("Скачать обложку", "Download cover")}
           </a>
+          {files["narration.wav"] && <a className={secondaryButton} href={fileUrl(files["narration.wav"].node)} download="narration.wav">{t("Скачать озвучку", "Download narration")}</a>}
+          {item.settings.narration_first && files["transcript.json"] && <a className={secondaryButton} href={fileUrl(files["transcript.json"].node)} download="transcript.json">{t("Скачать таймкоды", "Download timestamps")}</a>}
           {final && <a className={primaryButton} href={fileUrl(final.node)} download="final.mp4">{t("Открыть готовый MP4", "Open final MP4")}</a>}
           {originalUrl && (
             <a
@@ -254,6 +263,14 @@ export function VideoEditor({
                 onChange={(e) => setScript(e.target.value)}
               />
             </label>}
+            {needsVoice && <label className={fieldLabel}>
+              {t("Голос рассказчика", "Narrator voice")}
+              <select className={field} value={voice} onChange={e => setVoice(e.target.value)}>
+                <option value="">{t("Выбрать голос проекта", "Choose a project voice")}</option>
+                {voices.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+              {!voices.length && t("Добавьте голос в проект в личной библиотеке голосов.", "Add a voice to the project from your voice library.")}
+            </label>}
             <div className="flex flex-wrap gap-2">
               {!recording && <button
                 className={secondaryButton}
@@ -265,8 +282,8 @@ export function VideoEditor({
               {draft && (
                 <button
                   className={primaryButton}
-                  disabled={pending || script !== item.script}
-                  onClick={() => act("assemble")}
+                  disabled={pending || script !== item.script || !!(needsVoice && !voice)}
+                  onClick={() => act("assemble", voice)}
                 >
                   {t("Собрать видео · платная генерация", "Generate video · paid")}
                 </button>

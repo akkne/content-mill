@@ -13,6 +13,7 @@ from app.application.videos.style_guide import GuideReader, attach_style_guide
 from app.domain.project import ProjectContext
 from app.domain.video import (
     FRAGMENT_DIRECTION,
+    NARRATION_DIRECTION,
     SHORT_SHOT_DIRECTION,
     SPEECH_PACING_DIRECTION,
     VideoSource,
@@ -26,9 +27,12 @@ VideoText = Annotated[
 ]
 
 
-class VideoCopy(BaseModel):
+class NarrationCopy(BaseModel):
     script: VideoText
     caption: VideoText
+
+
+class VideoCopy(NarrationCopy):
     edit_plan: list[VideoText] = Field(min_length=1)
 
 
@@ -126,6 +130,34 @@ class VideoTextGenerator:
                     images.append(base64.b64encode(preview).decode())
                     item["preview"] = len(images)
                 materials.append(item)
+            if settings.get("narration_first"):
+                result = self.model.generate(
+                    NARRATION_DIRECTION
+                    + " Верни JSON по output_schema. В script помести речь, в caption — подпись к публикации.",
+                    json.dumps(
+                        {
+                            "title": title,
+                            "brief": settings["brief"],
+                            "language": settings["language"],
+                            "target_seconds": settings["duration"],
+                            "platform": settings["platform"],
+                            "method": settings["method"],
+                            "product": settings.get("product"),
+                            "characters": [p["display_name"] for p in cast],
+                            "narrator": (settings.get("narrator") or {}).get("name"),
+                            "context": asdict(context),
+                            "materials": materials,
+                            "output_schema": NarrationCopy.model_json_schema(),
+                        },
+                        ensure_ascii=False,
+                        default=str,
+                    ),
+                    images,
+                )
+                copy = NarrationCopy.model_validate_json(
+                    result.strip().removeprefix("```json").removesuffix("```").strip()
+                )
+                return copy.script, copy.caption, []
             data = {
                 "title": title,
                 "settings": script_settings,

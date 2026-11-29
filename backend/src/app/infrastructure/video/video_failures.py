@@ -134,6 +134,7 @@ def describe_video_error(error: BaseException, stage: str) -> dict:
         "edit",
         "storyboard",
         "reference_analysis",
+        "narration_timing",
     ):
         reason = "model_failed"
     else:

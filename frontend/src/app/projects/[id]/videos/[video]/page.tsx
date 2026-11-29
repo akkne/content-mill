@@ -1,7 +1,7 @@
 import { optionLabel } from "../video-labels";
 import { getTranslator } from "@/lib/server-language";
 import Link from "next/link";
-import { loadVideos, type ProjectVideo } from "@/lib/videos";
+import { loadVideos, type VideoOptions, type ProjectVideo } from "@/lib/videos";
 import { loadProject } from "@/lib/projects";
 import { pageLead, pageTitle, secondaryButton } from "@/app/ui-styles";
 import { VideoEditor } from "./video-editor";
@@ -17,6 +17,8 @@ export default async function VideoPage({
     loadVideos<ProjectVideo>(id, "/" + encodeURIComponent(video)),
     loadProject(id),
   ]);
+  const voices = item.status === "draft" && item.settings.narration_first && !item.settings.narrator
+    ? (await loadVideos<VideoOptions>(id, "/options")).cast_voices : [];
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -26,7 +28,7 @@ export default async function VideoPage({
         </Link>
       </div>
       <p className={pageLead}>
-        {project.name} · {optionLabel(item.settings.method, t)} · {item.settings.duration} {t("сек ·", "sec ·")}{" "}
+        {project.name} · {optionLabel(item.settings.method, t)} · {item.settings.production?.reel_ms ? item.settings.production.reel_ms / 1000 : item.settings.duration} {t("сек ·", "sec ·")}{" "}
         {optionLabel(item.settings.platform, t)} · {item.motion_title ? t(item.motion_title.ru,item.motion_title.en) : optionLabel(item.settings.editing_style ?? "По сценарию", t)}
       </p>
       {item.settings.production?.motion_export && (
@@ -35,7 +37,7 @@ export default async function VideoPage({
           {t("Открыть монтаж в Studio","Open edit in Studio")} ↗
         </a>
       )}
-      <VideoEditor key={item.id + (item.settings.production?.stage === "script" ? "-pending-script" : "")} item={item} project={project.name} projectId={id} />
+      <VideoEditor key={item.id + (item.settings.production?.stage === "script" ? "-pending-script" : "")} voices={voices} item={item} project={project.name} projectId={id} />
     </>
   );
 }

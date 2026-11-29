@@ -1,6 +1,8 @@
 import type { Translate } from "./interface-language";
 
 const messages: Record<string, string> = {
+  "Выберите голос рассказчика из проекта.": "Choose a narrator voice from the project.",
+  "Для озвучки нужен текст сценария.": "Enter script text to record the narration.",
   "Проверьте заказ у провайдера перед новой отправкой.": "Check the provider order before submitting again.",
   "Модель для подготовки текста недоступна.": "The script generation model is unavailable.",
   "Выберите разных персонажей проекта с уникальными именами.": "Choose distinct project characters with unique names.",

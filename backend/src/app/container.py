@@ -139,6 +139,7 @@ def video_production() -> VideoProduction:
         FFmpegEditor(),
         AssetPreview(),
         voice_catalog() if os.getenv("LUMEAN_API_KEY", "").strip() else None,
+        timing_model=cast(AstraCli | None, models.get(AstraCli.model)),
         script_generator=VideoTextGenerator(
             models.get(selected), agent_files(), read_style_guide
         ),

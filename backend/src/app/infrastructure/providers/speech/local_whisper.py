@@ -24,7 +24,7 @@ def recognizer():
 def transcribe(media: bytes, fmt: str, language: str) -> list[Word]:
     with av.open(
         BytesIO(media),
-        format={"video/mp4": "mov", "video/webm": "matroska"}[fmt],
+        format={"video/mp4": "mov", "video/webm": "matroska", "audio/wav": "wav"}[fmt],
         options={"protocol_whitelist": "pipe"},
     ) as container:
         if not container.streams.audio:
