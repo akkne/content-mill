@@ -2314,7 +2314,7 @@ def test_expense_attribution_receipts_and_account_boundaries(login, monkeypatch)
 
 def test_receipt_is_settled_after_closing_voice_library(login, monkeypatch):
     from app.application.expenses.scope import expense_scope
-    from app.container import reconcile_speech_expense
+    from app.container import reconcile_speech_expense, voice_catalog
     from app.infrastructure.database.models import ExpenseModel
     from app.infrastructure.providers.metering import accept_media, begin_media
     from app.infrastructure.providers.speech.lumean import LumeanElevenLabs
@@ -2337,8 +2337,24 @@ def test_receipt_is_settled_after_closing_voice_library(login, monkeypatch):
             LumeanElevenLabs, "_request", lambda self, method, path: receipt
         )
         monkeypatch.setenv("LUMEAN_API_KEY", "test")
+        quote = {}
+        monkeypatch.setattr(LumeanElevenLabs, "usd_quote", lambda self: quote.copy())
         assert reconcile_speech_expense()
         assert not reconcile_speech_expense()
         item = client.get("/api/v1/expenses").json()["items"][0]
         assert item["usage"] == {"characters": "125", "tokens_from_quota": 10}
         assert item["currency"] == "LMC" and float(item["amount"]) == 1.25
+        quote.update(usd_per_lumcoin="0.12174", usd_rate_at="2026-11-29T17:00:00Z")
+        assert reconcile_speech_expense()
+        assert not reconcile_speech_expense()
+        quote["usd_per_lumcoin"] = "0.22"
+        with expense_scope("speech", owner=user):
+            voice_catalog().order_receipt(order)
+        report = client.get("/api/v1/expenses").json()
+        item = report["items"][0]
+        assert item["currency"] == "USD" and float(item["amount"]) == 0.152175
+        assert item["usage"]["usd_per_lumcoin"] == "0.12174"
+        assert item["basis"] == "estimated"
+        assert len(report["totals"]) == 1 and report["totals"][0]["estimates"] == 1
+        assert float(report["days"][0]["amount"]) == 0.152175
+        assert float(report["activities"][0]["amount"]) == 0.152175

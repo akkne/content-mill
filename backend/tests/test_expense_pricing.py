@@ -57,3 +57,41 @@ def test_lumean_uses_account_tariff(monkeypatch):
     assert media_cost("eleven_multilingual_v2", 15) == Price(Decimal("0.165"), "RUB")
     monkeypatch.setenv(key, '{"currency":"RUB","amount":"NaN"}')
     assert media_cost("eleven_multilingual_v2", 15) is None
+
+
+def test_lumean_usd_quote_uses_provider_display_prices():
+    import httpx
+    from app.infrastructure.providers.speech.lumean import LumeanElevenLabs
+
+    def catalog(request):
+        assert request.headers["X-Display-Currency"] == "USD"
+        return httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": {
+                    "asset": {"code": "LUMC"},
+                    "display_currency": {"code": "USD", "available": True},
+                    "models": [
+                        {
+                            "price": {
+                                "input": {
+                                    "per_mtok_formatted": 0.00001,
+                                    "per_mtok_display": 0.000001,
+                                },
+                                "output": {
+                                    "per_mtok_formatted": 309.3935775,
+                                    "per_mtok_display": 37.665574,
+                                },
+                            }
+                        }
+                    ],
+                },
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(catalog)) as client:
+        adapter = LumeanElevenLabs("test", client)
+        quote = adapter.usd_quote()
+        assert quote["usd_per_lumcoin"] == "0.121740000"
+        assert adapter.usd_quote() == quote

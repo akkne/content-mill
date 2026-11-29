@@ -1,3 +1,6 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from time import monotonic
 from uuid import UUID
 
 import httpx
@@ -54,6 +57,8 @@ class LumeanElevenLabs(VoiceCatalog, SpeechProvider):
     def __init__(self, key: str, client: httpx.Client):
         self.key = key
         self.client = client
+        self._rate_expires = 0.0
+        self._usd_quote: dict[str, str] = {}
 
     def _request(self, method: str, path: str, **kwargs) -> dict:
         if not self.key:
@@ -64,7 +69,11 @@ class LumeanElevenLabs(VoiceCatalog, SpeechProvider):
             response = self.client.request(
                 method,
                 "https://api.lumean.app/api/public/" + path,
-                headers={"X-API-KEY": self.key, "Accept": "application/json"},
+                headers={
+                    "X-API-KEY": self.key,
+                    "Accept": "application/json",
+                    "X-Display-Currency": "USD",
+                },
                 **kwargs,
             )
             errors = {
@@ -202,6 +211,41 @@ class LumeanElevenLabs(VoiceCatalog, SpeechProvider):
         accept_media(charge, model, order, len(text), reconcile=True)
         return order
 
+    def usd_quote(self) -> dict[str, str]:
+        now = monotonic()
+        if now < self._rate_expires:
+            return self._usd_quote
+        try:
+            catalog = self._request("GET", "ai/models")
+        except CatalogError:
+            catalog = {}
+        display = catalog.get("display_currency") or {}
+        quotes = []
+        if (
+            display.get("code") == "USD"
+            and display.get("available") is True
+            and (catalog.get("asset") or {}).get("code") == "LUMC"
+        ):
+            for model in catalog.get("models", []):
+                for band in (model.get("price") or {}).values():
+                    lumcoin = reported_price(band.get("per_mtok_formatted"), "LMC")
+                    usd = reported_price(band.get("per_mtok_display"), "USD")
+                    if lumcoin and usd and lumcoin.amount and usd.amount:
+                        quotes.append((lumcoin.amount, usd.amount))
+        snapshot = {}
+        if quotes:
+            # The largest price has the smallest relative display-rounding error.
+            lumcoin, usd = max(quotes)
+            rate = (usd / lumcoin).quantize(Decimal("0.000000001"))
+            if rate > 0:
+                snapshot = {
+                    "usd_per_lumcoin": str(rate),
+                    "usd_rate_at": datetime.now(UTC).isoformat(),
+                }
+        self._usd_quote = snapshot
+        self._rate_expires = now + (300 if snapshot else 60)
+        return snapshot
+
     def order_receipt(self, order: UUID) -> dict:
         data = self._request("GET", f"orders/{order}")
         actual = (
@@ -235,6 +279,7 @@ class LumeanElevenLabs(VoiceCatalog, SpeechProvider):
             uncertain=uncertain,
             terminal=terminal,
             usage=counters,
+            usage_defaults=self.usd_quote() if actual is not None else None,
         )
         return data
 
