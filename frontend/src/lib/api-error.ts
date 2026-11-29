@@ -1,6 +1,11 @@
 import type { Translate } from "./interface-language";
 
 const messages: Record<string, string> = {
+  "Выберите отдельное фото товара.": "Choose a separate product photo.",
+  "Добавьте предметное фото для истории.": "Add a subject photo for the story.",
+  "Выберите портрет ведущего из материалов ролика.": "Choose a presenter portrait from the video materials.",
+  "Для четырёх окон ведущего выберите его портрет или запись.": "Choose a presenter portrait or recording for the four appearances.",
+  "Для генерации окон ведущего подключите HeyGen и озвучку.": "Connect HeyGen and narration to generate presenter clips.",
   "Выберите голос рассказчика из проекта.": "Choose a narrator voice from the project.",
   "Для озвучки нужен текст сценария.": "Enter script text to record the narration.",
   "Проверьте заказ у провайдера перед новой отправкой.": "Check the provider order before submitting again.",

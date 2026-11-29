@@ -41,4 +41,10 @@ the relevant shot or insert briefs. Keep the script, assigned identities and for
 def planning_stage(settings: dict) -> str:
     if visual_references(settings):
         return "reference_analysis"
+    return after_references(settings)
+
+
+def after_references(settings: dict) -> str:
+    if settings.get("edit_profile"):
+        return "reference_plan"
     return "reel_plan" if settings.get("speaker_source_id") else "storyboard"

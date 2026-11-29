@@ -32,6 +32,27 @@ class NarrationCopy(BaseModel):
     caption: VideoText
 
 
+class ScriptBeat(BaseModel):
+    text: VideoText
+    anchor: VideoText
+    display_numbers: list[str]
+    fact_source: VideoText
+
+
+class ReferenceCopy(NarrationCopy):
+    beats: list[ScriptBeat] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def check_speech(self):
+        if " ".join(self.script.split()) != " ".join(
+            " ".join(b.text for b in self.beats).split()
+        ):
+            raise ValueError("Beats must reproduce the spoken script")
+        if any(b.anchor not in b.text for b in self.beats):
+            raise ValueError("Each beat needs a literal speech cue")
+        return self
+
+
 class VideoCopy(NarrationCopy):
     edit_plan: list[VideoText] = Field(min_length=1)
 
@@ -131,8 +152,14 @@ class VideoTextGenerator:
                     item["preview"] = len(images)
                 materials.append(item)
             if settings.get("narration_first"):
+                schema = (
+                    ReferenceCopy if settings.get("edit_profile") else NarrationCopy
+                )
+                direction = NARRATION_DIRECTION
+                if schema is ReferenceCopy:
+                    direction += " Начни с конкретного события или противоречия. Ориентир 1,95–2 произносимых слова в секунду (115–125 в минуту с паузами). Раскрой числа словами. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода."
                 result = self.model.generate(
-                    NARRATION_DIRECTION
+                    direction
                     + " Верни JSON по output_schema. В script помести речь, в caption — подпись к публикации.",
                     json.dumps(
                         {
@@ -147,16 +174,18 @@ class VideoTextGenerator:
                             "narrator": (settings.get("narrator") or {}).get("name"),
                             "context": asdict(context),
                             "materials": materials,
-                            "output_schema": NarrationCopy.model_json_schema(),
+                            "output_schema": schema.model_json_schema(),
                         },
                         ensure_ascii=False,
                         default=str,
                     ),
                     images,
                 )
-                copy = NarrationCopy.model_validate_json(
+                copy = schema.model_validate_json(
                     result.strip().removeprefix("```json").removesuffix("```").strip()
                 )
+                if isinstance(copy, ReferenceCopy):
+                    settings["script_beats"] = [b.model_dump() for b in copy.beats]
                 return copy.script, copy.caption, []
             data = {
                 "title": title,

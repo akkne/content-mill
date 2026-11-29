@@ -146,6 +146,7 @@ class Video:
             self.status == "failed"
             and state.get("stage")
             in {
+                "reference_presenter",
                 "narration",
                 "frame",
                 "submit",
@@ -163,6 +164,15 @@ class Video:
         if state and self.status in ("generating", "failed"):
             stage = state["stage"]
             overlays = self.settings.get("generated_overlays")
+            if self.settings.get("edit_profile") and stage.startswith("reference_"):
+                return {
+                    "reference_source": 4,
+                    "reference_analysis": 12,
+                    "reference_plan": 22,
+                    "reference_draft": 38,
+                    "reference_presenter": 45 + 10 * len(state.get("face_jobs", {})),
+                    "reference_final": 95,
+                }.get(stage, 40)
             if stage == "reference_analysis":
                 refs = visual_references(self.settings)
                 files = state.get("files", {})

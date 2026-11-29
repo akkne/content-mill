@@ -63,7 +63,10 @@ class VideoService:
 
     def check_assembly(self, settings):
         error = self.assembly_error or (
-            self.media_error if not settings.get("speaker_source_id") else ""
+            self.media_error
+            if not settings.get("speaker_source_id")
+            and not settings.get("edit_profile")
+            else ""
         )
         if error:
             raise VideoTextUnavailable(error)
@@ -123,7 +126,9 @@ class VideoService:
             settings.update(short_shots=True, generated_overlays=True)
             speaker = settings.get("speaker_source_id")
             if speaker:
-                if not settings.get("reel_format") or not any(
+                if not (
+                    settings.get("reel_format") or settings.get("edit_profile")
+                ) or not any(
                     s.id == speaker and s.format in {"video/mp4", "video/webm"}
                     for s in materials
                 ):
@@ -178,6 +183,28 @@ class VideoService:
                 )
                 if assemble and not settings["narrator"]:
                     raise InvalidVideo("Выберите голос рассказчика из проекта.")
+            if settings.get("edit_profile"):
+                portrait = settings.get("presenter_photo_id")
+                if portrait and not any(
+                    s.id == portrait and s.format.startswith("image/")
+                    for s in materials
+                ):
+                    raise InvalidVideo(
+                        "Выберите портрет ведущего из материалов ролика."
+                    )
+                if settings["edit_profile"] == "story" and not any(
+                    s.format.startswith("image/") and s.id != portrait
+                    for s in materials
+                ):
+                    raise InvalidVideo("Добавьте предметное фото для истории.")
+                if portrait and photo == portrait:
+                    raise InvalidVideo("Выберите отдельное фото товара.")
+                if portrait:
+                    settings["presenter_photo_id"] = str(portrait)
+                if not speaker and not portrait:
+                    raise InvalidVideo(
+                        "Для четырёх окон ведущего выберите его портрет или запись."
+                    )
             if settings.get("heygen_lipsync") and (
                 not self.lipsync_available
                 or not any(
@@ -227,7 +254,9 @@ class VideoService:
             )
             if assemble:
                 video.settings["production"] = {
-                    "stage": "reel_source"
+                    "stage": "reference_source"
+                    if speaker and settings.get("edit_profile")
+                    else "reel_source"
                     if settings.get("speaker_source_id")
                     else "script"
                 }
@@ -336,10 +365,13 @@ class VideoService:
                 if (
                     action == "script"
                     and not video.settings.get("speaker_source_id")
+                    and video.settings.get("production", {}).get("stage")
+                    != "reference_approve"
                     and (video.status == "draft" or "production" not in video.settings)
                 ):
                     if video.script != value:
                         video.journal = []
+                        video.settings.pop("script_beats", None)
                     video.script = value
                 elif action == "caption":
                     video.caption = value
@@ -370,13 +402,34 @@ class VideoService:
                     state = video.settings.setdefault(
                         "production",
                         {
-                            "stage": "reel_source"
+                            "stage": "reference_source"
+                            if video.settings.get("speaker_source_id")
+                            and video.settings.get("edit_profile")
+                            else "reel_source"
                             if video.settings.get("speaker_source_id")
                             else "narration"
                             if video.settings.get("narration_first")
                             else planning_stage(video.settings)
                         },
                     )
+                    if state["stage"] == "reference_approve":
+                        if not self.lipsync_available:
+                            raise InvalidVideo(
+                                "Для генерации окон ведущего подключите HeyGen и озвучку."
+                            )
+                        state["stage"] = "reference_presenter"
+                    if state["stage"] == "reference_presenter" and value == "new_order":
+                        state.update(
+                            face_retry=str(uuid4()),
+                            retry_window=next(
+                                (
+                                    i
+                                    for i in state["face_indices"]
+                                    if str(i) not in state["face_jobs"]
+                                ),
+                                None,
+                            ),
+                        )
                     state.pop("error", None)
                     if state.get("motion_export") and state.get("failure", {}).get(
                         "terminal"

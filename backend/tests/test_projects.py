@@ -1935,3 +1935,147 @@ def test_assembly_opens_one_video_before_script_generation(
         assert prepared["settings"]["production"]["stage"] == "narration"
         assert prepared["script"] and prepared["caption"] and not prepared["journal"]
         assert calls == ["Обзор", "Обзор"]
+
+
+def test_reference_edit_preview_approval_and_reusable_presenter_windows(
+    login, video_model, monkeypatch
+):
+    from unittest.mock import Mock
+    from zipfile import ZipFile
+
+    from app.application.videos.reel_media import Word
+    from app.container import video_production
+    from app.infrastructure.video.video_edit import wav_bytes
+
+    worker = video_production()
+    monkeypatch.setattr(
+        "app.lifespan.video_production", lambda: Mock(run_next=lambda: False)
+    )
+    monkeypatch.setenv("HEYGEN_API_KEY", "fixture")
+    monkeypatch.setenv("LUMEAN_API_KEY", "fixture")
+    worker.model = Mock()
+    worker.timing_model = Mock()
+    worker.speech = Mock()
+    worker.lipsync = Mock()
+    worker.reference_renderer = Mock()
+    worker.reference_renderer.portrait.return_value = b"normalized image"
+    worker.reference_renderer.render.return_value = (b"rendered", {})
+    worker.reference_renderer.preview.return_value = b"preview"
+    worker.lipsync.submit.side_effect = ["face-1", "face-2", "face-3", "face-4"]
+    worker.lipsync.collect.return_value = b"avatar"
+    monkeypatch.setattr(worker.editor, "inspect", lambda *args, **kwargs: (1000, None))
+    words = [
+        Word(text="Ёлки", start_ms=i * 1000, end_ms=i * 1000 + 500) for i in range(20)
+    ]
+    script = " ".join(w.text for w in words)
+    audio = wav_bytes(bytes(i % 251 for i in range(20000 * 48)))
+    worker.speech.submit_line.return_value = "single"
+    worker.speech.collect_line.return_value = audio
+    monkeypatch.setattr(worker.editor, "narration_track", lambda data: (data, 20000))
+    worker.reel_media = Mock()
+    worker.reel_media.transcribe.return_value = words
+    worker.timing_model.generate_storyboard.return_value = json.dumps(
+        {"intervals": [w.model_dump() for w in words]}
+    )
+    worker.model.generate_storyboard.return_value = json.dumps(
+        {
+            "appearance": "портрет",
+            "observed_motion": None,
+            "script_application": "ведущий",
+        }
+    )
+    worker.model.generate.return_value = json.dumps(
+        {
+            "scenes": [
+                {
+                    "start_word": i,
+                    "result_word": i,
+                    "source": "Условный пример",
+                    "visual": {"kind": "face"}
+                    if i in (0, 6, 13, 19)
+                    else {"kind": "share", "percent": 10}
+                    if i == 1
+                    else {"kind": "statement", "title": "Условие"},
+                }
+                for i in (0, 1, 6, 7, 13, 14, 19)
+            ],
+            "captions": [{"first": i, "last": i + 1} for i in range(0, 20, 2)],
+        }
+    )
+
+    def prepare(scope, title, settings, context, sources):
+        settings["script_beats"] = [
+            {
+                "text": script,
+                "anchor": "Ёлки",
+                "fact_source": "Условный пример",
+                "display_numbers": [],
+            }
+        ]
+        return script, "Подпись", []
+
+    monkeypatch.setattr(worker.script_generator, "prepare", prepare)
+    with TestClient(app, headers=login()) as client:
+        project = client.post("/api/v1/projects", json={"name": "Пилот"}).json()["id"]
+        knowledge_service().import_examples(
+            UUID(project),
+            UUID(client.get("/api/v1/me").json()["id"]),
+            example_entries(),
+        )
+        base = f"/api/v1/projects/{project}/videos"
+        sources = client.get(base + "/options").json()["sources"]
+        photo = next(s["id"] for s in sources if s["format"] == "image/png")
+        payload = {
+            "title": "Пилот",
+            "sources": [photo],
+            "presenter_photo_id": photo,
+            "narrator_id": add_narrator(client, project),
+            "assemble": True,
+        }
+        assert client.post(base, json={**payload, "edit_profile": "story"}).is_error
+
+        def advance(video_id, target):
+            path = f"{base}/{video_id}"
+            for _ in range(30):
+                item = client.get(path).json()
+                state = item["settings"]["production"]
+                if state["stage"] == target:
+                    return state
+                assert item["status"] == "generating", state
+                with session_factory().begin() as session:
+                    session.get(VideoModel, video_id).ready_at = datetime.now(UTC)
+                assert worker.run_next()
+            pytest.fail(f"Did not reach {target}")
+
+        for reused in (False, True):
+            result = client.post(base, json={**payload, "edit_profile": "numbers"})
+            result.raise_for_status()
+            video_id = UUID(result.json()["id"])
+            path = f"{base}/{video_id}"
+            state = advance(video_id, "reference_approve")
+            assert "edit-draft.mp4" in state["files"]
+            assert worker.lipsync.submit.call_count == (4 if reused else 0)
+            assert client.post(
+                path + "/actions", json={"action": "script", "value": "Другой текст"}
+            ).is_error
+            client.post(
+                path + "/actions", json={"action": "assemble"}
+            ).raise_for_status()
+            state = advance(video_id, "done")
+            assert {
+                "edit-plan.json",
+                "edit-assets.zip",
+                "final.mp4",
+                "validation.json",
+                "preview.mp4",
+            } <= set(state["files"])
+            assert len(state["face_jobs"]) == 4
+            assert all(r["reused"] == reused for r in state["face_jobs"].values())
+            _, archive = worker.read(
+                UUID(project), state["files"]["edit-assets.zip"]["version"]
+            )
+            with ZipFile(BytesIO(archive)) as z:
+                assert len(json.loads(z.read("assets.json"))["faces"]) == 4
+                assert z.read("narration.wav") == audio
+            assert worker.lipsync.submit.call_count == 4
+        assert worker.speech.submit_line.call_count == 2

@@ -64,6 +64,12 @@ export function Wizard({
     setExcludedCastFolders(previous => previous.filter(id => retained.has(id)));
     setCast(next);
   }
+  const [profile, setProfile] = useState<"" | "numbers" | "story">("");
+  const [portraitId, setPortraitId] = useState("");
+  const profileLabels = {
+    numbers: t("Объяснение с числами", "Explain with numbers"),
+    story: t("Предметная история", "Object-led story"),
+  };
   const [productPhoto, setProductPhoto] = useState("");
   const [uploading, setUploading] = useState(false);
   const [step, setStep] = useState(0);
@@ -87,6 +93,7 @@ export function Wizard({
   const attachments = sources.filter(source => selectedVersions.has(source.id));
   const photos = attachments.filter(source => source.format?.startsWith("image/"));
   const selectedPhoto = photos.find(photo => photo.id === productPhoto);
+  const portrait = photos.find(photo => photo.id === portraitId);
   const recordings = attachments.filter(source => source.format?.startsWith("video/"));
   const recording = recordings.find(source => source.id === recordingId);
   return (
@@ -115,6 +122,16 @@ export function Wizard({
             if(cast.some(r=>!r.character_id)){setError(t("Выберите аватар в каждой строке.","Choose an avatar for each row."));setStep(0);return;}
             if (selectedVersions.size > 100) {
               setError(t("Выберите не более 100 файлов для ролика.", "Select up to 100 files for the video."));
+              setStep(0);
+              return;
+            }
+            if (profile && !recording && !portrait) {
+              setError(t("Для четырёх окон ведущего выберите его портрет или запись.", "Choose a presenter portrait or recording for the four appearances."));
+              setStep(0);
+              return;
+            }
+            if (profile === "story" && !photos.some(photo => recording || photo.id !== portraitId)) {
+              setError(t("Добавьте предметное фото для истории.", "Add a subject photo for the story."));
               setStep(0);
               return;
             }
@@ -191,7 +208,16 @@ export function Wizard({
                   maxLength={2000}
                 />
               </label>
-              <MotionPicker reel={reel} onReel={setReelId} library={library} styleId={styleId} onChange={setStyleId}/>
+              <label className={fieldLabel}>
+                {t("Профиль монтажа", "Edit profile")}
+                <select className={field} value={profile} onChange={e => setProfile(e.target.value as typeof profile)}>
+                  <option value="">{t("Из библиотеки форматов", "From format library")}</option>
+                  <option value="numbers">{profileLabels.numbers}</option>
+                  <option value="story">{profileLabels.story}</option>
+                </select>
+              </label>
+              {profile && <input type="hidden" name="edit_profile" value={profile} />}
+              {!profile && <MotionPicker reel={reel} onReel={setReelId} library={library} styleId={styleId} onChange={setStyleId}/>}
               {!recording && <CastPicker data={data} rows={cast} change={changeCast}/>}
               {!recording && <label className={fieldLabel}>
                 {t("Голос рассказчика для всего ролика", "Narrator voice for the whole reel")}
@@ -253,12 +279,20 @@ export function Wizard({
               <MaterialPicker project={data.project} folders={data.folders} sources={sources}
                 selection={selection} avatarFolders={avatarFolders} onChange={changeSelection} disabled={saving || uploading} />
               {recordings.length > 0 && <label className={fieldLabel}>
-                {t("Запись спикера для нарезки", "Speaker recording to clip")}
+                {profile ? t("Готовая запись ведущего", "Full presenter recording") : t("Запись спикера для нарезки", "Speaker recording to clip")}
                 <select className={field} value={recording?.id ?? ""} onChange={e => {setRecordingId(e.target.value); if (e.target.value) changeCast([]);}}>
                   <option value="">{t("Сгенерировать сцены по брифу", "Generate scenes from the brief")}</option>
                   {recordings.map(file => <option key={file.id} value={file.id}>{file.name} · v{file.version}</option>)}
                 </select>
                 {recording && <input type="hidden" name="speaker_source_id" value={recording.id}/>}
+              </label>}
+              {profile && !recording && <label className={fieldLabel}>
+                {t("Портрет ведущего", "Presenter portrait")}
+                <select className={field} value={portrait?.id ?? ""} onChange={e => setPortraitId(e.target.value)}>
+                  <option value="">{t("Выбрать фото из материалов", "Choose a photo from materials")}</option>
+                  {photos.map(photo => <option key={photo.id} value={photo.id}>{photo.name} · v{photo.version}</option>)}
+                </select>
+                {portrait && <input type="hidden" name="presenter_photo_id" value={portrait.id} />}
               </label>}
               <label className={fieldLabel}>
                 {t("Фото товара для показа в ролике", "Product photo to show in the video")}
@@ -303,7 +337,7 @@ export function Wizard({
                   value={t("9:16 · вертикальный ролик", "9:16 · vertical video")}
                 />
               </label>
-              {data.lipsync_available && narrator && cast.some(row => row.voice_id === narrator) && (
+              {!profile && data.lipsync_available && narrator && cast.some(row => row.voice_id === narrator) && (
                 <label className={fieldLabel}>
                   <input type="checkbox" name="heygen_lipsync" value="true" />{" "}
                   {t("Ведущий HeyGen Avatar 6 Turbo · оплата за секунды аватара", "HeyGen Avatar 6 Turbo presenter · billed per avatar second")}
@@ -321,8 +355,8 @@ export function Wizard({
                   t("Формат", "Format"),
                   optionLabel(String(review?.get("method") ?? ""), t) + " · " + optionLabel(String(review?.get("platform") ?? ""), t),
                 ],
-                [t("Монтаж рилса","Reel edit"), reel[lang].title],
-                [t("Визуальный референс","Visual reference"), style?.[lang].title ?? t("Материалы проекта","Project branding")],
+                [t("Монтаж рилса","Reel edit"), profile ? profileLabels[profile] : reel[lang].title],
+                ...(!profile ? [[t("Визуальный референс","Visual reference"), style?.[lang].title ?? t("Материалы проекта","Project branding")]] : []),
                 ...(!recording && narrator ? [[t("Рассказчик", "Narrator"), data.cast_voices.find(v => v.id === narrator)?.name ?? ""]] : []),
                 ...(recording ? [[t("Запись спикера","Speaker recording"),recording.name]] : []),
                 [t("Настройки", "Settings"), duration + t(" сек · ", " sec · ") + optionLabel(String(review?.get("language") ?? ""), t)],
@@ -346,7 +380,7 @@ export function Wizard({
                 <ul className="mt-2 grid max-h-52 gap-1 overflow-auto text-sm">{attachments.map(file=><li key={file.id}>{file.path??file.name} · v{file.version}</li>)}</ul>
               </details>}
               <p className="text-muted">
-                {recording ? t("GPT выберет отрывок из записи, сохранив голос спикера.", "GPT selects a short from the recording and keeps the speaker’s voice.") : t("ElevenLabs озвучит весь сценарий одним файлом. Codex разметит запись по словам. Кадры, клипы и монтаж будут построены по этим таймкодам.", "ElevenLabs records the whole script as one file. Codex timestamps the words in the recording. Shots, clips and the edit follow those timestamps.")}
+                {profile && recording ? t("Весь голос из записи задаст таймкоды для четырёх появлений ведущего и графики.", "The entire recorded voice sets the timing for four presenter appearances and visuals.") : profile ? t("Сначала появится черновик с единой озвучкой и графикой. После просмотра можно заказать четыре фрагмента ведущего в HeyGen.", "Preview the edit with its full narration and graphics, then approve four HeyGen presenter clips.") : recording ? t("GPT выберет отрывок из записи, сохранив голос спикера.", "GPT selects a short from the recording and keeps the speaker’s voice.") : t("ElevenLabs озвучит весь сценарий одним файлом. Codex разметит запись по словам. Кадры, клипы и монтаж будут построены по этим таймкодам.", "ElevenLabs records the whole script as one file. Codex timestamps the words in the recording. Shots, clips and the edit follow those timestamps.")}
               </p>
             </div>
           )}

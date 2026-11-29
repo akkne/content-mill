@@ -1,0 +1,295 @@
+"""Word-indexed editorial decisions and the versioned, offline frame timeline."""
+
+from itertools import pairwise
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.application.videos.reel_media import Word
+
+FPS = 30
+Profile = Literal["numbers", "story"]
+Label = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=110)
+]
+Index = Annotated[int, Field(ge=0)]
+Points = Annotated[
+    list[Annotated[float, Field(ge=0, le=1)]], Field(min_length=2, max_length=200)
+]
+
+
+class Data(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Face(Data):
+    kind: Literal["face"]
+    caption_height: float = Field(default=0.5, ge=0.45, le=0.75)
+    crop: Literal["medium", "close"] = "medium"
+
+
+class Card(Data):
+    kind: Literal["photo", "reveal"]
+    asset: str
+
+
+class Statement(Data):
+    kind: Literal["statement"]
+    title: Label
+    detail: Label | None = None
+
+
+class Share(Data):
+    kind: Literal["share"]
+    percent: float = Field(ge=0, le=100)
+
+
+class Calendar(Data):
+    kind: Literal["calendar"]
+    header: Label
+    first: int = Field(ge=1, le=31)
+    last: int = Field(ge=1, le=31)
+
+
+class Money(Data):
+    kind: Literal["money"]
+    first: int = Field(gt=0, le=10**15)
+    last: int = Field(gt=0, le=10**15)
+    prefix: str = Field(max_length=10)
+
+
+class Age(Data):
+    kind: Literal["age"]
+    first: int
+    last: int
+    units: tuple[Label, Label, Label]
+
+
+class Paths(Data):
+    kind: Literal["paths"]
+    path1: Points
+    path2: Points
+    unit: Label
+    period: Label
+
+
+class Rate(Data):
+    kind: Literal["rate"]
+    phase: Literal["sample", "hour", "day"]
+    samples: int = Field(gt=0, le=1000)
+    minutes: int = Field(gt=0, le=1440)
+    hours: int = Field(gt=0, le=24)
+
+
+Visual = Annotated[
+    Face | Card | Statement | Share | Calendar | Money | Age | Paths | Rate,
+    Field(discriminator="kind"),
+]
+
+
+class Decision(Data):
+    start_word: Index
+    offset_frames: int = Field(default=0, ge=-24, le=24)
+    result_word: Index
+    visual: Visual
+    source: Label  # material, brief, recording or explicitly hypothetical example
+
+
+class CaptionPhrase(Data):
+    first: Index
+    last: Index
+    accent_word: Index | None = None
+
+
+class DisplayNumber(Data):
+    first: Index
+    last: Index
+    text: str = Field(min_length=1, max_length=35, pattern=r".*\d.*")
+
+
+class Decisions(Data):
+    scenes: list[Decision] = Field(min_length=7, max_length=80)
+    captions: list[CaptionPhrase] = Field(min_length=1)
+    numbers: list[DisplayNumber] = Field(default_factory=list)
+
+
+class Scene(Decision):
+    start_frame: Index
+    end_frame: Index
+    result_frame: Index
+    source_word_ids: list[Index]
+
+
+class ReferencePlan(Data):
+    schema_version: Literal[1] = 1
+    template_version: Literal[1] = 1
+    profile: Profile
+    fps: Literal[30] = 30
+    width: Literal[1080] = 1080
+    height: Literal[1920] = 1920
+    accent: str = Field(default="#E5FF51", pattern=r"^#[0-9A-Fa-f]{6}$")
+    language: Literal["ru", "en"]
+    samples: int = Field(gt=0)
+    sample_rate: int = Field(gt=0)
+    words: list[Word] = Field(min_length=1)
+    scenes: list[Scene]
+    captions: list[CaptionPhrase]
+    numbers: list[DisplayNumber]
+
+    @property
+    def frames(self):
+        return (self.samples * FPS + self.sample_rate - 1) // self.sample_rate
+
+    @model_validator(mode="after")
+    def validate_edit(self):
+        previous = 0
+        for word in self.words:
+            if (
+                not previous
+                <= word.start_ms
+                < word.end_ms
+                <= self.samples * 1000 / self.sample_rate + 1
+            ):
+                raise ValueError("Words must follow the recording clock")
+            previous = word.end_ms
+        cursor = 0
+        for c in self.captions:
+            if (
+                not cursor == c.first <= c.last < len(self.words)
+                or c.last - c.first > 6
+            ):
+                raise ValueError("Cover every word with ordered short caption groups")
+            if c.accent_word is not None and not c.first <= c.accent_word <= c.last:
+                raise ValueError("Accent outside caption")
+            cursor = c.last + 1
+        if cursor != len(self.words):
+            raise ValueError("Caption coverage incomplete")
+        previous = -1
+        for n in self.numbers:
+            if not previous < n.first <= n.last or not any(
+                c.first <= n.first <= n.last <= c.last for c in self.captions
+            ):
+                raise ValueError("Number spelling spans caption boundaries")
+            previous = n.last
+        cursor = 0
+        face_frames = face_count = 0
+        if self.profile == "numbers" and not any(
+            isinstance(s.visual, (Age, Calendar, Share, Rate, Money, Paths))
+            for s in self.scenes
+        ):
+            raise ValueError(
+                "Illustrate at least one quantity with the numeric templates"
+            )
+        if self.profile == "story" and not any(
+            isinstance(s.visual, Card) for s in self.scenes
+        ):
+            raise ValueError("Illustrate the story with an approved project photo")
+        for scene in self.scenes:
+            if not cursor == scene.start_frame <= scene.result_frame < scene.end_frame:
+                raise ValueError(
+                    "Scenes must cover the timeline in whole consecutive frames"
+                )
+            if not 0 <= scene.start_word <= scene.result_word < len(self.words):
+                raise ValueError("Invalid scene word indices")
+            expected_words = [
+                i
+                for i, w in enumerate(self.words)
+                if w.start_ms * FPS < scene.end_frame * 1000
+                and w.end_ms * FPS > cursor * 1000
+            ]
+            if scene.source_word_ids != expected_words:
+                raise ValueError(
+                    "Scene word IDs must match words heard in that interval"
+                )
+            if (
+                scene.visual.kind in {"money", "age", "calendar", "share", "rate"}
+                and scene.end_frame
+                - max(
+                    scene.result_frame,
+                    round(self.words[scene.result_word].end_ms * FPS / 1000),
+                )
+                < 12
+            ):
+                raise ValueError("Hold the numeric result for at least 12 frames")
+            if scene.visual.kind == "face":
+                face_frames += scene.end_frame - cursor
+                face_count += 1
+            if (
+                isinstance(scene.visual, Calendar)
+                and scene.visual.last < scene.visual.first
+            ):
+                raise ValueError("Calendar runs backwards")
+            cursor = scene.end_frame
+        if (
+            cursor != self.frames
+            or face_count != 4
+            or not 0.18 <= face_frames / self.frames <= 0.30
+        ):
+            raise ValueError(
+                "Use four presenter windows totalling 18–30% of the recording"
+            )
+        if (
+            self.scenes[0].visual.kind != "face"
+            or self.scenes[-1].visual.kind != "face"
+            or any(
+                a.visual.kind == b.visual.kind == "face"
+                for a, b in pairwise(self.scenes)
+            )
+        ):
+            raise ValueError(
+                "Open and close on the presenter and separate all four windows"
+            )
+        return self
+
+
+def build_plan(
+    decisions: Decisions,
+    words: list[Word],
+    samples: int,
+    rate: int,
+    profile: Profile,
+    language: str,
+    assets: set[str],
+):
+    frames = (samples * FPS + rate - 1) // rate
+    if any(
+        s.start_word >= len(words) or s.result_word >= len(words)
+        for s in decisions.scenes
+    ):
+        raise ValueError("Unknown word index")
+    boundaries = [
+        round(words[s.start_word].start_ms * FPS / 1000) + s.offset_frames
+        for s in decisions.scenes
+    ]
+    boundaries[0] = 0
+    scenes = []
+    for decision, (start, end) in zip(
+        decisions.scenes, pairwise([*boundaries, frames]), strict=True
+    ):
+        visual = decision.visual
+        if isinstance(visual, Card) and visual.asset not in assets:
+            raise ValueError("Use only an approved image version")
+        result = max(start, round(words[decision.result_word].start_ms * FPS / 1000))
+        scenes.append(
+            Scene(
+                **decision.model_dump(),
+                start_frame=start,
+                end_frame=end,
+                result_frame=result,
+                source_word_ids=[
+                    i
+                    for i, w in enumerate(words)
+                    if w.start_ms * FPS < end * 1000 and w.end_ms * FPS > start * 1000
+                ],
+            )
+        )
+    return ReferencePlan(
+        profile=profile,
+        language=language,
+        samples=samples,
+        sample_rate=rate,
+        words=words,
+        scenes=scenes,
+        captions=decisions.captions,
+        numbers=decisions.numbers,
+    )

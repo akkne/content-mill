@@ -1,5 +1,5 @@
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -13,6 +13,7 @@ from app.infrastructure.database.models import (
     DocumentVersionModel,
     KnowledgeNodeModel,
     LibraryVoiceModel,
+    PresenterJobModel,
     ProjectModel,
     VideoModel,
 )
@@ -36,6 +37,55 @@ def as_video(row: VideoModel) -> Video:
 class VideoRepository:
     def __init__(self, session: Session):
         self.session = session
+
+    def reserve_presenter(self, project, key, video_id, receipt, retry):
+        model = PresenterJobModel
+        inserted = self.session.scalar(
+            insert(model)
+            .values(
+                project_id=project,
+                cache_key=key,
+                owner_video=video_id,
+                status="submitting",
+                receipt=receipt,
+            )
+            .on_conflict_do_nothing(index_elements=[model.project_id, model.cache_key])
+            .returning(model.cache_key)
+        )
+        row = self.session.get(model, (project, key), with_for_update=True)
+        if (
+            not inserted
+            and retry
+            and (
+                row.status == "failed"
+                or (
+                    row.status == "submitting"
+                    and datetime.now(UTC)
+                    - datetime.fromisoformat(row.receipt["submitted_at"])
+                    >= timedelta(minutes=3)
+                )
+            )
+            and row.receipt.get("retry") != retry
+        ):
+            row.receipt = {
+                **receipt,
+                "retry": retry,
+                "previous_attempts": [
+                    *row.receipt.get("previous_attempts", []),
+                    {k: v for k, v in row.receipt.items() if k != "previous_attempts"},
+                ],
+            }
+            row.status = "submitting"
+            row.owner_video = video_id
+            inserted = True
+        return bool(inserted), row.status, dict(row.receipt), row.owner_video
+
+    def update_presenter(self, project, key, attempt, status, details):
+        row = self.session.get(PresenterJobModel, (project, key), with_for_update=True)
+        if row.receipt["attempt"] != attempt or row.status == "ready":
+            return
+        row.status = status
+        row.receipt = {**row.receipt, **details}
 
     def avatar_library(self, project: UUID) -> UUID | None:
         return self.session.scalar(
