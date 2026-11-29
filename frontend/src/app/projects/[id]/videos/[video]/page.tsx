@@ -1,3 +1,4 @@
+import { amounts, timestamp } from "@/app/expenses/format";
 import { optionLabel } from "../video-labels";
 import { getTranslator } from "@/lib/server-language";
 import Link from "next/link";
@@ -31,6 +32,16 @@ export default async function VideoPage({
         {project.name} · {optionLabel(item.settings.method, t)} · {item.settings.production?.reel_ms ? item.settings.production.reel_ms / 1000 : item.settings.duration} {t("сек ·", "sec ·")}{" "}
         {optionLabel(item.settings.platform, t)} · {item.motion_title ? t(item.motion_title.ru,item.motion_title.en) : optionLabel(item.settings.editing_style ?? "По сценарию", t)}
       </p>
+      <section className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-line bg-surface px-5 py-4">
+        <div><h2 className="text-sm text-muted">{t("Стоимость ролика","Video cost")}</h2>
+          <strong className="text-lg tabular-nums">{amounts(item.expenses,t)}</strong>
+          {item.expenses.length === 0 && <span className="ml-2 text-sm text-muted">{t("Записей пока нет","No entries yet")}</span>}
+          {item.expenses.some(r => !r.currency) && <p className="text-sm text-muted">{t("Операции без цены","Unpriced operations")} · {item.expenses.find(r => !r.currency)?.count}</p>}
+        </div>
+        {item.generation_started_at && <div><p className="text-sm text-muted">{t("Начало генерации · МСК","Generation started · MSK")}</p><time dateTime={item.generation_started_at}>{timestamp(item.generation_started_at,t)}</time></div>}
+        {item.generation_finished_at && <div><p className="text-sm text-muted">{t("Конец генерации · МСК","Generation ended · MSK")}</p><time dateTime={item.generation_finished_at}>{timestamp(item.generation_finished_at,t)}</time></div>}
+        <Link className="ml-auto font-bold text-accent" href={`/expenses?project=${id}&video=${video}`}>{t("Детализация расходов","Expense details")}</Link>
+      </section>
       {item.settings.production?.motion_export && (
         <a className={secondaryButton+" mb-4"} target="_blank" rel="noreferrer"
           href={`${process.env.OPENMOTION_PUBLIC_URL ?? "http://127.0.0.1:4173"}/#project/${encodeURIComponent(item.settings.production.motion_export.project)}`}>

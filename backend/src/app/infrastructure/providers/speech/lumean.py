@@ -18,6 +18,12 @@ from app.domain.voice import (
     VoiceDelivery,
 )
 from app.infrastructure.providers.media.media_download import download_result
+from app.infrastructure.providers.metering import (
+    accept_media,
+    begin_media,
+    reported_price,
+    settle_order,
+)
 
 # Applied at order time as well so saved library templates get the current delivery.
 VOICE_SETTINGS = {
@@ -167,7 +173,13 @@ class LumeanElevenLabs(VoiceCatalog, SpeechProvider):
         request: UUID,
         delivery: VoiceDelivery = DEFAULT_DELIVERY,
     ) -> UUID:
-        return self._create(
+        return self._submit_order(
+            template, voice, text, request, delivery, "eleven_multilingual_v2"
+        )
+
+    def _submit_order(self, template, voice, text, request, delivery, model):
+        charge = begin_media("lumean", model, "characters", len(text))
+        order = self._create(
             "orders",
             {
                 "template_id": str(template),
@@ -187,8 +199,47 @@ class LumeanElevenLabs(VoiceCatalog, SpeechProvider):
             },
         )
 
-    def result(self, order: UUID) -> SpeechResult:
+        accept_media(charge, model, order, len(text), reconcile=True)
+        return order
+
+    def order_receipt(self, order: UUID) -> dict:
         data = self._request("GET", f"orders/{order}")
+        actual = (
+            reported_price(data.get("price_formatted"), "LMC")
+            if data.get("status") in {"completed", "result_delivered"}
+            else None
+        )
+        status = data.get("status")
+        uncertain = status in {
+            "partially_completed",
+            "cancelled",
+            "compensated",
+            "failed",
+        }
+        terminal = status in {
+            "completed",
+            "result_delivered",
+            "cancelled",
+            "compensated",
+            "failed",
+        }
+        counters = {
+            key: data[key]
+            for key in ("total_tokens", "tokens_from_quota", "tokens_from_payg")
+            if type(data.get(key)) is int
+        }
+        settle_order(
+            "lumean",
+            order,
+            actual,
+            uncertain=uncertain,
+            terminal=terminal,
+            usage=counters,
+        )
+        return data
+
+    def result(self, order: UUID) -> SpeechResult:
+        data = self.order_receipt(order)
         if data.get("files_expired"):
             return SpeechResult("expired")
         status = data.get("status")
@@ -218,7 +269,11 @@ class LumeanElevenLabs(VoiceCatalog, SpeechProvider):
         delivery = VoiceDelivery(
             voice.get("speed", DEFAULT_SPEED), voice.get("style", DEFAULT_STYLE)
         )
-        return str(self.submit(template, external, text, request, delivery))
+        return str(
+            self._submit_order(
+                template, external, text, request, delivery, voice["model_id"]
+            )
+        )
 
     def collect_line(self, operation: str) -> bytes | None:
         result = self.result(UUID(operation))

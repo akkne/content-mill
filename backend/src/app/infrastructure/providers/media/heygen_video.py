@@ -2,6 +2,7 @@ import base64
 
 from app.application.videos.production import ProductionError
 from app.infrastructure.providers.media.heygen_api import HeyGenAPI
+from app.infrastructure.providers.metering import accept_media, begin_media
 
 
 class HeyGenVideo(HeyGenAPI):
@@ -20,9 +21,11 @@ class HeyGenVideo(HeyGenAPI):
             "duration": 10,
             "resolution": "768p",
         }
+        charge = begin_media("heygen", self.model, "seconds", 10, request_id)
         order = self.create_video(
             "models/videos", payload, headers={"Idempotency-Key": request_id}
         )
+        accept_media(charge, self.model, order, 10)
         return "heygen:" + order
 
     def collect(self, operation: str) -> bytes | None:

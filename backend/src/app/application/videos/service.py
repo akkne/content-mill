@@ -4,6 +4,7 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from app.application.agents.ports import AgentScope
+from app.application.expenses.scope import expense_scope
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.presenter_photo import approve_photo
@@ -288,18 +289,22 @@ class VideoService:
                 **settings,
                 "sources": [source_record(s) for s in materials],
             }
+            video_id = creation_id if assemble and creation_id else uuid4()
             if speaker or assemble:
                 script, caption, journal = "", title, []
             else:
-                script, caption, journal = self.generator.prepare(
-                    AgentScope(project, owner),
-                    title,
-                    settings,
-                    context,
-                    materials,
-                )
+                with expense_scope(
+                    "script", owner=owner, project=project, video=video_id
+                ):
+                    script, caption, journal = self.generator.prepare(
+                        AgentScope(project, owner),
+                        title,
+                        settings,
+                        context,
+                        materials,
+                    )
             video = Video(
-                creation_id if assemble and creation_id else uuid4(),
+                video_id,
                 project,
                 title,
                 "generating" if assemble else "draft",
@@ -318,6 +323,7 @@ class VideoService:
                     else "script"
                 }
                 video.ready_at = video.created_at
+                video.generation_started_at = video.created_at
             if not work.videos.insert(video):
                 existing = work.videos.get(project, video.id, lock=False)
                 if not existing:
@@ -575,6 +581,7 @@ class VideoService:
                 elif action == "duplicate":
                     video.ready_at = None
                     video.id = uuid4()
+                    video.generation_started_at = video.generation_finished_at = None
                     video.title = f"{video.title[:170]} · вариант"
                     video.created_at = datetime.now(UTC)
                     video.status = "draft"
@@ -600,6 +607,11 @@ class VideoService:
                     video.status = "planned" if action == "schedule" else "published"
                 else:
                     raise InvalidVideo("Действие недоступно для этого ролика")
+                if video.status == "generating":
+                    video.generation_started_at = (
+                        video.generation_started_at or datetime.now(UTC)
+                    )
+                    video.generation_finished_at = None
                 work.videos.save(video)
             work.commit()
             return video

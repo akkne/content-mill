@@ -8,6 +8,7 @@ from uuid import UUID
 
 from app.application.agents.files import AgentFiles
 from app.application.agents.ports import AgentScope
+from app.application.expenses.scope import expense_scope
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.domain.project import ProjectNotFound
 from app.domain.video import NARRATION_DIRECTION
@@ -96,11 +97,16 @@ class ScriptWriter:
         )
         # Use pinned sources first. Select additional references by project path or indexed text.
         catalog = self.files.find(job.scope, "", None, None, None, 0, 40)["items"]
-        selection = model.generate(
-            'Выбери материалы для сценария. Верни только JSON вида {"query":"поиск по имени или тексту","versions":["UUID"]}. До четырёх версий из каталога. Запрос может быть пустым.',
-            json.dumps({**brief, "catalog": catalog}, default=str, ensure_ascii=False),
-            [],
-        )
+        with expense_scope(
+            "script_materials", owner=job.scope.owner_id, project=job.scope.project_id
+        ):
+            selection = model.generate(
+                'Выбери материалы для сценария. Верни только JSON вида {"query":"поиск по имени или тексту","versions":["UUID"]}. До четырёх версий из каталога. Запрос может быть пустым.',
+                json.dumps(
+                    {**brief, "catalog": catalog}, default=str, ensure_ascii=False
+                ),
+                [],
+            )
         choice = json.loads(
             selection.strip().removeprefix("```json").removesuffix("```").strip()
         )
@@ -126,13 +132,16 @@ class ScriptWriter:
                 if isinstance(preview, bytes):
                     images.append(base64.b64encode(preview).decode("ascii"))
                     materials.append({"preview": len(images), "path": asset["path"]})
-        result = model.generate(
-            instructions,
-            json.dumps(
-                {**brief, "materials": materials}, default=str, ensure_ascii=False
-            ),
-            images,
-        ).strip()
+        with expense_scope(
+            "script", owner=job.scope.owner_id, project=job.scope.project_id
+        ):
+            result = model.generate(
+                instructions,
+                json.dumps(
+                    {**brief, "materials": materials}, default=str, ensure_ascii=False
+                ),
+                images,
+            ).strip()
         if not result:
             raise ValueError("Empty script")
         return result

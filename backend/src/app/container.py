@@ -10,6 +10,8 @@ import httpx
 from app.application.agents.files import AgentFiles
 from app.application.auth.service import AuthService
 from app.application.avatars.library import AvatarLibrary
+from app.application.expenses.reports import ExpenseReader
+from app.application.expenses.scope import expense_scope
 from app.application.knowledge.service import KnowledgeService
 from app.application.projects.admin import ClientAdministration
 from app.application.projects.service import ProjectService
@@ -20,6 +22,10 @@ from app.application.videos.text import VideoTextGenerator
 from app.application.voices.library import VoiceLibrary
 from app.application.voices.speech import SpeechService
 from app.domain.video import FACTS_STYLE, STORY_STYLE
+from app.infrastructure.database.repositories.expenses import (
+    ExpenseReports,
+    claim_speech_receipt,
+)
 from app.infrastructure.database.repositories.script_jobs import SqlScriptJobs
 from app.infrastructure.database.repositories.speech import SqlSpeechRepository
 from app.infrastructure.database.repositories.voice_library import SqlVoiceLibrary
@@ -213,3 +219,19 @@ def script_writer() -> ScriptWriter:
     return ScriptWriter(
         SqlAlchemyProjectUnitOfWork, agent_files(), SqlScriptJobs(), models, selected
     )
+
+
+def expense_reports() -> ExpenseReader:
+    return ExpenseReports()
+
+
+def reconcile_speech_expense() -> bool:
+    if not os.getenv("LUMEAN_API_KEY", "").strip():
+        return False
+    entry = claim_speech_receipt()
+    if entry is None:
+        return False
+    owner, order = entry
+    with expense_scope("speech", owner=owner):
+        voice_catalog().order_receipt(order)
+    return True

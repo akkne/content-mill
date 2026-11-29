@@ -3,11 +3,13 @@ import json
 import sys
 from collections.abc import Iterable
 from pathlib import Path
+from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
 
 import httpx
 
-from app.infrastructure.providers.text.script_cli import run_cli
+from app.infrastructure.providers.metering import begin_expense, codex_usage, tokens
+from app.infrastructure.providers.text.script_cli import CliFailure, run_cli
 from app.infrastructure.video.montage_inputs import stage_montage
 
 
@@ -23,6 +25,7 @@ class CodexScript:
             {"type": "input_image", "image_url": "data:image/jpeg;base64," + image}
             for image in images
         )
+        charge = begin_expense("openai", self.model)
         response = httpx.post(
             "https://api.openai.com/v1/responses",
             headers={"Authorization": "Bearer " + self.key},
@@ -37,6 +40,7 @@ class CodexScript:
         )
         response.raise_for_status()
         data = response.json()
+        tokens(charge, self.model, data.get("usage"))
         if data["status"] != "completed":
             raise ValueError("Incomplete response")
         return "".join(
@@ -111,6 +115,7 @@ class CodexCli:
                 "codex",
                 "exec",
                 "--ephemeral",
+                "--json",
                 "--ignore-user-config",
                 "--skip-git-repo-check",
                 "--model",
@@ -172,5 +177,11 @@ class CodexCli:
                 command.extend(["--image", str(preview)])
             result = directory / "result.txt"
             command.extend(["--output-last-message", str(result), "-"])
-            run_cli(command, text, directory, env, timeout=timeout)
+            charge = begin_expense("codex", self.model_id)
+            try:
+                output = run_cli(command, text, directory, env, timeout=timeout)
+            except (CliFailure, TimeoutExpired) as error:
+                tokens(charge, self.model_id, codex_usage(error.output), cli=True)
+                raise
+            tokens(charge, self.model_id, codex_usage(output), cli=True)
             return result.read_text(encoding="utf-8")
