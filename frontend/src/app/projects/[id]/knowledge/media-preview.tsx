@@ -1,9 +1,10 @@
 "use client";
 import { useTranslator, useInterfaceLanguage } from "@/app/interface-language";
 
-import { eyebrow, kbDocumentFoot, kbDocumentHead, kbEmpty, secondaryButton } from "@/app/ui-styles";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { kbDocumentFoot, kbEmpty } from "@/app/ui-styles";
+import { useEffect, useState, useTransition } from "react";
 import type { KnowledgeNode } from "@/lib/knowledge";
+import { FileDialog, MediaBody } from "./file-preview";
 import { mediaPreview } from "./media-actions";
 import { acceptedMedia, uploadMedia } from "./upload-media";
 
@@ -12,13 +13,11 @@ export function MediaPreview({ project, node, path, onChange, onClose }: {
 }) {
   const locale = useInterfaceLanguage();
   const t = useTranslator();
-  const dialog = useRef<HTMLDialogElement>(null);
   const [number, setNumber] = useState<number>();
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof mediaPreview>>["data"]>();
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => { const el = dialog.current; el?.showModal(); return () => el?.close(); }, []);
   useEffect(() => {
     let active = true;
     mediaPreview(project, node.id, number).then(result => {
@@ -28,52 +27,11 @@ export function MediaPreview({ project, node, path, onChange, onClose }: {
   }, [project, node.id, node.revision, number, attempt]);
 
   return (
-    <dialog
-      ref={dialog}
-      className="m-auto max-h-[85vh] w-[min(780px,calc(100vw-30px))] overflow-auto rounded-2xl border border-line bg-surface text-ink shadow-[0_25px_80px_#0006] backdrop:bg-[rgb(8_15_28/72%)] backdrop:backdrop-blur-[3px]"
-      onCancel={onClose}
-      aria-labelledby="media-title"
-    >
-      <header className={kbDocumentHead}>
-        <div>
-          <span className={eyebrow}>{path}</span>
-          <h2 className="mt-1 text-lg" id="media-title">
-            {node.name}
-          </h2>
-        </div>
-        <button aria-label={t("Закрыть", "Close")} className={`${secondaryButton} text-[22px]`} onClick={onClose}>
-          ×
-        </button>
-      </header>
+    <FileDialog name={node.name} path={path} onClose={onClose}>
       {preview ? (
         <>
-          <div
-            className="grid min-h-[120px] place-items-center"
-            onErrorCapture={() => setError(t("Не удалось открыть файл. Обновите ссылку или скачайте оригинал.", "Could not open the file. Refresh the link or download the original."))}
-          >
-            {node.kind === "video" && (
-              <video
-                className="max-h-[55vh] w-full bg-[#111]"
-                key={preview.url}
-                src={preview.url}
-                controls
-                playsInline
-                autoPlay
-              />
-            )}
-            {node.kind === "audio" && (
-              <audio className="w-[calc(100%-48px)]" key={preview.url} src={preview.url} controls autoPlay />
-            )}
-            {node.kind === "image" && (
-              // eslint-disable-next-line @next/next/no-img-element -- signed original from project storage
-              <img className="max-h-[55vh] max-w-full object-contain" src={preview.url} alt={node.name} />
-            )}
-            {node.kind === "file" && (
-              <a href={preview.url} target="_blank" rel="noreferrer">
-                {t("Открыть PDF", "Open PDF")}
-              </a>
-            )}
-          </div>
+          <MediaBody format={preview.version.format} url={preview.url} name={node.name}
+            onError={() => setError(t("Не удалось открыть файл. Обновите ссылку или скачайте оригинал.", "Could not open the file. Refresh the link or download the original."))} />
           <div className={kbDocumentFoot}>
             <label>
               {t("Версия", "Version")}{" "}
@@ -133,6 +91,6 @@ export function MediaPreview({ project, node, path, onChange, onClose }: {
           </div>
         )}
       </div>
-    </dialog>
+    </FileDialog>
   );
 }

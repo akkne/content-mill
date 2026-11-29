@@ -45,6 +45,29 @@ export async function mediaPreview(project: string, id: string, version?: number
   return { data: { ...download.data, versions: history.data.items } };
 }
 
+type ProductionPreview =
+  | { kind: "document"; content: string; version: DocumentVersion }
+  | { kind: "media"; url: string; version: DocumentVersion };
+
+export async function productionFilePreview(project: string, nodeId: string, versionId: string): Promise<Reply<ProductionPreview>> {
+  const node = `nodes/${encodeURIComponent(nodeId)}`;
+  const history = await request<{ items: DocumentVersion[] }>(project, `${node}/versions`);
+  if (!history.data) return { error: history.error };
+  const version = history.data.items.find(item => item.id === versionId);
+  if (!version) {
+    const t = await getTranslator();
+    return { error: t("Версия файла сборки не найдена.", "Production file version not found.") };
+  }
+  if (version.format === "plain" || version.format === "markdown") {
+    const document = await request<{ content: string }>(project, `${node}/content?version=${version.version}`);
+    if (!document.data) return { error: document.error };
+    return { data: { kind: "document", version, content: document.data.content } };
+  }
+  const download = await request<{ url: string }>(project, `${node}/download?version=${version.version}`);
+  if (!download.data) return { error: download.error };
+  return { data: { kind: "media", version, url: download.data.url } };
+}
+
 export async function saveProfile(project: string, id: string, revision: number, profile: { linked_voice_id: string | null }) {
   return request<KnowledgeNode>(project, `nodes/${encodeURIComponent(id)}/profile`, "PUT", profile, revision);
 }

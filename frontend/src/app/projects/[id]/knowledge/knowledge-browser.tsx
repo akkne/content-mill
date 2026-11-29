@@ -9,7 +9,7 @@ import type { SavedVoice } from "@/app/knowledge/voices/actions";
 import type { Project } from "@/lib/projects";
 import { AvatarProjects } from "@/app/knowledge/avatars/project-picker";
 import { DocumentEditor } from "./document-editor";
-import Markdown from "react-markdown";
+import { DocumentBody } from "./file-preview";
 import { FolderIcon, FileIcon } from "./file-icons";
 import { FolderProfile } from "./folder-profile";
 import { VoicePicker } from "./voice-picker";
@@ -545,14 +545,8 @@ export function KnowledgeBrowser({ initial, initialSources, projectId, projectNa
                         markdown={document.format === "markdown"}
                         setDraft={setDraft}
                       />
-                    ) : document.format === "markdown" && document.content ? (
-                      <article className="wrap-anywhere p-6 [&_:is(h1,h2,h3)]:mt-[1em] [&_:is(h1,h2,h3)]:mb-[.4em] [&_:is(h1,h2,h3)]:font-bold [&_h1]:text-[1.65rem] [&_h2]:text-[1.3rem] [&_p]:my-[.75em] [&_:is(ul,ol)]:pl-[1.6em] [&_ul]:list-disc [&_ol]:list-decimal [&_a]:text-accent [&_a]:underline [&_img]:max-h-[45vh]">
-                        <Markdown>{document.content}</Markdown>
-                      </article>
                     ) : (
-                      <pre className="wrap-anywhere p-[26px] font-mono leading-[1.8] whitespace-pre-wrap">
-                        {document.content || t("Документ пуст.", "The document is empty.")}
-                      </pre>
+                      <DocumentBody content={document.content} format={document.format} />
                     )}
                   </div>
                   <aside className="flex flex-col gap-[5px] border-l border-line px-3 py-5 max-[561px]:max-h-[150px] max-[561px]:overflow-auto max-[561px]:border-t max-[561px]:border-l-0">
