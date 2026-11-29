@@ -2092,8 +2092,7 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             assert item["settings"]["post_lipsync"] is True
             assert "reel_format" not in item["settings"]
             assert not any(
-                name.startswith("reference-") or name.startswith("scene-")
-                for name in state["files"]
+                name.startswith(("reference-", "scene-")) for name in state["files"]
             )
             assert worker.lipsync.submit.call_count == (4 if reused else 0)
             assert client.post(
