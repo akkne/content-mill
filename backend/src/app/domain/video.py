@@ -148,6 +148,7 @@ class Video:
             self.status == "failed"
             and state.get("stage")
             in {
+                "reference_office",
                 "reference_presenter",
                 "reference_precision",
                 "precision",

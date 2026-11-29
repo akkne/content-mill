@@ -1971,8 +1971,9 @@ def test_assembly_opens_one_video_before_script_generation(
         assert calls == ["Обзор", "Обзор"]
 
 
+@pytest.mark.parametrize("use_avatar", [False, True])
 def test_reference_edit_preview_approval_and_reusable_presenter_windows(
-    login, video_model, monkeypatch
+    login, video_model, monkeypatch, use_avatar
 ):
     from unittest.mock import Mock
     from zipfile import ZipFile
@@ -2065,6 +2066,22 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
         base = f"/api/v1/projects/{project}/videos"
         sources = client.get(base + "/options").json()["sources"]
         photo = next(s["id"] for s in sources if s["format"] == "image/png")
+        if use_avatar:
+            with worker.work() as work:
+                nodes = work.knowledge.list(UUID(project))
+                face_folder = next(n for n in nodes if n.name == "Лицо крупным планом")
+                node = work.knowledge.get(
+                    UUID(project),
+                    UUID(next(s["node_id"] for s in sources if s["id"] == photo)),
+                )
+                work.knowledge.change(
+                    UUID(project), node.id, node.revision, parent_id=face_folder.id
+                )
+                work.commit()
+            worker.frames = Mock()
+            worker.frames.submit.return_value = "office-order"
+            worker.frames.collect.return_value = b"office"
+            worker.reference_renderer.office_photo.return_value = b"office png"
         payload = {
             "title": "Пилот",
             "sources": [photo],
@@ -2095,6 +2112,28 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             video_id = UUID(result.json()["id"])
             path = f"{base}/{video_id}"
             state = advance(video_id, "reference_approve")
+            if use_avatar:
+                worker.frames.submit.assert_called_once()
+                assert "дуба" in worker.frames.submit.call_args.args[0]
+                assert (
+                    worker.reference_renderer.render.call_args.args[2][
+                        "presenter-office"
+                    ]
+                    == b"office png"
+                )
+                with worker.work() as work:
+                    asset = work.agent.asset(
+                        UUID(project), UUID(state["office"]["photo"])
+                    )
+                    saved = work.knowledge.get(UUID(project), asset[2].node_id)
+                    parent = work.knowledge.get(UUID(project), saved.parent_id)
+                    assert (
+                        parent.name == "Сгенерированные фотографии"
+                        and parent.parent_id == face_folder.parent_id
+                    )
+                    assert saved.description.startswith(
+                        "office-approved" if reused else "office-candidate"
+                    )
             assert "edit-draft.mp4" in state["files"]
             item = client.get(path).json()
             assert item["settings"]["edit_profile"] == "edit"
