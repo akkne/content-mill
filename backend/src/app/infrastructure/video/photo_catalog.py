@@ -4,6 +4,7 @@ import logging
 import os
 import re
 from contextlib import ExitStack
+from html import unescape
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -16,9 +17,85 @@ COMMONS = "https://commons.wikimedia.org"
 MET = "https://collectionapi.metmuseum.org/public/collection"
 
 
+def commons_media(client, query):
+    for media in ("video", "bitmap"):
+        try:
+            response = client.get(
+                COMMONS + "/w/api.php",
+                params={
+                    "format": "json",
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": f"{query} filetype:{media}",
+                    "gsrnamespace": 6,
+                    "gsrlimit": 4,
+                    "prop": "imageinfo",
+                    "iiprop": "url|mime|size|extmetadata",
+                },
+            )
+            response.raise_for_status()
+            pages = response.json().get("query", {}).get("pages", {})
+        except (httpx.HTTPError, ValueError):
+            continue
+        for page in sorted(pages.values(), key=lambda p: p.get("index", 0)):
+            for info in page.get("imageinfo", []):
+                mime = info.get("mime")
+                if (
+                    mime
+                    not in {
+                        "video/mp4",
+                        "video/webm",
+                        "video/ogg",
+                        "image/png",
+                        "image/jpeg",
+                        "image/webp",
+                    }
+                    or info.get("size", 0) > 24 * 1024 * 1024
+                ):
+                    continue
+                meta = {
+                    key: unescape(
+                        re.sub(r"<[^>]*>", " ", str(entry.get("value", "")))
+                    ).strip()
+                    for key, entry in info.get("extmetadata", {}).items()
+                }
+                terms = meta.get("LicenseShortName", "")
+                if not re.fullmatch(
+                    r"Public domain|CC0(?: 1\.0)?|CC BY(?:-SA)? [1-4]\.0",
+                    terms,
+                    re.IGNORECASE,
+                ):
+                    continue
+                author = meta.get("Artist", "")[:600]
+                title = page["title"].removeprefix("File:")[:800]
+                evidence = "\n".join(
+                    filter(
+                        None,
+                        [
+                            title,
+                            meta.get("ImageDescription"),
+                            meta.get("DateTimeOriginal"),
+                            meta.get("Categories"),
+                        ],
+                    )
+                )[:12000]
+                if author and info.get("url") and info.get("descriptionurl"):
+                    source = PhotoSource(
+                        title=title,
+                        page=info["descriptionurl"],
+                        author=author,
+                        terms=terms,
+                        license_url=meta.get("LicenseUrl", "")[:1500],
+                        credit=f"{author} · {terms} · Wikimedia Commons",
+                        evidence=evidence,
+                    )
+                    yield Candidate(source, info["url"], evidence, mime=mime)
+
+
 class EditorialPhotoCatalog:
     def search(self, query):
         with httpx.Client(headers={"User-Agent": AGENT}, timeout=12) as client:
+            yield from commons_media(client, query)
             try:
                 result = client.get(
                     MET + "/v1.1/search",

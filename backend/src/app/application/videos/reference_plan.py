@@ -55,6 +55,7 @@ class PhotoSource(Data):
 class Card(Data):
     kind: Literal["photo", "reveal"]
     asset: str = ""
+    media_type: Literal["image", "video"] = "image"
     brief: PhotoBrief | None = None
     provenance: PhotoSource | None = None
     sha256: str = ""

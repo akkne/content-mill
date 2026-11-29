@@ -11,6 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import av
 from PIL import Image, ImageDraw, ImageOps
 
 from app.application.videos.reference_plan import FPS, ReferencePlan
@@ -75,8 +76,7 @@ def photo(path):
         return pic
 
 
-def card_frame(canvas, path, p, local, reveal, framing="whole"):
-    pic = photo(path)
+def card_frame(canvas, pic, p, local, reveal, framing="whole"):
     if framing == "detail":
         dx, dy = pic.width // 9, pic.height // 9
         pic = pic.crop((dx, dy, pic.width - dx, pic.height - dy))
@@ -231,6 +231,12 @@ def render_files(
                     light = kind in ("age", "reveal")
                     params = {**visual.model_dump(), "accent": plan.accent}
                     with ExitStack() as stack:
+                        moving = None
+                        if kind in {"photo", "reveal"} and visual.media_type == "video":
+                            container = stack.enter_context(
+                                av.open(str(images[visual.asset]), format="mov")
+                            )
+                            moving = container.decode(video=0)
                         still = None
                         decoder = None
                         if kind == "face" and str(idx) in faces:
@@ -326,9 +332,18 @@ def render_files(
                                     "#90989A",
                                 )
                             elif kind in ("photo", "reveal"):
+                                if moving is None:
+                                    picture = photo(images[visual.asset])
+                                else:
+                                    sample = next(moving, None)
+                                    if sample is None:
+                                        raise ValueError(
+                                            "Cutaway ends before its scene"
+                                        )
+                                    picture = sample.to_image().convert("RGBA")
                                 card_frame(
                                     frame,
-                                    images[visual.asset],
+                                    picture,
                                     progress,
                                     arrival,
                                     kind == "reveal",
@@ -467,6 +482,12 @@ def render_files(
             "words": len(plan.words),
             "seconds": plan.samples / plan.sample_rate,
             "words_per_minute": 60 * len(plan.words) * plan.sample_rate / plan.samples,
+            "video_cutaways": [
+                i + 1
+                for i, s in enumerate(plan.scenes)
+                if s.visual.kind in {"photo", "reveal"}
+                and s.visual.media_type == "video"
+            ],
             "face_windows": [
                 {"start_frame": s.start_frame, "end_frame": s.end_frame}
                 for s in plan.scenes
@@ -524,6 +545,73 @@ def photo_credit(frame, credit, light):
 
 
 class ReferenceMedia:
+    def prepare_cutaway(
+        self, data: bytes, mime: str, frames: int
+    ) -> tuple[bytes, bytes]:
+        """Pin a silent, frame-counted excerpt and a representative frame for review."""
+        from app.infrastructure.video.video_edit import ffmpeg
+
+        demuxer = {"video/mp4": "mov", "video/webm": "matroska", "video/ogg": "ogg"}[
+            mime
+        ]
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "source").write_bytes(data)
+            try:
+                ffmpeg(
+                    folder,
+                    [
+                        "-f",
+                        demuxer,
+                        "-i",
+                        "source",
+                        "-map",
+                        "0:v:0",
+                        "-an",
+                        "-vf",
+                        "fps=30,scale=952:1100:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
+                        "-frames:v",
+                        str(frames),
+                        "-c:v",
+                        "libx264",
+                        "-preset",
+                        "veryfast",
+                        "-threads",
+                        "2",
+                        "-pix_fmt",
+                        "yuv420p",
+                        "-movflags",
+                        "+faststart",
+                        "cutaway.mp4",
+                    ],
+                )
+                with av.open(str(folder / "cutaway.mp4"), format="mov") as clip:
+                    if clip.streams.video[0].frames != frames:
+                        raise ValueError("Cutaway does not cover the scene")
+                sample = ffmpeg(
+                    folder,
+                    [
+                        "-ss",
+                        str((frames // 2) / FPS),
+                        "-i",
+                        "cutaway.mp4",
+                        "-frames:v",
+                        "1",
+                        "-vcodec",
+                        "mjpeg",
+                        "-f",
+                        "image2pipe",
+                        "pipe:1",
+                    ],
+                )
+                return (folder / "cutaway.mp4").read_bytes(), sample
+            except (
+                subprocess.CalledProcessError,
+                subprocess.TimeoutExpired,
+                av.FFmpegError,
+            ) as error:
+                raise ValueError("Cannot decode cutaway") from error
+
     def photo_trial(self, plan, scene, data, credit):
         from io import BytesIO
 
@@ -544,7 +632,7 @@ class ReferenceMedia:
             layouts = {}
             for framing in ("whole", "detail"):
                 frame = Image.new("RGB", SIZE, g.PAPER if light else "#070808")
-                card_frame(frame, path, 0.5, 1, light, framing)
+                card_frame(frame, photo(path), 0.5, 1, light, framing)
                 frame.paste(layer, (0, 1320), layer)
                 if plan.template_version == 1:
                     photo_credit(frame, credit, light)

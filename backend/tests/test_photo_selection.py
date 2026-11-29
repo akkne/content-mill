@@ -199,3 +199,65 @@ def test_collection_is_first_and_binds_rights_to_unchanged_photo():
     edit.state.clear()
     record["sha256"] = "0" * 64
     assert pick_photo(edit, plan)[0][0][-1] == b"image" and calls == ["catalog"]
+
+
+def test_video_candidate_is_pinned_and_reused_as_moving_footage():
+    edit, plan, calls, candidate, _ = setup_edit()
+    candidate.mime = "video/webm"
+    edit.job.reference_renderer.prepare_cutaway = lambda data, mime, frames: (
+        (b"trimmed mp4", b"middle frame")
+        if (data, mime, frames) == (b"image", "video/webm", 30)
+        else pytest.fail()
+    )
+    files, _ = pick_photo(edit, plan)
+    assert files[0] == ("cutaway-01.mp4", "video", "video/mp4", b"trimmed mp4")
+    pick_photo(edit, plan)
+    assert calls == ["catalog"]
+    assert plan.scenes[0].visual.media_type == "video"
+    assert plan.scenes[0].visual.sha256 == hashlib.sha256(b"trimmed mp4").hexdigest()
+
+
+def test_all_missing_cutaways_do_not_become_an_approved_text_only_sequence():
+    edit, plan, _, candidate, _ = setup_edit()
+    candidate.source.evidence = ""
+    first = plan.scenes[0]
+    plan.scenes.append(
+        Obj(
+            visual=first.visual.model_copy(), direction="", start_frame=60, end_frame=90
+        )
+    )
+    pick_photo(edit, plan)
+    pick_photo(edit, plan)
+    assert edit.video.status == "draft"
+    assert edit.state["stage"] == "reference_photo_replace"
+    assert edit.state["photo_issue"]["scene"] == 1
+
+
+def test_commons_api_offers_reusable_footage_with_source_evidence():
+    import httpx
+    from app.infrastructure.video.photo_catalog import commons_media
+
+    def respond(request):
+        info = {
+            "mime": "video/webm",
+            "size": 12345,
+            "url": "https://upload.wikimedia.org/example.webm",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Street",
+            "extmetadata": {
+                "Artist": {"value": "<a>Edison</a>"},
+                "LicenseShortName": {"value": "Public domain"},
+                "ImageDescription": {"value": "Paris, 1900."},
+            },
+        }
+        row = {"title": "File:Street", "imageinfo": [info]}
+        if "filetype:bitmap" in request.url.params["gsrsearch"]:
+            info["extmetadata"]["LicenseShortName"]["value"] = "All rights reserved"
+        return httpx.Response(200, json={"query": {"pages": {"1": row}}})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        (candidate,) = commons_media(client, "Paris 1900")
+    assert candidate.mime == "video/webm"
+    assert (
+        candidate.source.author == "Edison"
+        and "Paris, 1900." in candidate.source.evidence
+    )
