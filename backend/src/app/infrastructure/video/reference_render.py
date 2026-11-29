@@ -321,7 +321,7 @@ def render_files(
                                     kind == "reveal",
                                     visual.framing,
                                 )
-                                if visual.provenance:
+                                if plan.template_version == 1 and visual.provenance:
                                     photo_credit(frame, visual.provenance.credit, light)
                             elif kind == "statement":
                                 g.label(
@@ -533,7 +533,8 @@ class ReferenceMedia:
                 frame = Image.new("RGB", SIZE, g.PAPER if light else "#070808")
                 card_frame(frame, path, 0.5, 1, light, framing)
                 frame.paste(layer, (0, 1320), layer)
-                photo_credit(frame, credit, light)
+                if plan.template_version == 1:
+                    photo_credit(frame, credit, light)
                 layouts[framing] = preview_jpeg(frame)
             photo.cache_clear()
         return fmt, original, layouts

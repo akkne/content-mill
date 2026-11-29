@@ -1,7 +1,7 @@
 import base64
 import json
 from dataclasses import asdict
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -10,6 +10,7 @@ from app.application.agents.ports import AgentScope
 from app.application.scripts.jobs import ScriptModel
 from app.application.videos.reference_plan import PhotoBrief
 from app.application.videos.spoken_script import ScriptScene, format_script
+from app.application.videos.storyboard import EDITORIAL_CONTEXT
 from app.application.videos.style_guide import GuideReader, attach_style_guide
 from app.domain.project import ProjectContext
 from app.domain.video import (
@@ -38,6 +39,8 @@ class ScriptBeat(BaseModel):
     anchor: VideoText
     display_numbers: list[str]
     fact_source: VideoText
+    suggested_format: Literal["presenter", "photo", "chart", "insert"]
+    visual_intent: VideoText
     photo: PhotoBrief | None = None
 
 
@@ -159,7 +162,7 @@ class VideoTextGenerator:
                 )
                 direction = NARRATION_DIRECTION
                 if schema is ReferenceCopy:
-                    direction += " Начни с конкретного события или противоречия. Ориентир 1,95–2 произносимых слова в секунду (115–125 в минуту с паузами). Раскрой числа словами. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода. Для каждого фрагмента с фотографией заполни photo: объект, эпоха и место при необходимости, точная опорная фраза, длительность, documentary или illustrative и поисковый запрос. Для предметной истории предложи фотосцены."
+                    direction += " Начни с конкретного события или противоречия. Ориентир 1,95–2 произносимых слова в секунду (115–125 в минуту с паузами). Раскрой числа словами. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода. Для каждого фрагмента с фотографией заполни photo: объект, эпоха и место при необходимости, точная опорная фраза, длительность, documentary или illustrative и поисковый запрос. Для каждого фрагмента укажи suggested_format и visual_intent: конкретный предмет, сравнение или действие, которое раскрывает фразу. Соотнеси нишу, аудиторию и доступные доказательства с editorial_context. Оставь ведущему открытие, два поворота и вывод. Для остального заранее подготовь наблюдаемый предмет, числа с единицами или последовательность действий. Границы сцен уточнит раскадровщик по записи."
                 result = self.model.generate(
                     direction
                     + " Верни JSON по output_schema. В script помести речь, в caption — подпись к публикации.",
@@ -177,6 +180,11 @@ class VideoTextGenerator:
                             "narrator": (settings.get("narrator") or {}).get("name"),
                             "context": asdict(context),
                             "materials": materials,
+                            **(
+                                {"editorial_context": EDITORIAL_CONTEXT}
+                                if schema is ReferenceCopy
+                                else {}
+                            ),
                             "output_schema": schema.model_json_schema(),
                         },
                         ensure_ascii=False,

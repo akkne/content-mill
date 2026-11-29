@@ -42,7 +42,9 @@ class PhotoSource(Data):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     title: str = Field(min_length=1, max_length=800)
-    page: str = Field(min_length=1, max_length=2000, pattern=r"^https?://[^/\s]+")
+    page: str | None = Field(
+        default=None, max_length=2000, pattern=r"^https?://[^/\s]+"
+    )
     author: str = Field(min_length=1, max_length=600)
     terms: str = Field(min_length=1, max_length=500)
     license_url: str = Field(default="", max_length=1500)
@@ -140,6 +142,7 @@ class Decisions(Data):
 
 
 class Scene(Decision):
+    direction: str | None = Field(default=None, max_length=900)
     start_frame: Index
     end_frame: Index
     result_frame: Index
@@ -148,7 +151,7 @@ class Scene(Decision):
 
 class ReferencePlan(Data):
     schema_version: Literal[1] = 1
-    template_version: Literal[1] = 1
+    template_version: Literal[1, 2] = 1
     profile: Profile
     fps: Literal[30] = 30
     width: Literal[1080] = 1080
@@ -319,6 +322,7 @@ def build_plan(
             )
         )
     return ReferencePlan(
+        template_version=2,
         profile=profile,
         language=language,
         samples=samples,

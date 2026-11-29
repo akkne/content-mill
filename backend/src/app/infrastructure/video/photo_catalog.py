@@ -42,7 +42,6 @@ class EditorialPhotoCatalog:
                     row.get("isPublicDomain")
                     and row.get("primaryImage")
                     and row.get("artistDisplayName")
-                    and row.get("objectURL")
                 ):
                     continue
                 evidence = "\n".join(
@@ -63,7 +62,7 @@ class EditorialPhotoCatalog:
                 author = row["artistDisplayName"][:600]
                 source = PhotoSource(
                     title=row["title"][:800],
-                    page=row["objectURL"],
+                    page=row.get("objectURL") or None,
                     author=author,
                     terms="CC0 · The Metropolitan Museum of Art Open Access",
                     license_url="https://creativecommons.org/publicdomain/zero/1.0/",

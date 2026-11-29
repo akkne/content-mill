@@ -365,6 +365,8 @@ def video_model(monkeypatch):
                             "anchor": data["title"],
                             "display_numbers": [],
                             "fact_source": "бриф",
+                            "suggested_format": "presenter",
+                            "visual_intent": "Ведущий задаёт вопрос",
                         }
                     ],
                 }
@@ -444,7 +446,7 @@ def test_text_document_versions_and_access(login, video_model, monkeypatch):
             )
             second = client.put(
                 path,
-                json={"content": "Second", "format": "plain"},
+                json={"content": "RevisedVoiceTake", "format": "plain"},
                 headers={**owner, "If-Match": "2"},
             )
             assert second.json()["version"] == 2
@@ -452,11 +454,14 @@ def test_text_document_versions_and_access(login, video_model, monkeypatch):
                 client.get(f"{path}?version=1", headers=owner).json()["content"]
                 == original_text
             )
-            assert client.get(path, headers=owner).json()["content"] == "Second"
+            assert (
+                client.get(path, headers=owner).json()["content"] == "RevisedVoiceTake"
+            )
             assert [
                 item["id"]
                 for item in client.get(
-                    f"/api/v1/projects/{project_id}/search?q=Second", headers=owner
+                    f"/api/v1/projects/{project_id}/search?q=RevisedVoiceTake",
+                    headers=owner,
                 ).json()["items"]
             ] == [document["id"]]
             assert (
@@ -468,7 +473,7 @@ def test_text_document_versions_and_access(login, video_model, monkeypatch):
             )
             assert (
                 client.get(
-                    f"/api/v1/projects/{project_id}/search?q=%25", headers=owner
+                    f"/api/v1/projects/{project_id}/search?q=%25_", headers=owner
                 ).json()["items"]
                 == []
             )
@@ -494,7 +499,8 @@ def test_text_document_versions_and_access(login, video_model, monkeypatch):
             assert [
                 item["id"]
                 for item in client.get(
-                    f"/api/v1/projects/{project_id}/search?q=Second", headers=owner
+                    f"/api/v1/projects/{project_id}/search?q=RevisedVoiceTake",
+                    headers=owner,
                 ).json()["items"]
             ] == [document["id"]]
             context_path = f"/api/v1/projects/{project_id}/context"
@@ -2017,8 +2023,11 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
     )
     worker.model.generate.return_value = json.dumps(
         {
+            "target_percent": {"presenter": 20, "photo": 0, "chart": 25, "insert": 55},
+            "mix_reason": "Условный расчёт и два уточнения",
             "scenes": [
                 {
+                    "direction": "Раскрыть условие на опорном слове",
                     "start_word": i,
                     "result_word": i,
                     "source": "Условный пример",
@@ -2089,6 +2098,12 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             assert "edit-draft.mp4" in state["files"]
             item = client.get(path).json()
             assert item["settings"]["edit_profile"] == "edit"
+            context = json.loads(worker.model.generate.call_args.args[1])
+            assert (
+                context["editorial_context"]["default_screen_time_percent"]["photo"]
+                == 50
+            )
+            assert "Персонажи и сцены.md" in context["project_directions"]
             assert item["settings"]["post_lipsync"] is True
             assert "reel_format" not in item["settings"]
             assert not any(
@@ -2131,6 +2146,16 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             with ZipFile(BytesIO(archive)) as z:
                 assert len(json.loads(z.read("assets.json"))["faces"]) == 4
                 assert z.read("narration.wav") == audio
+                board = json.loads(z.read("storyboard.json"))
+                assert board["target_percent"] == board["actual_percent"]
+                assert board["format_frames"] == {
+                    "presenter": 120,
+                    "photo": 0,
+                    "chart": 150,
+                    "insert": 330,
+                }
+                assert board["scenes"][1]["executor"] == "motion_agent"
+                assert board["scenes"][1]["visual"] == {"kind": "share", "percent": 10}
             assert (
                 worker.lipsync.submit.call_count
                 == worker.precision.submit.call_count
