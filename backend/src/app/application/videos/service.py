@@ -194,11 +194,6 @@ class VideoService:
                     raise InvalidVideo(
                         "Выберите портрет ведущего из материалов ролика."
                     )
-                if settings["edit_profile"] == "story" and not any(
-                    s.format.startswith("image/") and s.id != portrait
-                    for s in materials
-                ):
-                    raise InvalidVideo("Добавьте предметное фото для истории.")
                 if portrait and photo == portrait:
                     raise InvalidVideo("Выберите отдельное фото товара.")
                 if portrait:
@@ -368,16 +363,44 @@ class VideoService:
                     action == "script"
                     and not video.settings.get("speaker_source_id")
                     and video.settings.get("production", {}).get("stage")
-                    != "reference_approve"
+                    not in {"reference_approve", "reference_photo_replace"}
                     and (video.status == "draft" or "production" not in video.settings)
                 ):
                     if video.script != value:
                         video.journal = []
                         video.settings.pop("script_beats", None)
                     video.script = value
+                elif (
+                    action == "replace_photo"
+                    and video.status == "draft"
+                    and video.settings.get("production", {}).get("stage")
+                    == "reference_photo_replace"
+                ):
+                    from app.application.videos.photo_selection import replacement
+
+                    state = video.settings["production"]
+                    issue = state["photo_issue"]
+                    try:
+                        updated = replacement(value, issue)
+                    except (ValueError, TypeError, KeyError) as error:
+                        raise InvalidVideo(
+                            "Проверьте задание на замену фотографии."
+                        ) from error
+                    state.setdefault("photo_replacements", {})[str(issue["scene"])] = (
+                        updated
+                    )
+                    state.pop("photo_issue")
+                    state["stage"] = "reference_photo_search"
+                    video.status = "generating"
+                    video.ready_at = datetime.now(UTC)
                 elif action == "caption":
                     video.caption = value
                 elif action == "assemble" and video.status in ("draft", "failed"):
+                    if (
+                        video.settings.get("production", {}).get("stage")
+                        == "reference_photo_replace"
+                    ):
+                        raise InvalidVideo("Сначала замените задание на фотографию.")
                     self.check_assembly(video.settings)
                     if video.settings.get("narration_first") and not video.settings.get(
                         "narrator"

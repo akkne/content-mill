@@ -49,6 +49,7 @@ export function VideoEditor({
   const final = files["final.mp4"];
   const editDraft = files["edit-draft.mp4"];
   const mediaUrl = final ? fileUrl(final.node) : editDraft ? fileUrl(editDraft.node) : originalUrl;
+  const photoIssue = production?.stage === "reference_photo_replace" ? production.photo_issue : undefined;
   const approval = production?.stage === "reference_approve";
   const stages: Record<string, string> = {
     narration: t("Озвучка всего сценария", "Recording the full script"),
@@ -67,6 +68,7 @@ export function VideoEditor({
     collect_overlay_animation: t("Подготовка прозрачного слоя","Preparing the transparent overlay"),
     reel_export: t("Сборка слоёв · OpenMotion","Assembling layers · OpenMotion"),
     reference_source: t("Разметка полной записи ведущего", "Timestamping the full presenter recording"),
+    reference_photo_search: t("Подбор фотографий и проверка кадра с титрами", "Finding photos and checking their captioned framing"),
     reference_plan: t("Монтажный план по словам", "Planning cuts against the words"),
     reference_draft: t("Сборка черновика", "Rendering the draft"),
     precision: t("Синхронизация губ готового клипа", "Lip-syncing the generated clip"),
@@ -258,6 +260,26 @@ export function VideoEditor({
               ))}
             </ol>
           </div>
+        ) : photoIssue ? (
+          <form key={photoIssue.id} className={workPanel + " grid gap-3"} onSubmit={event => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            act("replace_photo", JSON.stringify({id:photoIssue.id,subject:form.get("subject"),query:form.get("query"),era:form.get("era") || null,place:form.get("place") || null,image_type:form.get("image_type")}));
+          }}>
+            <h2 className="text-xl font-bold">{t("Нужна замена фотографии", "Replace this photo request")} · {t("Сцена", "Scene")} {photoIssue.scene + 1}</h2>
+            <p>«{photoIssue.brief.cue}» · {((photoIssue.end_frame-photoIssue.start_frame)/30).toFixed(2)} {t("с", "s")}</p>
+            <p>{t("Подтверждённого подходящего кадра пока нет. Уточните объект или выберите иллюстрацию.", "No suitable verified image was found. Refine the subject or choose an illustration.")}</p>
+            {photoIssue.reasons.map((reason,i)=><p key={i} className="text-sm text-muted">{reason}</p>)}
+            {([["subject",t("Объект", "Subject")],["era",t("Эпоха", "Era")],["place",t("Место", "Place")],["query",t("Поисковый запрос", "Search query")]] as const).map(([key,label])=>
+              <label key={key} className={fieldLabel}>{label}<input className={field} name={key} defaultValue={photoIssue.brief[key] ?? ""} required={key==="subject" || key==="query"} maxLength={110}/></label>)}
+            <label className={fieldLabel}>{t("Тип изображения", "Image type")}
+              <select className={field} name="image_type" defaultValue={photoIssue.brief.image_type}>
+                <option value="documentary">{t("Документальное", "Documentary")}</option>
+                <option value="illustrative">{t("Иллюстративное", "Illustrative")}</option>
+              </select>
+            </label>
+            <button className={primaryButton} disabled={pending}>{t("Подобрать замену", "Find a replacement")}</button>
+          </form>
         ) : approval ? (
           <div className={workPanel + " grid gap-4"}>
             <h2 className="text-xl font-bold">{t("Проверка монтажного черновика", "Review your edit preview")}</h2>

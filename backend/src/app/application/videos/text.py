@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from app.application.agents.files import AgentFiles
 from app.application.agents.ports import AgentScope
 from app.application.scripts.jobs import ScriptModel
+from app.application.videos.reference_plan import PhotoBrief
 from app.application.videos.spoken_script import ScriptScene, format_script
 from app.application.videos.style_guide import GuideReader, attach_style_guide
 from app.domain.project import ProjectContext
@@ -37,6 +38,7 @@ class ScriptBeat(BaseModel):
     anchor: VideoText
     display_numbers: list[str]
     fact_source: VideoText
+    photo: PhotoBrief | None = None
 
 
 class ReferenceCopy(NarrationCopy):
@@ -157,7 +159,7 @@ class VideoTextGenerator:
                 )
                 direction = NARRATION_DIRECTION
                 if schema is ReferenceCopy:
-                    direction += " Начни с конкретного события или противоречия. Ориентир 1,95–2 произносимых слова в секунду (115–125 в минуту с паузами). Раскрой числа словами. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода."
+                    direction += " Начни с конкретного события или противоречия. Ориентир 1,95–2 произносимых слова в секунду (115–125 в минуту с паузами). Раскрой числа словами. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода. Для каждого фрагмента с фотографией заполни photo: объект, эпоха и место при необходимости, точная опорная фраза, длительность, documentary или illustrative и поисковый запрос. Для предметной истории предложи фотосцены."
                 result = self.model.generate(
                     direction
                     + " Верни JSON по output_schema. В script помести речь, в caption — подпись к публикации.",
@@ -166,6 +168,7 @@ class VideoTextGenerator:
                             "title": title,
                             "brief": settings["brief"],
                             "language": settings["language"],
+                            "edit_profile": settings.get("edit_profile"),
                             "target_seconds": settings["duration"],
                             "platform": settings["platform"],
                             "method": settings["method"],

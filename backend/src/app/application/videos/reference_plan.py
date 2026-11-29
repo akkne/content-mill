@@ -28,9 +28,35 @@ class Face(Data):
     crop: Literal["medium", "close"] = "medium"
 
 
+class PhotoBrief(Data):
+    subject: Label
+    era: Label | None = None
+    place: Label | None = None
+    cue: Label
+    duration_seconds: float = Field(gt=0, le=3600)
+    image_type: Literal["documentary", "illustrative"]
+    query: Label
+
+
+class PhotoSource(Data):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: str = Field(min_length=1, max_length=800)
+    page: str = Field(min_length=1, max_length=2000, pattern=r"^https?://[^/\s]+")
+    author: str = Field(min_length=1, max_length=600)
+    terms: str = Field(min_length=1, max_length=500)
+    license_url: str = Field(default="", max_length=1500)
+    credit: str = Field(min_length=1, max_length=800)
+    evidence: str = Field(min_length=1, max_length=12000)
+
+
 class Card(Data):
     kind: Literal["photo", "reveal"]
-    asset: str
+    asset: str = ""
+    brief: PhotoBrief | None = None
+    provenance: PhotoSource | None = None
+    sha256: str = ""
+    framing: Literal["whole", "detail"] = "whole"
 
 
 class Statement(Data):
@@ -267,7 +293,11 @@ def build_plan(
         decisions.scenes, pairwise([*boundaries, frames]), strict=True
     ):
         visual = decision.visual
-        if isinstance(visual, Card) and visual.asset not in assets:
+        if (
+            isinstance(visual, Card)
+            and visual.asset not in assets
+            and (visual.asset or not visual.brief)
+        ):
             raise ValueError("Use only an approved image version")
         result = max(start, round(words[decision.result_word].start_ms * FPS / 1000))
         scenes.append(

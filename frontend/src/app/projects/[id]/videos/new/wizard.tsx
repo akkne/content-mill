@@ -130,11 +130,6 @@ export function Wizard({
               setStep(0);
               return;
             }
-            if (profile === "story" && !photos.some(photo => recording || photo.id !== portraitId)) {
-              setError(t("Добавьте предметное фото для истории.", "Add a subject photo for the story."));
-              setStep(0);
-              return;
-            }
             if (step === 2 && !recording && !narrator) {
               setError(t("Выберите голос рассказчика из проекта.", "Choose a narrator voice from the project."));
               setStep(0);

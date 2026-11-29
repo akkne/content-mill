@@ -75,8 +75,11 @@ def photo(path):
         return pic
 
 
-def card_frame(canvas, path, p, local, reveal):
+def card_frame(canvas, path, p, local, reveal, framing="whole"):
     pic = photo(path)
+    if framing == "detail":
+        dx, dy = pic.width // 9, pic.height // 9
+        pic = pic.crop((dx, dy, pic.width - dx, pic.height - dy))
     factor = min(1, min(952 / pic.width, 1100 / pic.height)) * (0.96 + 0.04 * p)
     size = tuple(max(1, round(v * factor)) for v in pic.size)
     pic = pic.resize(size, Image.Resampling.LANCZOS)
@@ -157,6 +160,15 @@ def render_files(
 ):
     if wav_clock(audio) != (plan.samples, plan.sample_rate):
         raise ValueError("Master differs from plan clock")
+    for scene in plan.scenes:
+        visual = scene.visual
+        if (
+            visual.kind in {"photo", "reveal"}
+            and visual.sha256
+            and hashlib.sha256(images[visual.asset].read_bytes()).hexdigest()
+            != visual.sha256
+        ):
+            raise ValueError("Photograph differs from approved source")
     width = 360 if draft else 1080
     stats = loudness(audio)
     with TemporaryDirectory(dir=target.parent) as tmp:
@@ -307,7 +319,10 @@ def render_files(
                                     progress,
                                     arrival,
                                     kind == "reveal",
+                                    visual.framing,
                                 )
+                                if visual.provenance:
+                                    photo_credit(frame, visual.provenance.credit, light)
                             elif kind == "statement":
                                 g.label(
                                     draw, (540, 705), visual.title, 170, plan.accent
@@ -479,7 +494,44 @@ def main():
     )
 
 
+def photo_credit(frame, credit, light):
+    g.label(
+        ImageDraw.Draw(frame),
+        (540, 1640),
+        " ".join(credit.split()),
+        34,
+        g.INK if light else g.PAPER,
+    )
+
+
 class ReferenceMedia:
+    def photo_trial(self, plan, scene, data, credit):
+        from io import BytesIO
+
+        from app.infrastructure.video.asset_preview import preview_jpeg
+
+        with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as raw:
+            check_size(*raw.size)
+            fmt = Image.MIME[raw.format]
+            original = preview_jpeg(ImageOps.exif_transpose(raw).convert("RGB"))
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "candidate"
+            path.write_bytes(data)
+            # Use the real caption group for an audible word inside the scene.
+            word = scene.result_word
+            group = next(c for c in plan.captions if c.first <= word <= c.last)
+            light = scene.visual.kind == "reveal"
+            layer = caption_image(plan, group, group.last, False, light)
+            layouts = {}
+            for framing in ("whole", "detail"):
+                frame = Image.new("RGB", SIZE, g.PAPER if light else "#070808")
+                card_frame(frame, path, 0.5, 1, light, framing)
+                frame.paste(layer, (0, 1320), layer)
+                photo_credit(frame, credit, light)
+                layouts[framing] = preview_jpeg(frame)
+            photo.cache_clear()
+        return fmt, original, layouts
+
     def portrait(self, data):
         from io import BytesIO
 

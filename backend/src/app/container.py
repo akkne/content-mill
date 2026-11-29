@@ -47,6 +47,7 @@ from app.infrastructure.starter_prompts import starter_prompts
 from app.infrastructure.storage.s3_documents import S3DocumentStore
 from app.infrastructure.video.asset_preview import AssetPreview
 from app.infrastructure.video.openmotion import OpenMotion
+from app.infrastructure.video.photo_catalog import EditorialPhotoCatalog
 from app.infrastructure.video.reel_media import ReelMediaEditor
 from app.infrastructure.video.reference_render import ReferenceMedia
 from app.infrastructure.video.video_edit import FFmpegEditor
@@ -142,6 +143,7 @@ def video_production() -> VideoProduction:
         AssetPreview(),
         voice_catalog() if os.getenv("LUMEAN_API_KEY", "").strip() else None,
         reference_renderer=ReferenceMedia(),
+        photo_catalog=EditorialPhotoCatalog(),
         timing_model=cast(AstraCli | None, models.get(AstraCli.model)),
         script_generator=VideoTextGenerator(
             models.get(selected), agent_files(), read_style_guide

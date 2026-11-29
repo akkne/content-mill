@@ -40,6 +40,13 @@ class VideoInput(BaseModel):
 
 class VideoAction(BaseModel):
     action: Literal[
-        "assemble", "duplicate", "delete", "script", "caption", "publish", "schedule"
+        "assemble",
+        "duplicate",
+        "delete",
+        "script",
+        "caption",
+        "publish",
+        "schedule",
+        "replace_photo",
     ]
     value: str = Field(default="", max_length=6000)

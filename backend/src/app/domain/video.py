@@ -171,6 +171,7 @@ class Video:
                     "reference_source": 4,
                     "reference_analysis": 12,
                     "reference_plan": 22,
+                    "reference_photo_search": 30,
                     "reference_draft": 38,
                     "reference_presenter": 45 + 5 * len(state.get("face_jobs", {})),
                     "reference_precision": 66

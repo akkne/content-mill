@@ -131,13 +131,49 @@
           "type": "string"
         },
         "asset": {
+          "default": "",
           "title": "Asset",
+          "type": "string"
+        },
+        "brief": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhotoBrief"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhotoSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sha256": {
+          "default": "",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "framing": {
+          "default": "whole",
+          "enum": [
+            "whole",
+            "detail"
+          ],
+          "title": "Framing",
           "type": "string"
         }
       },
       "required": [
-        "kind",
-        "asset"
+        "kind"
       ],
       "title": "Card",
       "type": "object"
@@ -288,6 +324,138 @@
         "period"
       ],
       "title": "Paths",
+      "type": "object"
+    },
+    "PhotoBrief": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Subject",
+          "type": "string"
+        },
+        "era": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Era"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place"
+        },
+        "cue": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Cue",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "image_type": {
+          "enum": [
+            "documentary",
+            "illustrative"
+          ],
+          "title": "Image Type",
+          "type": "string"
+        },
+        "query": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "cue",
+        "duration_seconds",
+        "image_type",
+        "query"
+      ],
+      "title": "PhotoBrief",
+      "type": "object"
+    },
+    "PhotoSource": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "page": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^https?://[^/\\s]+",
+          "title": "Page",
+          "type": "string"
+        },
+        "author": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "terms": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Terms",
+          "type": "string"
+        },
+        "license_url": {
+          "default": "",
+          "maxLength": 1500,
+          "title": "License Url",
+          "type": "string"
+        },
+        "credit": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Credit",
+          "type": "string"
+        },
+        "evidence": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "page",
+        "author",
+        "terms",
+        "credit",
+        "evidence"
+      ],
+      "title": "PhotoSource",
       "type": "object"
     },
     "Rate": {
