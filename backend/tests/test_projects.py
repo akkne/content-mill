@@ -1,4 +1,3 @@
-import itertools
 import json
 import os
 from base64 import b64decode
@@ -345,43 +344,14 @@ def video_model(monkeypatch):
     class Model:
         def generate(self, instructions, text, images):
             data = json.loads(text)
-            assert (
-                data["editing_direction"]
-                == EDITING_DIRECTIONS[data["settings"]["editing_style"]]
-            )
-            count = data["scene_count"]
-            boundaries = [
-                data["settings"]["duration"] * 1000 * n // count
-                for n in range(count + 1)
-            ]
+            assert "scene_count" not in data
+            assert set(data["output_schema"]["properties"]) == {"script", "caption"}
             return json.dumps(
                 {
-                    "scenes": [
-                        {
-                            "duration_ms": b - a,
-                            "lines": [
-                                {
-                                    "speaker": "Ведущий",
-                                    "delivery": "on_screen",
-                                    "text": data["title"]
-                                    + " ".join(
-                                        " ".join(m.get("text", "").split())[:300]
-                                        for m in data["materials"]
-                                    ),
-                                }
-                            ]
-                            if a == 0 and not data["settings"].get("characters")
-                            else [],
-                        }
-                        for a, b in itertools.pairwise(boundaries)
-                    ],
                     "script": data["title"]
-                    + " ".join(m.get("text", "") for m in data["materials"]),
+                    + " "
+                    + " ".join(m.get("text", "")[:300] for m in data["materials"]),
                     "caption": "Подпись к ролику",
-                    "edit_plan": [
-                        f"{a}–{b} мс. Средний план по пояс, камера на уровне глаз. Ведущий переводит взгляд на предмет у правого края стола, поднимает его на ключевом слове и удерживает перед склейкой. Нижняя часть кадра свободна для субтитров."
-                        for a, b in itertools.pairwise(boundaries)
-                    ],
                 }
             )
 
@@ -1068,10 +1038,15 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
             stored.settings = {
                 k: v
                 for k, v in stored.settings.items()
-                if k not in {"short_shots", "generated_overlays"}
+                if k
+                not in {
+                    "short_shots",
+                    "generated_overlays",
+                    "narration_first",
+                    "narrator",
+                }
             }
-        assert len(video["journal"]) == 4
-        assert video["journal"][0].startswith("0–3750 мс.")
+        assert video["journal"] == []
         assert video["caption"] == "Подпись к ролику"
         path = f"{base}/{video['id']}"
         assert (
@@ -1741,6 +1716,15 @@ def test_motion_assignment_is_owned_and_idempotent(login):
         assert set(client.get(path, headers=owner).json()) == {style["id"], reel["id"]}
 
 
+def add_narrator(client, project):
+    voice = client.post(
+        "/api/v1/voices", json={"name": "Рассказчик", "voice_id": "narrator-test"}
+    ).json()
+    return client.patch(
+        f"/api/v1/voices/{voice['id']}/projects", json={"add": [project]}
+    ).json()[0]["id"]
+
+
 def test_reference_review_precedes_storyboard_and_survives_retry(
     login, video_model, monkeypatch
 ):
@@ -1779,10 +1763,12 @@ def test_reference_review_precedes_storyboard_and_survives_retry(
             path + "/actions", json={"action": "script", "value": script}
         ).raise_for_status()
 
+        narrator = add_narrator(client, project)
+
         def resume():
-            return client.post(path + "/actions", json={"action": "assemble"}).json()[
-                "settings"
-            ]["production"]["stage"]
+            return client.post(
+                path + "/actions", json={"action": "assemble", "value": narrator}
+            ).json()["settings"]["production"]["stage"]
 
         reviews = []
 
@@ -1810,7 +1796,38 @@ def test_reference_review_precedes_storyboard_and_survives_retry(
                 }
             )
 
-        assert resume() == "reference_analysis"
+        assert resume() == "narration"
+        from app.application.videos.reel_media import Word
+        from app.infrastructure.video.video_edit import wav_bytes
+
+        worker.speech = Mock()
+        worker.speech.submit_line.return_value = "one-order"
+        audio = wav_bytes(bytes(15001 * 48))
+        worker.speech.collect_line.return_value = audio
+        worker.editor = Mock()
+        worker.editor.narration_track.return_value = (audio, 15001)
+        assert worker.run_next()
+        assert worker.speech.submit_line.call_args.args[1] == script
+        with session_factory().begin() as session:
+            session.get(VideoModel, UUID(draft["id"])).ready_at = datetime.now(UTC)
+        assert worker.run_next()
+        words = [
+            Word(text=w, start_ms=i * 3000 + 50, end_ms=(i + 1) * 3000)
+            for i, w in enumerate(script.split())
+        ]
+        worker.reel_media = Mock()
+        worker.reel_media.transcribe.return_value = words
+
+        def align(instructions, text, images, materials):
+            payload = json.loads(text)
+            assert payload["duration_ms"] == 15001
+            assert list(materials) == [(payload["audio_version"], "audio/wav", audio)]
+            return json.dumps({"intervals": [w.model_dump() for w in words]})
+
+        worker.timing_model = Mock()
+        worker.timing_model.generate_storyboard.side_effect = align
+        assert worker.run_next()
+        worker.speech.submit_line.assert_called_once()
         worker.model.generate_storyboard.side_effect = review
         assert worker.run_next()
         worker.model.generate_storyboard.side_effect = ValueError("Invalid review")
@@ -1826,7 +1843,8 @@ def test_reference_review_precedes_storyboard_and_survives_retry(
 
         def storyboard(instructions, text, images, originals):
             data = json.loads(text)
-            assert data["script"] == script
+            assert data["script"] == script and data["duration_ms"] == 15001
+            assert data["narration_words"] == [w.model_dump() for w in words]
             assert {n["version_id"] for n in data["reference_analysis"]} == set(visuals)
             assert all(
                 n["script_application"] == "Крупный план детали"
@@ -1846,7 +1864,9 @@ def test_reference_review_precedes_storyboard_and_survives_retry(
             return json.dumps(
                 {
                     "scenes": [
-                        dict(shot, at_ms=i * 3750, camera_setup=camera)
+                        dict(
+                            shot, keep_ms=3751 if i == 3 else 3750, camera_setup=camera
+                        )
                         for i, camera in enumerate(["wide", "profile"] * 2)
                     ]
                 }
@@ -1891,6 +1911,7 @@ def test_assembly_opens_one_video_before_script_generation(
             "assemble": True,
             "sources": [source],
             "creation_id": str(uuid4()),
+            "narrator_id": add_narrator(client, project),
         }
         response = client.post(base, json=payload)
         assert response.status_code == 201
@@ -1911,6 +1932,6 @@ def test_assembly_opens_one_video_before_script_generation(
         client.post(path + "/actions", json={"action": "assemble"}).raise_for_status()
         assert worker.run_next()
         prepared = client.get(path).json()
-        assert prepared["settings"]["production"]["stage"] == "storyboard"
-        assert prepared["script"] and prepared["caption"] and prepared["journal"]
+        assert prepared["settings"]["production"]["stage"] == "narration"
+        assert prepared["script"] and prepared["caption"] and not prepared["journal"]
         assert calls == ["Обзор", "Обзор"]

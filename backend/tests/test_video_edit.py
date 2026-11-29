@@ -3,6 +3,7 @@ import base64
 import shutil
 from array import array
 from io import BytesIO
+from itertools import pairwise
 
 import pytest
 from app.application.videos.production import (
@@ -665,3 +666,71 @@ def test_reference_effects_follow_spoken_script_and_keep_the_audio(tmp_path):
     assert max(pixel(0.3)) < 80
     assert pixel(2.5)[1] > 170
     assert pixel(3.5)[0] > 170
+
+
+@pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="requires FFmpeg"
+)
+def test_narrated_cut_preserves_one_soundtrack_across_silent_and_noisy_clips(tmp_path):
+    from app.infrastructure.video.reel_media import ReelMediaEditor
+
+    editor = FFmpegEditor()
+    for name, extra in [
+        ("silent", []),
+        ("noisy", ["-f", "lavfi", "-i", "sine=f=220:d=1", "-c:a", "aac"]),
+    ]:
+        ffmpeg(
+            tmp_path,
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "color=blue:s=90x160:r=24:d=1",
+                *extra,
+                "-c:v",
+                "libx264",
+                name + ".mp4",
+            ],
+        )
+    ffmpeg(tmp_path, ["-f", "lavfi", "-i", "sine=f=880:d=1.283", "voice.wav"])
+    audio, duration = editor.narration_track((tmp_path / "voice.wav").read_bytes())
+    clips = [(tmp_path / (name + ".mp4")).read_bytes() for name in ("silent", "noisy")]
+    assert editor.inspect(clips[0], visual_only=True)[0] == 1000
+    (tmp_path / "assembled.mp4").write_bytes(
+        ReelMediaEditor().narrated_cut(clips, [573, duration - 573], audio)
+    )
+    tracks, _ = track_info(tmp_path / "assembled.mp4")
+    assert abs(float(tracks["audio"]["duration"]) * 1000 - duration) < 2
+    pcm = array(
+        "h",
+        ffmpeg(
+            tmp_path,
+            [
+                "-i",
+                "assembled.mp4",
+                "-map",
+                "0:a:0",
+                "-ar",
+                "16000",
+                "-f",
+                "s16le",
+                "pipe:1",
+            ],
+        ),
+    )
+    # Three 100 ms windows: before, across and after the picture cut.
+    for offset in [1600, 8400, 16000]:
+        samples = pcm[offset : offset + 1600]
+        crossings = sum(a < 0 <= b for a, b in pairwise(samples))
+        assert 86 <= crossings <= 90
+
+
+def test_narration_alignment_rejects_incomplete_overlapping_and_out_of_bounds_times():
+    from app.application.videos.narration import NarrationTiming
+
+    for intervals in [[(10, 300)], [(10, 300), (299, 500)], [(10, 300), (350, 501)]]:
+        timing = NarrationTiming(
+            intervals=[{"start_ms": a, "end_ms": b} for a, b in intervals]
+        )
+        with pytest.raises(ValueError):
+            timing.words(["Hello", "world"], 500)

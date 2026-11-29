@@ -16,7 +16,7 @@ export function videoFailureMessage(t: Translate, reason: string) {
     heygen_key: t("Подключите серверный ключ HeyGen и повторите этап.","Configure the HeyGen key on the server and retry the stage."),
     speech_failed: t("Сервис не выдал озвучку реплики.","The speech service did not deliver the line."),
     speech_too_long: t("Реплика не помещается в интервал. Создайте вариант с более короткой репликой.","The line exceeds its time slot. Create a variation with a shorter line."),
-    speech_unavailable: t("Для голосов персонажей добавьте LUMEAN_API_KEY.","Set LUMEAN_API_KEY for character voices."),
+    speech_unavailable: t("Для озвучки добавьте LUMEAN_API_KEY.","Set LUMEAN_API_KEY for voice synthesis."),
     lipsync_failed: t("HeyGen не смог синхронизировать сцену.","HeyGen could not synchronize this scene."),
     short_dub: t("Озвученный клип слишком короткий.","The dubbed clip is too short."),
     clip_rejected: t("Провайдер отклонил клип.", "The provider rejected this clip."),

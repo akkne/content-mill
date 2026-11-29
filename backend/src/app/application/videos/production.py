@@ -101,7 +101,7 @@ class SavedStoryboard(BaseModel):
                 return name
         return "storyboard.json"
 
-    scenes: list[Scene | LegacyScene] = Field(min_length=1, max_length=15)
+    scenes: list[Scene | LegacyScene] = Field(min_length=1)
 
 
 class TimedScene(Scene):
@@ -149,6 +149,15 @@ class ShortStoryboard(BaseModel):
         if any(a.camera_setup == b.camera_setup for a, b in pairwise(self.scenes)):
             raise ValueError("Use a different camera setup on adjacent shots")
         return self
+
+
+class NarratedShot(ShortShot):
+    keep_ms: KeepMs
+    utterances: list[Utterance] = Field(default_factory=list, max_length=0)
+
+
+class NarratedStoryboard(ShortStoryboard):
+    scenes: list[NarratedShot] = Field(min_length=1)
 
 
 class Cut(BaseModel):
@@ -280,12 +289,14 @@ class MotionRenderer(Protocol):
 
 
 class VideoEditor(Protocol):
+    def narration_track(self, audio: bytes) -> tuple[bytes, int]: ...
+    def narration_excerpt(self, track: bytes, start_ms: int, end_ms: int) -> bytes: ...
     def prepare_line(self, audio: bytes, window_ms: int) -> bytes: ...
     def speech_track(
         self, lines: list[tuple[int, int, bytes]], duration_ms: int
     ) -> bytes: ...
     def dub(self, clip: bytes, audio: bytes) -> bytes: ...
-    def inspect(self, clip: bytes) -> tuple[int, str]: ...
+    def inspect(self, clip: bytes, *, visual_only: bool = False) -> tuple[int, str]: ...
     def render(
         self,
         clips: list[bytes],
@@ -383,8 +394,8 @@ def source_prompt(shot: Shot) -> str:
     return prompt
 
 
-def validate_scene_windows(scenes, duration: int) -> None:
-    if sum(shot.keep_ms for shot in scenes) != duration * 1000:
+def validate_scene_windows(scenes, duration: float) -> None:
+    if sum(shot.keep_ms for shot in scenes) != round(duration * 1000):
         raise ValueError("Storyboard scene durations do not match runtime")
     for shot in scenes:
         # Earlier boards put final timeline timecodes at the start of composition.
@@ -436,6 +447,7 @@ class VideoProduction:
         preview: ReferencePreview,
         speech: CastSpeech | None = None,
         *,
+        timing_model: MontageModel | None = None,
         script_generator: VideoGenerator | None = None,
         missing_model_error: str = "codex_unavailable",
         motion: MotionRenderer | None = None,
@@ -445,6 +457,7 @@ class VideoProduction:
         lipsync: LipSync | None = None,
         describe_error: Callable[[BaseException, str], dict],
     ):
+        self.timing_model = timing_model
         self.script_generator = script_generator
         self.missing_model_error = missing_model_error
         self.reel_media = reel_media
@@ -473,7 +486,12 @@ class VideoProduction:
                 # A lost process may already have submitted a billable operation.
                 video.status = "failed"
                 state["error"] = "interrupted"
-                if state["stage"] in {"sync", "overlay_design", "overlay_animate"}:
+                if state["stage"] in {
+                    "narration",
+                    "sync",
+                    "overlay_design",
+                    "overlay_animate",
+                }:
                     state["failure"] = {
                         "stage": state["stage"],
                         "reason": "order_unconfirmed",
@@ -482,6 +500,8 @@ class VideoProduction:
                 work.videos.save(video)
                 work.commit()
                 return True
+            if state["stage"] == "narration":
+                state.setdefault("narration_request", str(uuid4()))
             if state["stage"] == "submit":
                 state.setdefault("clip_request", str(uuid4()))
             claim = state["claim"] = str(uuid4())
@@ -493,6 +513,7 @@ class VideoProduction:
             with ExitStack() as stack:
                 if state["stage"] in {
                     "script",
+                    "narration_timing",
                     "reference_analysis",
                     "storyboard",
                     "reel_source",
@@ -527,6 +548,7 @@ class VideoProduction:
                     "overlay_animate",
                     "frame",
                     "submit",
+                    "narration",
                     "speech",
                     "sync",
                 } and attempted.get("operation"):
@@ -561,7 +583,11 @@ class VideoProduction:
                     state["stage"] = "sync"
                 if code == "speech_failed":
                     state.pop("operation", None)
-                    state["stage"] = "speech"
+                    if state["stage"] == "collect_narration":
+                        state.pop("narration_request", None)
+                        state["stage"] = "narration"
+                    else:
+                        state["stage"] = "speech"
                 state["error"] = code
                 state.pop("claim")
                 saved.status = "failed"
@@ -676,7 +702,9 @@ class VideoProduction:
         video.script, video.caption, video.journal = self.script_generator.prepare(
             scope, video.title, settings, context, sources
         )
-        video.settings["production"]["stage"] = planning_stage(settings)
+        video.settings["production"]["stage"] = (
+            "narration" if settings.get("narration_first") else planning_stage(settings)
+        )
         return [], 0
 
     def step(self, video: Video):
@@ -684,6 +712,10 @@ class VideoProduction:
         stage = state["stage"]
         if stage == "script":
             return self.prepare_script(video)
+        if stage in {"narration", "collect_narration", "narration_timing"}:
+            from app.application.videos.narration import prepare_narration
+
+            return prepare_narration(self, video)
         if self.model is None:
             raise ProductionError(self.missing_model_error)
 
@@ -769,7 +801,11 @@ class VideoProduction:
                     return self.upgrade_storyboard(board, duration)
                 state["clip_model"] = "heygen-video-1"
                 state["operation"] = self.clips.submit(
-                    source_prompt(shot),
+                    (
+                        f"Visuals only. Complete action in the first {shot.keep_ms} ms. No dialogue. {shot.video_prompt}"
+                        if video.settings.get("narration_first")
+                        else source_prompt(shot)
+                    ),
                     self.artifact(video, prefix + ".png"),
                     state.setdefault("clip_request", str(uuid4())),
                 )
@@ -788,6 +824,27 @@ class VideoProduction:
                 return [], 10
             if stage == "collect_frame":
                 state.pop("operation")
+                if video.settings.get("narration_first") and video.settings.get(
+                    "heygen_lipsync"
+                ):
+                    visible = [str(person) for person in shot.visible_character_ids]
+                    narrator = video.settings["narrator"]["project_voice_id"]
+                    if any(
+                        visible == [p["character_id"]]
+                        and (p.get("voice") or {}).get("project_voice_id") == narrator
+                        for p in video.settings.get("characters", [])
+                    ):
+                        start = sum(s.keep_ms for s in board.scenes[:index])
+                        excerpt = self.editor.narration_excerpt(
+                            self.artifact(video, "narration.wav"),
+                            start,
+                            start + shot.keep_ms,
+                        )
+                        state["stage"] = "sync"
+                        return [
+                            (prefix + ".png", "image", "image/png", media),
+                            (prefix + "-onscreen.wav", "audio", "audio/wav", excerpt),
+                        ], 0
                 if (
                     video.settings.get("heygen_lipsync")
                     and isinstance(shot, Scene)
@@ -798,7 +855,11 @@ class VideoProduction:
                     state["stage"] = "submit"
                 return [(prefix + ".png", "image", "image/png", media)], 0
             try:
-                length, _ = self.editor.inspect(media)
+                length, _ = (
+                    self.editor.inspect(media, visual_only=True)
+                    if video.settings.get("narration_first")
+                    else self.editor.inspect(media)
+                )
                 if isinstance(shot, Scene) and (
                     length < (shot.keep_ms or duration * 1000 // count)
                     or any(line.end_ms > length for line in shot.utterances)
@@ -1070,6 +1131,14 @@ class VideoProduction:
             synced = self.lipsync.collect(state["operation"])
             if synced is not None:
                 state.pop("operation")
+                if video.settings.get("narration_first"):
+                    length, _ = self.editor.inspect(synced, visual_only=True)
+                    if length + 250 < shot.keep_ms:
+                        raise ProductionError("short_dub")
+                    state.update(
+                        stage="edit" if index + 1 == count else "frame", index=index + 1
+                    )
+                    return [(prefix + ".mp4", "video", "video/mp4", synced)], 0
                 state["stage"] = "dub"
                 return [(prefix + "-synced.mp4", "video", "video/mp4", synced)], 0
         else:
@@ -1312,17 +1381,43 @@ class VideoProduction:
                 for source in sources
             )
 
+        narrated = video.settings.get("narration_first")
         directions = PLAN
+        if narrated:
+            duration = state["reel_ms"] / 1000
+            payload.update(
+                duration=duration,
+                duration_ms=state["reel_ms"],
+                narration_words=json.loads(self.artifact(video, "transcript.json")),
+                narrator=video.settings["narrator"]["name"],
+                narrator_character_ids=[
+                    p["character_id"]
+                    for p in characters
+                    if (p.get("voice") or {}).get("project_voice_id")
+                    == video.settings["narrator"]["project_voice_id"]
+                ],
+            )
+            directions = (
+                "Plan the visual shots for an already recorded narration. Use narration_words "
+                "on the full recording clock to choose visual cues. Cover duration_ms exactly, "
+                "including opening and trailing silence. Return scene_count consecutive shots, "
+                "keep_ms is the length taken from the start of each ten-second source. "
+                "Preserve cast identity and select the corresponding reference_ids for every visible character. "
+                "For the supplied brief and editing direction describe framing, motion, continuity and cuts. "
+                "Return visual-only image_prompt and video_prompt. Keep utterances empty, the continuous "
+                "audio is attached in the edit. For lip sync show the narrator alone with face unobscured "
+                "when appropriate. Write human-facing directions in the requested language. Return JSON per schema."
+            )
         if notes := self.reference_notes(video):
             payload["reference_analysis"] = notes
             directions += " " + APPLY
-        if video.settings.get("short_shots"):
+        if not narrated and video.settings.get("short_shots"):
             directions += (
                 " "
                 + SHORT_SHOT_DIRECTION
                 + " Generate the underlying shot and its complete spoken line even where a white insert is planned. Keep image_prompt and video_prompt free of added subtitles, titles, graphics, UI mockups or animated inserts. These live on separate tracks in the edit. Leave white cutaways to the GPT motion stage. Describe a distinct camera setup in each image_prompt and video_prompt. Turn every edit note into reproducible screen directions. For composition identify the cue, the starting frame, what moves relative to what and what the viewer sees at the cut. For cut describe exit pose, gaze or object continuity and the next entrance (or the final hold). Use relative shot times for action beats. Meet the word ranges in each field by spelling out staging and screen geography at the opening, action and cut, preserving reference-specific details and keeping the single action already in the brief. Make the visual instructions self-contained. For these short shots, put full verbatim dialogue and speaker names in utterances. The application supplies this exact timed dialogue to HeyGen. Use only cue words in the motion prose to direct articulation or a gesture. Each keep_ms MUST be between 3000 and 4000 inclusive."
             )
-        elif video.settings.get("generated_overlays"):
+        elif not narrated and video.settings.get("generated_overlays"):
             directions += (
                 " Film clean talking-head source footage. In both image_prompt and video_prompt "
                 "keep the speaking face visible, maintain the presenter's identity and background "
@@ -1330,6 +1425,8 @@ class VideoProduction:
                 "text, diagrams, music or animated inserts. Preserve the approved spoken lines."
             )
         schema = ShortStoryboard if video.settings.get("short_shots") else Storyboard
+        if narrated:
+            schema = NarratedStoryboard
         for attempt in range(2):
             try:
                 board = model_json(
@@ -1346,7 +1443,7 @@ class VideoProduction:
                     for ref in scene.reference_ids
                 ):
                     raise ValueError("Invalid scene count or references")
-                if not matches_script(video.script, board.scenes):
+                if not narrated and not matches_script(video.script, board.scenes):
                     raise ValueError(
                         "Copy exact script dialogue, speakers, delivery, order and durations"
                     )

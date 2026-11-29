@@ -30,6 +30,7 @@ class VideoInput(BaseModel):
     sources: list[UUID] = Field(default_factory=list, max_length=100)
     speaker_source_id: UUID | None = None
     product_photo_id: UUID | None = None
+    narrator_id: UUID | None = None
     heygen_lipsync: bool = False
     assemble: bool = False
     creation_id: UUID | None = None

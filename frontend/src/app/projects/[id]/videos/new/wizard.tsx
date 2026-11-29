@@ -70,6 +70,8 @@ export function Wizard({
   const [title, setTitle] = useState("");
   const lang=useInterfaceLanguage();
   const [styleId,setStyleId]=useState(library.styles.find(s=>s.id===initialStyle)?.id ?? "");
+  const [selectedNarrator, setNarrator] = useState("");
+  const narrator = selectedNarrator || cast.find(row => row.voice_id)?.voice_id || "";
   const [recordingId, setRecordingId] = useState("");
   const [reelId,setReelId]=useState(library.reels.find(r=>r.id===initialReel)?.id ?? library.reels.find(r=>library.saved.includes(r.id))?.id ?? library.reels[0].id);
   const reel=library.reels.find(r=>r.id===reelId)!;
@@ -113,6 +115,11 @@ export function Wizard({
             if(cast.some(r=>!r.character_id)){setError(t("Выберите аватар в каждой строке.","Choose an avatar for each row."));setStep(0);return;}
             if (selectedVersions.size > 100) {
               setError(t("Выберите не более 100 файлов для ролика.", "Select up to 100 files for the video."));
+              setStep(0);
+              return;
+            }
+            if (step === 2 && !recording && !narrator) {
+              setError(t("Выберите голос рассказчика из проекта.", "Choose a narrator voice from the project."));
               setStep(0);
               return;
             }
@@ -186,10 +193,19 @@ export function Wizard({
               </label>
               <MotionPicker reel={reel} onReel={setReelId} library={library} styleId={styleId} onChange={setStyleId}/>
               {!recording && <CastPicker data={data} rows={cast} change={changeCast}/>}
+              {!recording && <label className={fieldLabel}>
+                {t("Голос рассказчика для всего ролика", "Narrator voice for the whole reel")}
+                <select className={field} value={narrator} onChange={e => setNarrator(e.target.value)}>
+                  <option value="">{t("Выбрать голос", "Choose a voice")}</option>
+                  {data.cast_voices.map(voice => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
+                </select>
+                {narrator && <input type="hidden" name="narrator_id" value={narrator}/>}
+                {!data.cast_voices.length && <span>{t("Можно сохранить сценарий сейчас и добавить голос проекта перед сборкой.", "Save the script now and add a project voice before assembly.")}</span>}
+              </label>}
               <label className="grid gap-2 rounded-xl border border-dashed border-line p-4">
                 <strong>{t("Свои кадры и фото товара", "Your footage and product photos")}</strong>
                 <span className="text-muted">
-                  {t("Файлы сохранятся в базе знаний проекта. После подготовки сценария модель изучит выбранные фото и видео для планов съёмки и анимаций.", "Files are saved to the project knowledge base. Once the script is ready, the model studies the selected photos and videos to plan shots and animations.")}
+                  {t("Файлы сохранятся в базе знаний проекта. После разметки речи модель изучит выбранные фото и видео для планов съёмки и анимаций.", "Files are saved to the project knowledge base. After the speech is timestamped, the model studies the selected photos and videos to plan shots and animations.")}
                 </span>
                 <input
                   type="file"
@@ -287,7 +303,7 @@ export function Wizard({
                   value={t("9:16 · вертикальный ролик", "9:16 · vertical video")}
                 />
               </label>
-              {data.lipsync_available && cast.some(row => row.voice_id) && (
+              {data.lipsync_available && narrator && cast.some(row => row.voice_id === narrator) && (
                 <label className={fieldLabel}>
                   <input type="checkbox" name="heygen_lipsync" value="true" />{" "}
                   {t("Ведущий HeyGen Avatar 6 Turbo · оплата за секунды аватара", "HeyGen Avatar 6 Turbo presenter · billed per avatar second")}
@@ -307,6 +323,7 @@ export function Wizard({
                 ],
                 [t("Монтаж рилса","Reel edit"), reel[lang].title],
                 [t("Визуальный референс","Visual reference"), style?.[lang].title ?? t("Материалы проекта","Project branding")],
+                ...(!recording && narrator ? [[t("Рассказчик", "Narrator"), data.cast_voices.find(v => v.id === narrator)?.name ?? ""]] : []),
                 ...(recording ? [[t("Запись спикера","Speaker recording"),recording.name]] : []),
                 [t("Настройки", "Settings"), duration + t(" сек · ", " sec · ") + optionLabel(String(review?.get("language") ?? ""), t)],
                 [
@@ -329,8 +346,7 @@ export function Wizard({
                 <ul className="mt-2 grid max-h-52 gap-1 overflow-auto text-sm">{attachments.map(file=><li key={file.id}>{file.path??file.name} · v{file.version}</li>)}</ul>
               </details>}
               <p className="text-muted">
-                {recording ? t("GPT выберет отрывок из записи, сохранив голос спикера.", "GPT selects a short from the recording and keeps the speaker’s voice.") : t("Nano Banana подготовит кадры, HeyGen Video 1 снимет сцены по брифу. Скорость и выразительность берутся из карточки каждого голоса ElevenLabs.", "Nano Banana creates the starting images and HeyGen Video 1 generates the scenes. Speech speed and expressiveness come from each selected ElevenLabs voice card.")}
-                {" "}{t("Субтитры создаются локально. GPT анимирует предметы на белом фоне в такт речи. OpenMotion собирает готовый MP4.", "Captions are generated locally. GPT animates objects on a white background in time with the speech. OpenMotion assembles the final MP4.")}
+                {recording ? t("GPT выберет отрывок из записи, сохранив голос спикера.", "GPT selects a short from the recording and keeps the speaker’s voice.") : t("ElevenLabs озвучит весь сценарий одним файлом. Codex разметит запись по словам. Кадры, клипы и монтаж будут построены по этим таймкодам.", "ElevenLabs records the whole script as one file. Codex timestamps the words in the recording. Shots, clips and the edit follow those timestamps.")}
               </p>
             </div>
           )}

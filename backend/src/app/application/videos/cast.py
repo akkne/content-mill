@@ -34,6 +34,32 @@ def media_role(folder: str) -> str:
     }.get(folder, "angle_reference")
 
 
+def project_voice(node, deliveries):
+    return {
+        **asdict(deliveries.get(node.id, DEFAULT_DELIVERY)),
+        "project_voice_id": str(node.id),
+        "elevenlabs_voice_id": node.elevenlabs_voice_id,
+        "model_id": node.voice_model or "eleven_multilingual_v2",
+        "name": node.name,
+    }
+
+
+def narrator_voice(work, project, voice_id):
+    node = next(
+        (
+            n
+            for n in work.knowledge.list(project)
+            if str(n.id) == voice_id
+            and n.folder_role == "voice"
+            and n.elevenlabs_voice_id
+        ),
+        None,
+    )
+    if not node:
+        raise InvalidVideo("Выберите голос рассказчика из проекта.")
+    return project_voice(node, work.videos.voice_deliveries(project))
+
+
 def resolve_cast(
     rows,
     nodes: list[KnowledgeNode],
@@ -88,15 +114,7 @@ def resolve_cast(
                 "character_id": str(avatar.id),
                 "display_name": avatar.name,
                 "files": assets,
-                "voice": {
-                    **asdict(deliveries.get(voice.id, DEFAULT_DELIVERY)),
-                    "project_voice_id": str(voice.id),
-                    "elevenlabs_voice_id": voice.elevenlabs_voice_id,
-                    "model_id": voice.voice_model or "eleven_multilingual_v2",
-                    "name": voice.name,
-                }
-                if voice
-                else None,
+                "voice": project_voice(voice, deliveries) if voice else None,
             }
         )
     return cast

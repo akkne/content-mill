@@ -263,6 +263,14 @@ class ReelEdit:
             self.read(SavedStoryboard.filename(self.state["files"]))
         )
         clips = [self.read(f"scene-{i + 1:02}.mp4") for i in range(len(board.scenes))]
+        if self.settings.get("narration_first"):
+            rough = self.media.narrated_cut(
+                clips,
+                [shot.keep_ms for shot in board.scenes],
+                self.read("narration.wav"),
+            )
+            self.state["stage"] = "reel_plan"
+            return [("rough-cut.mp4", "video", "video/mp4", rough)], 0
         cuts = [(i, 0, shot.keep_ms) for i, shot in enumerate(board.scenes)]
         rough = self.media.rough_cut(clips, "video/mp4", cuts)
         self.state.update(stage="reel_captions", reel_ms=sum(b - a for _, a, b in cuts))

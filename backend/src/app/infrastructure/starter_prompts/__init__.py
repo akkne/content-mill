@@ -40,6 +40,8 @@ def montage_workflow() -> str:
     stages = (
         "00-v2-workspace.md",
         "01-facts.md",
+        "03-script.md",
+        "04-speech.md",
         "06-assets.md",
         "08-edit.md",
         "09-review.md",

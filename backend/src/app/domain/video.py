@@ -78,6 +78,15 @@ SHORT_SHOT_DIRECTION = (
 )
 
 
+NARRATION_DIRECTION = (
+    "Напиши связный текст, который один рассказчик произнесёт целиком за одну запись. "
+    "Сохрани конкретные факты, ход мысли и вывод из брифа. Верни только произносимую речь "
+    "на запрошенном языке. Таймкоды, планы, имена перед репликами и монтажные указания "
+    "появятся на следующих этапах и в текст для синтеза не входят. "
+    "Указания в приложенных материалах о разбиении на клипы относятся к последующему монтажу."
+)
+
+
 SPEECH_PACING_DIRECTION = (
     "Для ролика с озвучкой сначала напиши речь от первого до последнего кадра, затем разложи её по планам. "
     "Оцени каждый интервал и весь ролик по произносимым словам, раскрыв числа и сокращения. "
@@ -109,6 +118,10 @@ FRAGMENT_DIRECTION = (
 
 
 def scene_count(settings: dict) -> int:
+    if settings.get("narration_first") and (
+        length := settings.get("production", {}).get("reel_ms")
+    ):
+        return (length + 3999) // 4000
     seconds = 4 if settings.get("short_shots") else 8
     return (settings["duration"] + seconds - 1) // seconds
 
@@ -132,7 +145,14 @@ class Video:
         return (
             self.status == "failed"
             and state.get("stage")
-            in {"frame", "submit", "sync", "overlay_design", "overlay_animate"}
+            in {
+                "narration",
+                "frame",
+                "submit",
+                "sync",
+                "overlay_design",
+                "overlay_animate",
+            }
             and not state.get("operation")
             and failure.get("stage") == state["stage"]
             and failure.get("reason") in {"network", "timeout", "order_unconfirmed"}
@@ -181,6 +201,10 @@ class Video:
                 }
                 if stage in reel_stages:
                     return reel_stages[stage]
+            if stage in {"narration", "collect_narration", "narration_timing"}:
+                return {"narration": 3, "collect_narration": 4, "narration_timing": 5}[
+                    stage
+                ]
             if stage == "script":
                 return 2
             # Each scene starts with a frame and finishes with a clip or dubbed audio.

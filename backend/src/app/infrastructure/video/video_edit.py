@@ -61,7 +61,7 @@ def track_info(path: Path, demuxer: str = "mov") -> tuple[dict, float]:
 
 
 class FFmpegEditor:
-    def inspect(self, clip: bytes) -> tuple[int, str]:
+    def inspect(self, clip: bytes, *, visual_only: bool = False) -> tuple[int, str]:
         with TemporaryDirectory(prefix="cm-scene-") as tmp:
             directory = Path(tmp)
             path = directory / "scene.mp4"
@@ -74,7 +74,7 @@ class FFmpegEditor:
                 float(tracks[k].get("start_time", origin))
                 + float(tracks[k]["duration"])
                 - origin
-                for k in ("audio", "video")
+                for k in (("video",) if visual_only else ("audio", "video"))
             )
             if not math.isfinite(length) or length <= 0:
                 raise ValueError("Unexpected clip duration")
@@ -295,6 +295,35 @@ class FFmpegEditor:
             ):
                 raise ValueError("Final track duration mismatch")
             return final.read_bytes()
+
+    def narration_track(self, audio: bytes) -> tuple[bytes, int]:
+        with TemporaryDirectory(prefix="cm-narration-") as tmp:
+            directory = Path(tmp)
+            (directory / "recording").write_bytes(audio)
+            pcm = ffmpeg(
+                directory,
+                [
+                    "-i",
+                    "recording",
+                    "-map",
+                    "0:a:0",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "24000",
+                    "-f",
+                    "s16le",
+                    "pipe:1",
+                ],
+            )
+            if len(pcm) < 48:
+                raise ValueError("Empty narration recording")
+            return wav_bytes(pcm), math.ceil(len(pcm) / 48)
+
+    def narration_excerpt(self, track: bytes, start_ms: int, end_ms: int) -> bytes:
+        with wave.open(BytesIO(track), "rb") as audio:
+            audio.setpos(start_ms * 24)
+            return wav_bytes(audio.readframes((end_ms - start_ms) * 24))
 
     def prepare_line(self, audio: bytes, window_ms: int) -> bytes:
         with TemporaryDirectory(prefix="cm-line-") as tmp:
