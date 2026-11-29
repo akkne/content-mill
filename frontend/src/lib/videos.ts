@@ -42,6 +42,9 @@ export type VideoCard = {
   platform: string;
 };
 export type ProjectVideo = Omit<VideoCard, "duration" | "platform"> & {
+  generation_started_at: string | null;
+  generation_finished_at: string | null;
+  expenses: import("@/app/expenses/format").Total[];
   motion_title?: {ru:string; en:string} | null;
   settings: {
     edit_profile?: "edit" | "numbers" | "story";

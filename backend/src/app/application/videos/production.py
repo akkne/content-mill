@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from app.application.expenses.scope import expense_scope
 from app.application.knowledge.ports import DocumentStore
 from app.application.knowledge.seed_documents import create_entry
 from app.application.projects.ports import ProjectUnitOfWorkFactory
@@ -503,6 +504,7 @@ class VideoProduction:
             if state.get("claim"):
                 # A lost process may already have submitted a billable operation.
                 video.status = "failed"
+                video.generation_finished_at = now
                 state["error"] = "interrupted"
                 if state["stage"] in {
                     "narration",
@@ -551,7 +553,10 @@ class VideoProduction:
                     "reel_motion_render",
                 }:
                     stack.enter_context(self.renew_claim(video, claim))
-                files, delay = self.step(video)
+                with expense_scope(
+                    state["stage"], project=video.project_id, video=video.id
+                ):
+                    files, delay = self.step(video)
             self.save_step(video, claim, files, delay)
         except Exception as error:  # noqa: BLE001 - fail only the claimed job
             with self.work() as work:
@@ -632,6 +637,7 @@ class VideoProduction:
                 state["error"] = code
                 state.pop("claim")
                 saved.status = "failed"
+                saved.generation_finished_at = datetime.now(UTC)
                 saved.ready_at = None
                 work.videos.save(saved)
                 work.commit()
@@ -727,6 +733,8 @@ class VideoProduction:
                     "version": str(version.id),
                 }
             state.pop("claim")
+            if video.status == "ready":
+                video.generation_finished_at = datetime.now(UTC)
             video.ready_at = (
                 datetime.now(UTC) + timedelta(seconds=delay)
                 if video.status == "generating"
@@ -873,7 +881,10 @@ class VideoProduction:
                 return [], 5
             if stage == "submit":
                 if shot.keep_ms is None:
-                    return self.upgrade_storyboard(board, duration)
+                    with expense_scope(
+                        "storyboard", project=video.project_id, video=video.id
+                    ):
+                        return self.upgrade_storyboard(board, duration)
                 state["clip_model"] = "heygen-video-1"
                 state["operation"] = self.clips.submit(
                     (

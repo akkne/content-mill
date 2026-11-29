@@ -69,3 +69,4 @@
 - [0063. Автоматическая замена фотосцены](0063-automatic-photo-fallback.md)
 - [0064. Просмотр файлов сборки ролика](0064-production-file-preview.md)
 - [0065. Видеоперебивки в монтаже](0065-video-cutaways.md)
+- [0066. Расходы на генерацию](0066-generation-expenses.md)

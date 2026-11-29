@@ -31,6 +31,8 @@ def as_video(row: VideoModel) -> Video:
         row.journal,
         row.created_at,
         row.ready_at,
+        row.generation_started_at,
+        row.generation_finished_at,
     )
 
 

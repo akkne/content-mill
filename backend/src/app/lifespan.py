@@ -5,7 +5,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.container import knowledge_service, script_writer, video_production
+from app.container import (
+    knowledge_service,
+    reconcile_speech_expense,
+    script_writer,
+    video_production,
+)
 from app.presentation.mcp import create_mcp
 
 
@@ -18,14 +23,14 @@ async def cleanup_loop():
             logging.getLogger(__name__).exception("Failed to clean expired uploads")
 
 
-async def queue_loop(run_next: Callable[[], bool]):
+async def queue_loop(run_next: Callable[[], bool], cooldown: int = 0):
     while True:
         try:
             worked = await asyncio.to_thread(run_next)
         except Exception:
             logging.getLogger(__name__).exception("Job queue unavailable")
             worked = False
-        await asyncio.sleep(0 if worked else 5)
+        await asyncio.sleep(cooldown if worked else 5)
 
 
 @asynccontextmanager
@@ -37,6 +42,7 @@ async def lifespan(app: FastAPI):
         tasks = [
             asyncio.create_task(cleanup_loop()),
             asyncio.create_task(queue_loop(writer.run_next)),
+            asyncio.create_task(queue_loop(reconcile_speech_expense, cooldown=5)),
             asyncio.create_task(queue_loop(video_production().run_next)),
         ]
         try:

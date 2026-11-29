@@ -4,6 +4,12 @@ import subprocess
 from pathlib import Path
 
 
+class CliFailure(RuntimeError):
+    def __init__(self, message: str, output: str):
+        super().__init__(message)
+        self.output = output
+
+
 def run_cli(
     command: list[str],
     payload: str,
@@ -32,10 +38,13 @@ def run_cli(
     ) as process:
         try:
             output, _ = process.communicate(payload, timeout=timeout)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as error:
             os.killpg(process.pid, signal.SIGKILL)
-            process.communicate()
+            output, _ = process.communicate()
+            error.output = output
             raise
         if process.returncode:
-            raise RuntimeError(f"{command[0]} exited with status {process.returncode}")
+            raise CliFailure(
+                f"{command[0]} exited with status {process.returncode}", output
+            )
     return output

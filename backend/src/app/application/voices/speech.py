@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from app.application.expenses.scope import expense_scope
 from app.application.voices.catalog import CatalogError
 from app.domain.voice import DEFAULT_DELIVERY, VoiceDelivery
 
@@ -69,9 +70,10 @@ class SpeechService:
             self.repository.finish(request, None, "failed")
             raise
         try:
-            order = self.provider.submit(
-                template, job.voice, text, request, job.delivery
-            )
+            with expense_scope("speech", owner=owner):
+                order = self.provider.submit(
+                    template, job.voice, text, request, job.delivery
+                )
         except CatalogError as error:
             self.repository.finish(
                 request, None, "uncertain" if error.status == 502 else "failed"
@@ -81,4 +83,5 @@ class SpeechService:
 
     def result(self, owner: UUID, voice: UUID, request: UUID) -> SpeechResult:
         status, order = self.repository.lookup(owner, voice, request)
-        return self.provider.result(order) if order else SpeechResult(status)
+        with expense_scope("speech", owner=owner):
+            return self.provider.result(order) if order else SpeechResult(status)

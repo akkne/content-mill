@@ -141,3 +141,24 @@ def test_storyboard_waits_without_deadline_and_exposes_original(monkeypatch):
         )
         == "board"
     )
+
+
+def test_codex_failure_preserves_completed_turn_usage(monkeypatch):
+    from app.infrastructure.providers.text.script_cli import CliFailure
+
+    result = []
+    stdout = '{"type":"turn.completed","usage":{"input_tokens":280,"cached_input_tokens":100,"output_tokens":54}}'
+
+    def run(*args, **kwargs):
+        raise CliFailure("interrupted", stdout)
+
+    monkeypatch.setattr("app.infrastructure.providers.text.codex_script.run_cli", run)
+    monkeypatch.setattr(
+        "app.infrastructure.providers.text.codex_script.tokens",
+        lambda key, model, usage, **options: result.append(usage),
+    )
+    with pytest.raises(CliFailure):
+        AstraCli("test").generate("instructions", "brief", [])
+    assert result == [
+        {"input_tokens": 280, "cached_input_tokens": 100, "output_tokens": 54}
+    ]

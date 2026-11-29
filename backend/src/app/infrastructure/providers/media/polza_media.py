@@ -5,6 +5,12 @@ from datetime import UTC, datetime
 import httpx
 
 from app.application.videos.production import ProductionError
+from app.infrastructure.providers.metering import (
+    accept_media,
+    begin_media,
+    polza_price,
+    settle_media,
+)
 from app.infrastructure.video.video_failures import http_failure, provider_cause
 
 
@@ -44,6 +50,7 @@ class PolzaMedia:
         return response.json()
 
     def submit(self, model: str, inputs: dict) -> str:
+        charge = begin_media("polza", model, "orders", 1) if self.key else None
         started = datetime.now(UTC).isoformat()
         try:
             result = self.request(
@@ -58,6 +65,7 @@ class PolzaMedia:
             raise ProductionError(
                 "order_unconfirmed", model=model, attempted_at=started
             ) from error
+        accept_media(charge, model, identifier, 1, polza_price(result))
         return "polza:" + identifier
 
     def collect(self, operation: str, limit: int, rejected: str) -> bytes | None:
@@ -67,6 +75,7 @@ class PolzaMedia:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", identifier):
             raise ValueError("Invalid Polza operation ID")
         result = self.request("GET", "/" + identifier)
+        settle_media("polza", identifier, result, polza_price(result))
         if result["status"] in {"pending", "processing"}:
             return None
         if result["status"] in {"failed", "cancelled"}:

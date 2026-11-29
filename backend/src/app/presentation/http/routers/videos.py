@@ -7,8 +7,9 @@ from xml.sax.saxutils import escape
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
+from app.application.expenses.reports import ExpenseReader
 from app.application.videos.service import VideoService
-from app.container import video_service
+from app.container import expense_reports, video_service
 from app.domain.motion import REELS, STYLES
 from app.domain.video import Video
 from app.presentation.http.dependencies import CurrentUser
@@ -71,7 +72,11 @@ def create(
 
 @router.get("/{video_id}")
 def detail(
-    project_id: UUID, video_id: UUID, user: CurrentUser, service: Service
+    project_id: UUID,
+    video_id: UUID,
+    user: CurrentUser,
+    service: Service,
+    reports: Annotated[ExpenseReader, Depends(expense_reports)],
 ) -> dict:
     video = service.detail(user.id, project_id, video_id)
     progress = video.progress()
@@ -81,6 +86,7 @@ def detail(
     )
     return {
         **asdict(video),
+        "expenses": reports.video_totals(user.id, project_id, video_id),
         "progress": progress,
         "journal": journal,
         "motion_title": {lang: style[lang]["title"] for lang in ("ru", "en")}

@@ -1,5 +1,10 @@
 from app.application.videos.production import ProductionError
 from app.infrastructure.providers.media.heygen_api import HeyGenAPI
+from app.infrastructure.providers.metering import (
+    accept_media,
+    audio_seconds,
+    begin_media,
+)
 
 
 class HeyGenAvatar6(HeyGenAPI):
@@ -20,7 +25,11 @@ class HeyGenAvatar6(HeyGenAPI):
             "audio": asset("speech.wav", audio, "audio/wav"),
             "resolution": "1080p",
         }
-        return self.create_video("models/avatars", payload)
+        seconds = audio_seconds(audio)
+        charge = begin_media("heygen", self.model, "seconds", seconds)
+        order = self.create_video("models/avatars", payload)
+        accept_media(charge, self.model, order, seconds)
+        return order
 
     def collect(self, operation: str) -> bytes | None:
         return self.collect_video(operation, "lipsync_failed")

@@ -1167,6 +1167,7 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
         assert worker.run_next()
         result = client.get(path, headers=owner).json()
         assert result["status"] == "ready"
+        assert result["generation_finished_at"] >= result["generation_started_at"]
         files = result["settings"]["production"]["files"]
         assert result["journal"] == ["0–7 · test", "7–15 · test"]
         assert len(files) == 10 and "final.mp4" in files
@@ -1951,6 +1952,7 @@ def test_assembly_opens_one_video_before_script_generation(
         assert response.status_code == 201
         path = f"{base}/{response.json()['id']}"
         item = client.get(path).json()
+        assert item["generation_started_at"] and item["generation_finished_at"] is None
         assert item["status"] == "generating" and item["script"] == ""
         assert item["settings"]["production"]["stage"] == "script"
         assert client.post(base, json=payload).json()["id"] == item["id"]
@@ -1963,9 +1965,12 @@ def test_assembly_opens_one_video_before_script_generation(
             "reason": "timeout",
         }
         assert failed["status"] == "failed"
+        assert failed["generation_finished_at"] >= item["generation_started_at"]
         client.post(path + "/actions", json={"action": "assemble"}).raise_for_status()
         assert worker.run_next()
         prepared = client.get(path).json()
+        assert prepared["generation_finished_at"] is None
+        assert prepared["generation_started_at"] == item["generation_started_at"]
         assert prepared["settings"]["production"]["stage"] == "narration"
         assert prepared["script"] and prepared["caption"] and not prepared["journal"]
         assert calls == ["Обзор", "Обзор"]
@@ -2210,3 +2215,130 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             faces = worker.reference_renderer.render.call_args.args[3]
             assert all(data == b"aligned" for data, offset in faces.values())
         assert worker.speech.submit_line.call_count == 2
+
+
+def test_expense_attribution_receipts_and_account_boundaries(login, monkeypatch):
+    from app.application.expenses.scope import expense_scope
+    from app.infrastructure.database.models import ExpenseModel
+    from app.infrastructure.providers.metering import (
+        accept_media,
+        begin_media,
+        reported_price,
+        settle_media,
+    )
+    from app.infrastructure.providers.text.astra_script import AstraCli
+
+    owner, other = login(), login()
+    video = uuid4()
+    with TestClient(app, headers=owner) as client:
+        user = UUID(client.get("/api/v1/me").json()["id"])
+        project = UUID(
+            client.post("/api/v1/projects", json={"name": "Costs"}).json()["id"]
+        )
+
+        def run(command, payload, folder, env, **opts):
+            assert "--json" in command
+            (folder / "result.txt").write_text("result")
+            return json.dumps(
+                {
+                    "type": "turn.completed",
+                    "usage": {
+                        "input_tokens": 10000,
+                        "cached_input_tokens": 4000,
+                        "output_tokens": 2000,
+                    },
+                }
+            )
+
+        monkeypatch.setattr(
+            "app.infrastructure.providers.text.codex_script.run_cli", run
+        )
+        with expense_scope("script", project=project, video=video):
+            assert AstraCli("test").generate("instructions", "script", []) == "result"
+        with expense_scope("reel_motion_score", project=project, video=video):
+            model = "google/gemini-nano-banana-2.1"
+            key = begin_media("polza", model, "orders", 1)
+            accept_media(key, model, "order-01", 1)
+            for _ in range(2):
+                settle_media(
+                    "polza",
+                    "order-01",
+                    {"status": "completed"},
+                    reported_price("2.85", "RUB"),
+                )
+        with expense_scope("speech", owner=user):
+            begin_media("lumean", "eleven_multilingual_v2", "characters", 125)
+        report = client.get("/api/v1/expenses").json()
+        totals = {row["currency"]: row for row in report["totals"]}
+        assert {k: v["count"] for k, v in totals.items()} == {
+            "RUB": 1,
+            "USD": 1,
+            None: 1,
+        }
+        assert float(totals["RUB"]["amount"]) == 2.85
+        assert float(totals["USD"]["amount"]) == 0.1296
+        assert {r["activity"] for r in report["activities"]} == {
+            "script",
+            "speech",
+            "reel_motion_score",
+        }
+        assert len(client.get(f"/api/v1/expenses?video={video}").json()["items"]) == 2
+        assert (
+            client.get(f"/api/v1/expenses?project={project}", headers=other).json()[
+                "totals"
+            ]
+            == []
+        )
+        assert client.get("/api/v1/admin/expenses", headers=other).status_code == 403
+        monkeypatch.setenv("MILL_ADMIN_USER_ID", str(user))
+        assert (
+            client.get(f"/api/v1/admin/expenses?owner={user}").json()["totals"]
+            == report["totals"]
+        )
+        with session_factory().begin() as session:
+            session.execute(
+                update(ExpenseModel)
+                .where(ExpenseModel.owner_id == user)
+                .values(occurred_at=datetime(2026, 11, 28, 21, 0, tzinfo=UTC))
+            )
+        assert (
+            len(
+                client.get("/api/v1/expenses?start=2026-11-29&end=2026-11-29").json()[
+                    "items"
+                ]
+            )
+            == 3
+        )
+        assert client.get("/api/v1/expenses?end=2026-11-28").json()["items"] == []
+
+
+def test_receipt_is_settled_after_closing_voice_library(login, monkeypatch):
+    from app.application.expenses.scope import expense_scope
+    from app.container import reconcile_speech_expense
+    from app.infrastructure.database.models import ExpenseModel
+    from app.infrastructure.providers.metering import accept_media, begin_media
+    from app.infrastructure.providers.speech.lumean import LumeanElevenLabs
+
+    with TestClient(app, headers=login()) as client:
+        user = UUID(client.get("/api/v1/me").json()["id"])
+        model = "eleven_multilingual_v2"
+        order = uuid4()
+        with expense_scope("speech", owner=user):
+            key = begin_media("lumean", model, "characters", 125)
+            accept_media(key, model, order, 125, reconcile=True)
+        with session_factory().begin() as session:
+            session.get(ExpenseModel, key).receipt_due_at = datetime.now(UTC)
+        receipt = {
+            "status": "completed",
+            "price_formatted": "1.25",
+            "tokens_from_quota": 10,
+        }
+        monkeypatch.setattr(
+            LumeanElevenLabs, "_request", lambda self, method, path: receipt
+        )
+        monkeypatch.setenv("LUMEAN_API_KEY", "test")
+        assert reconcile_speech_expense()
+        assert not reconcile_speech_expense()
+        item = client.get("/api/v1/expenses").json()["items"][0]
+        assert item["usage"] == {"characters": "125", "tokens_from_quota": 10}
+        assert item["currency"] == "LMC" and float(item["amount"]) == 1.25

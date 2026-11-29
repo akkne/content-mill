@@ -141,6 +141,9 @@ class Video:
     created_at: datetime
     ready_at: datetime | None = None
 
+    generation_started_at: datetime | None = None
+    generation_finished_at: datetime | None = None
+
     def needs_order_check(self) -> bool:
         state = self.settings.get("production", {})
         failure = state.get("failure", {})

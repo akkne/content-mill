@@ -38,6 +38,7 @@ const navigation = [
   ["База знаний", "Knowledge base", "brand", "/knowledge"],
   ["Монтаж", "Editing", "studio", "/montage"],
   ["Ролики", "Videos", "videos", "/videos"],
+  ["Расходы", "Expenses", "analytics", "/expenses"],
   ["План и автопилот", "Plan and autopilot", "plan", null],
   ["Аналитика", "Analytics", "analytics", null],
   ["Агент-маркетолог", "Marketing agent", "agent", null],

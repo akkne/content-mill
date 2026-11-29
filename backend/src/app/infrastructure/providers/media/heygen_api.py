@@ -4,6 +4,7 @@ import httpx
 
 from app.application.videos.production import ProductionError
 from app.infrastructure.providers.media.media_download import download_result
+from app.infrastructure.providers.metering import settle_media
 
 
 class HeyGenAPI:
@@ -40,6 +41,7 @@ class HeyGenAPI:
 
     def collect_video(self, operation: str, rejection: str) -> bytes | None:
         result = self.request("GET", "models/videos/" + quote(operation, safe=""))
+        settle_media("heygen", operation, result)
         if result["status"] in {"pending", "processing"}:
             return None
         if result["status"] in {"failed", "cancelled"}:

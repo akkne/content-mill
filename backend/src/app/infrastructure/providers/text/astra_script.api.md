@@ -5,8 +5,9 @@
 Сверка источников — 22 ноября 2026.
 
 ```text
-codex exec --ephemeral --model gpt-6.2-astra -c 'model_reasoning_effort="high"' -c 'developer_instructions=…' [--image preview.jpg …] --output-last-message result.txt -
+codex exec --json --ephemeral --model gpt-6.2-astra -c 'model_reasoning_effort="high"' -c 'developer_instructions=…' [--image preview.jpg …] --output-last-message result.txt -
 stdin: пользовательский текст UTF-8
+stdout: JSONL, turn.completed.usage содержит input_tokens, cached_input_tokens и output_tokens
 result.txt: последнее сообщение UTF-8
 ```
 

@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -238,6 +239,44 @@ class VideoModel(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    generation_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    generation_finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
+
+class ExpenseModel(Base):
+    __tablename__ = "expenses"
+    __table_args__ = (
+        Index("expenses_owner_date_idx", "owner_id", "occurred_at"),
+        Index("expenses_project_date_idx", "project_id", "occurred_at"),
+        Index("expenses_video_idx", "video_id"),
+        Index("expenses_order_idx", "owner_id", "provider", "order_id", unique=True),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Preserve attribution after removing a project or a video; a draft may be
+    # billed before the enclosing creation transaction commits.
+    project_id: Mapped[UUID | None]
+    video_id: Mapped[UUID | None]
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    activity: Mapped[str] = mapped_column(String(64))
+    provider: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str] = mapped_column(String(160))
+    receipt_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True
+    )
+    order_id: Mapped[str | None] = mapped_column(String(255))
+    usage: Mapped[dict] = mapped_column(JSONB)
+    basis: Mapped[str] = mapped_column(String(16))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    currency: Mapped[str | None] = mapped_column(String(3))
 
 
 class ProjectAgentTokenModel(Base):

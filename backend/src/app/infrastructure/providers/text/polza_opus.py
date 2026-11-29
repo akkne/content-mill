@@ -7,6 +7,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
+from app.infrastructure.providers.metering import begin_expense, polza_price, tokens
 from app.infrastructure.video.montage_inputs import stage_montage
 from app.infrastructure.video.montage_mcp import montage_server
 
@@ -93,9 +94,17 @@ class PolzaOpus:
                     if tool.name in allowed
                 ]
             for _ in range(32):
+                charge = begin_expense("polza", self.model)
                 response = client.post("https://polza.ai/api/v1/messages", json=request)
                 response.raise_for_status()
                 reply = response.json()
+                tokens(
+                    charge,
+                    self.model,
+                    reply.get("usage"),
+                    anthropic=True,
+                    actual=polza_price(reply),
+                )
                 blocks = reply["content"]
                 if reply["stop_reason"] == "end_turn":
                     result = "".join(
