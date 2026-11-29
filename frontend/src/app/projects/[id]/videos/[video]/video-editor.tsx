@@ -16,6 +16,7 @@ import { SpeechPanel } from "@/app/knowledge/voices/speech-panel";
 import type { ProjectVideo } from "@/lib/videos";
 import { Cover } from "../cover";
 import { badge } from "../video-labels";
+import { ProductionFiles } from "./production-files";
 import { saveVideo } from "../actions";
 
 export function VideoEditor({
@@ -423,10 +424,7 @@ export function VideoEditor({
             </p>
           </div>
         )}
-        {Object.keys(files).length > 0 && <section className={workPanel}>
-          <h3 className="mb-2 font-bold">{t("Файлы сборки", "Production files")}</h3>
-          {Object.entries(files).map(([name, file]) => <a key={name} href={fileUrl(file.node)} className="block text-accent">{name}</a>)}
-        </section>}
+        {Object.keys(files).length > 0 && <ProductionFiles project={projectId} files={files} />}
         {item.settings.sources.length > 0 && (
           <div className={workPanel}>
             <h3 className="mb-2 font-bold">{t("Материалы базы знаний", "Knowledge base materials")}</h3>
