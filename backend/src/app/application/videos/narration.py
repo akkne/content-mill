@@ -1,5 +1,6 @@
 """Render the approved script once and align it on the recording's clock."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -72,7 +73,13 @@ def prepare_narration(job: VideoProduction, video: Video):
     version = state["files"]["narration.wav"]["version"]
     audio = job.artifact(video, "narration.wav")
     language = "ru" if settings["language"] == "Русский" else "en"
-    anchors = job.reel_media.transcribe(audio, "audio/wav", language)
+    if "recognized-words.json" in state["files"]:
+        anchors = [
+            Word.model_validate(w)
+            for w in json.loads(job.artifact(video, "recognized-words.json"))
+        ]
+    else:
+        anchors = job.reel_media.transcribe(audio, "audio/wav", language)
     if not anchors:
         raise ProductionError("no_speech")
     tokens = video.script.split()

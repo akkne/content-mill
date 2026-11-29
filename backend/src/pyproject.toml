@@ -39,3 +39,5 @@ line-length = 88
 "app.infrastructure.examples" = ["*.json", "*.m4a", "*.mp4", "*.png"]
 "app.infrastructure.starter_prompts" = ["*.md"]
 "app.domain.motion" = ["styles.json", "reels.json"]
+
+"app.infrastructure.video" = ["reference_fonts/*"]

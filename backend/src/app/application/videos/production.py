@@ -10,7 +10,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from threading import Event, Thread
-from typing import Annotated, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -26,6 +26,7 @@ from app.application.videos.references import (
     APPLY,
     ReferenceNotes,
     ReferencePreview,
+    after_references,
     planning_stage,
 )
 from app.application.videos.service import VideoGenerator
@@ -40,6 +41,10 @@ from app.domain.video import (
     scene_count,
 )
 from app.domain.video_references import reference_filename, visual_references
+
+if TYPE_CHECKING:
+    from app.application.videos.reference_edit import ReferenceRenderer
+
 
 Description = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
@@ -447,6 +452,7 @@ class VideoProduction:
         preview: ReferencePreview,
         speech: CastSpeech | None = None,
         *,
+        reference_renderer: "ReferenceRenderer | None" = None,
         timing_model: MontageModel | None = None,
         script_generator: VideoGenerator | None = None,
         missing_model_error: str = "codex_unavailable",
@@ -457,6 +463,7 @@ class VideoProduction:
         lipsync: LipSync | None = None,
         describe_error: Callable[[BaseException, str], dict],
     ):
+        self.reference_renderer = reference_renderer
         self.timing_model = timing_model
         self.script_generator = script_generator
         self.missing_model_error = missing_model_error
@@ -513,6 +520,10 @@ class VideoProduction:
             with ExitStack() as stack:
                 if state["stage"] in {
                     "script",
+                    "reference_source",
+                    "reference_plan",
+                    "reference_draft",
+                    "reference_final",
                     "narration_timing",
                     "reference_analysis",
                     "storyboard",
@@ -543,6 +554,11 @@ class VideoProduction:
                 )
                 state["failure"] = self.describe_error(error, state["stage"])
                 attempted = video.settings["production"]
+                if state["stage"] == "reference_presenter":
+                    if attempted.get("operation"):
+                        state["operation"] = attempted["operation"]
+                    else:
+                        state.pop("operation", None)
                 if state["stage"] in {
                     "overlay_design",
                     "overlay_animate",
@@ -578,7 +594,7 @@ class VideoProduction:
                         if state["stage"] == "collect_overlay_design"
                         else "overlay_animate"
                     )
-                if code == "lipsync_failed":
+                if code == "lipsync_failed" and state["stage"] != "reference_presenter":
                     state.pop("operation", None)
                     state["stage"] = "sync"
                 if code == "speech_failed":
@@ -702,6 +718,8 @@ class VideoProduction:
         video.script, video.caption, video.journal = self.script_generator.prepare(
             scope, video.title, settings, context, sources
         )
+        if "script_beats" in settings:
+            video.settings["script_beats"] = settings["script_beats"]
         video.settings["production"]["stage"] = (
             "narration" if settings.get("narration_first") else planning_stage(settings)
         )
@@ -716,6 +734,18 @@ class VideoProduction:
             from app.application.videos.narration import prepare_narration
 
             return prepare_narration(self, video)
+        if stage in {
+            "reference_source",
+            "reference_draft",
+            "reference_final",
+            "reference_presenter",
+            "reference_plan",
+        }:
+            from app.application.videos.reference_edit import ReferenceEdit
+
+            if stage == "reference_plan" and not self.model:
+                raise ProductionError(self.missing_model_error)
+            return ReferenceEdit(self, video).step()
         if self.model is None:
             raise ProductionError(self.missing_model_error)
 
@@ -1225,7 +1255,7 @@ class VideoProduction:
             for source in visual_references(settings)
             if reference_filename(source["id"]) not in state.get("files", {})
         ]
-        following = "reel_plan" if settings.get("speaker_source_id") else "storyboard"
+        following = after_references(settings)
         if not pending:
             state["stage"] = following
             return [], 0

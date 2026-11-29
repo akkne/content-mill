@@ -294,3 +294,14 @@ class AvatarWorkspaceModel(Base):
 
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), unique=True)
+
+
+class PresenterJobModel(Base):
+    __tablename__ = "presenter_jobs"
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    cache_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_video: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True))
+    status: Mapped[str] = mapped_column(String(20))
+    receipt: Mapped[dict] = mapped_column(JSONB)

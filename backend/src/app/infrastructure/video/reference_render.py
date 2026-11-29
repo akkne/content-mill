@@ -1,0 +1,542 @@
+"""Deterministic 30 fps render from pinned images, presenter footage and master PCM."""
+
+import argparse
+import hashlib
+import json
+import math
+import subprocess
+import wave
+from contextlib import ExitStack
+from functools import lru_cache
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PIL import Image, ImageDraw, ImageOps
+
+from app.application.videos.reference_plan import FPS, ReferencePlan
+from app.infrastructure.video import reference_graphics as g
+from app.infrastructure.video.asset_preview import check_size
+
+SIZE = (1080, 1920)
+
+
+def wav_clock(path):
+    with wave.open(str(path), "rb") as track:
+        return track.getnframes(), track.getframerate()
+
+
+def loudness(path):
+    measured = subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-i",
+            str(path),
+            "-vn",
+            "-af",
+            "loudnorm=I=-14.5:TP=-1.2:LRA=9:print_format=json",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    return json.JSONDecoder().raw_decode(
+        measured.stderr[measured.stderr.rindex("{") :]
+    )[0]
+
+
+def audio_filter(stats):
+    mapping = {
+        "measured_I": "input_i",
+        "measured_TP": "input_tp",
+        "measured_LRA": "input_lra",
+        "measured_thresh": "input_thresh",
+        "offset": "target_offset",
+    }
+    if not all(math.isfinite(float(stats[k])) for k in mapping.values()):
+        raise ValueError(
+            "The narration is silent or too short for loudness measurement"
+        )
+    return "loudnorm=I=-14.5:TP=-1.2:LRA=9:linear=true:" + ":".join(
+        f"{k}={stats[v]}" for k, v in mapping.items()
+    )
+
+
+@lru_cache(maxsize=12)
+def photo(path):
+    with Image.open(path, formats=["JPEG", "PNG", "WEBP"]) as source:
+        check_size(*source.size)
+        pic = ImageOps.exif_transpose(source).convert("RGBA")
+        pic.thumbnail((990, 1300), Image.Resampling.LANCZOS)
+        return pic
+
+
+def card_frame(canvas, path, p, local, reveal):
+    pic = photo(path)
+    factor = min(1, min(952 / pic.width, 1100 / pic.height)) * (0.96 + 0.04 * p)
+    size = tuple(max(1, round(v * factor)) for v in pic.size)
+    pic = pic.resize(size, Image.Resampling.LANCZOS)
+    mask = Image.new("L", size)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, size[0] - 1, size[1] - 1), 30, fill="white"
+    )
+    if reveal:
+        ImageDraw.Draw(mask).rectangle(
+            (round(size[0] * g.ease_out(local)), 0, size[0], size[1]), fill=0
+        )
+    from PIL import ImageChops
+
+    canvas.paste(
+        pic,
+        ((1080 - size[0]) // 2, 790 - size[1] // 2),
+        ImageChops.multiply(mask, pic.getchannel("A")),
+    )
+
+
+def caption_image(plan, group, active, portrait, light):
+    parts = []
+    numbers = {n.first: n for n in plan.numbers if group.first <= n.first <= group.last}
+    i = group.first
+    while i <= group.last:
+        number = numbers.get(i)
+        last = number.last if number else i
+        text = number.text if number else plan.words[i].text
+        emph = group.accent_word is not None and i <= group.accent_word <= last
+        parts.append((text.upper(), emph, i <= active))
+        i = last + 1
+    for size in range(69, 15, -2):
+        rows = [[]]
+        widths = [0]
+        for word, accent, visible in parts:
+            face = g.font(size, accent and plan.profile == "numbers")
+            w = math.ceil(face.getlength(word))
+            space = round(size * 0.26)
+            if rows[-1] and widths[-1] + space + w > 952:
+                rows.append([])
+                widths.append(0)
+            widths[-1] += w + (space if rows[-1] else 0)
+            rows[-1].append((word, accent, visible, face, w))
+        if len(rows) <= 2 and max(widths) <= 952:
+            break
+    layer = Image.new("RGBA", (1080, 2 * (size + 20) + 12))
+    draw = ImageDraw.Draw(layer)
+    for row, (items, width) in enumerate(zip(rows, widths, strict=True)):
+        x = (1080 - width) // 2
+        for word, accent, visible, face, w in items:
+            if visible:
+                fill = (
+                    ("#292821" if light else plan.accent)
+                    if accent
+                    else (g.INK if light else "#FFFFFF")
+                )
+                draw.text(
+                    (x, 8 + row * (size + 14)),
+                    word,
+                    font=face,
+                    fill=fill,
+                    anchor="lt",
+                    stroke_width=3 if portrait else 0,
+                    stroke_fill="#181818",
+                )
+            x += w + space
+    return layer
+
+
+def render_files(
+    plan: ReferencePlan,
+    audio: Path,
+    images: dict,
+    faces: dict,
+    target: Path,
+    *,
+    draft=False,
+):
+    if wav_clock(audio) != (plan.samples, plan.sample_rate):
+        raise ValueError("Master differs from plan clock")
+    width = 360 if draft else 1080
+    stats = loudness(audio)
+    with TemporaryDirectory(dir=target.parent) as tmp:
+        out = Path(tmp) / "video.mp4"
+        args = [
+            "ffmpeg",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-f",
+            "rawvideo",
+            "-pixel_format",
+            "rgb24",
+            "-video_size",
+            "1080x1920",
+            "-framerate",
+            "30",
+            "-i",
+            "pipe:0",
+            "-i",
+            str(audio),
+            "-map",
+            "0:v",
+            "-map",
+            "1:a:0",
+            "-vf",
+            f"scale={width}:-2",
+            "-af",
+            audio_filter(stats)
+            + f",atrim=duration={plan.samples / plan.sample_rate:.9f}",
+            "-ar",
+            "48000",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-c:v",
+            "libx264",
+            "-threads",
+            "4",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "19",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            str(out),
+        ]
+        group_index = 0
+        previous_picture = None
+        last_key = None
+        with subprocess.Popen(args, stdin=subprocess.PIPE) as writer:
+            try:
+                for idx, scene in enumerate(plan.scenes):
+                    count = scene.end_frame - scene.start_frame
+                    visual = scene.visual
+                    kind = visual.kind
+                    light = kind in ("age", "reveal")
+                    params = {**visual.model_dump(), "accent": plan.accent}
+                    with ExitStack() as stack:
+                        decoder = None
+                        if kind == "face" and str(idx) in faces:
+                            source, offset = faces[str(idx)]
+                            vf = "fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920"
+                            if visual.crop == "close":
+                                dimensions = subprocess.check_output(
+                                    [
+                                        "ffprobe",
+                                        "-v",
+                                        "error",
+                                        "-select_streams",
+                                        "v:0",
+                                        "-show_entries",
+                                        "stream=width,height",
+                                        "-of",
+                                        "csv=p=0:s=x",
+                                        str(source),
+                                    ],
+                                    text=True,
+                                )
+                                w, h = map(int, dimensions.strip().split("x"))
+                                if w >= 1242 and h >= 2208:
+                                    vf += ",crop=940:1672:70:50,scale=1080:1920"
+                            vf += ",tpad=stop_mode=clone:stop_duration=0.034"
+                            decoder = stack.enter_context(
+                                subprocess.Popen(
+                                    [
+                                        "ffmpeg",
+                                        "-v",
+                                        "error",
+                                        "-nostdin",
+                                        "-ss",
+                                        str(offset / 1000),
+                                        "-i",
+                                        str(source),
+                                        "-vf",
+                                        vf,
+                                        "-frames:v",
+                                        str(count),
+                                        "-an",
+                                        "-f",
+                                        "rawvideo",
+                                        "-pix_fmt",
+                                        "rgb24",
+                                        "pipe:1",
+                                    ],
+                                    stdout=subprocess.PIPE,
+                                )
+                            )
+                            stack.callback(decoder.terminate)
+                        elif kind == "face" and not draft:
+                            raise ValueError("Missing synchronized presenter window")
+                        for local in range(count):
+                            f = scene.start_frame + local
+                            progress = local / max(1, count - 1)
+                            arrival = (
+                                min(
+                                    1,
+                                    local
+                                    / max(1, scene.result_frame - scene.start_frame),
+                                )
+                                if scene.result_frame > scene.start_frame
+                                else 1
+                            )
+                            frame = Image.new(
+                                "RGB", SIZE, g.PAPER if light else "#070808"
+                            )
+                            draw = ImageDraw.Draw(frame)
+                            if decoder:
+                                raw = decoder.stdout.read(1080 * 1920 * 3)
+                                if len(raw) != 1080 * 1920 * 3:
+                                    raise ValueError("Presenter ends before its window")
+                                frame = Image.frombytes("RGB", SIZE, raw)
+                            elif kind == "face":
+                                g.label(
+                                    draw,
+                                    (540, 720),
+                                    "ВЕДУЩИЙ" if plan.language == "ru" else "PRESENTER",
+                                    90,
+                                    "#90989A",
+                                )
+                            elif kind in ("photo", "reveal"):
+                                card_frame(
+                                    frame,
+                                    images[visual.asset],
+                                    progress,
+                                    arrival,
+                                    kind == "reveal",
+                                )
+                            elif kind == "statement":
+                                g.label(
+                                    draw, (540, 705), visual.title, 170, plan.accent
+                                )
+                                if visual.detail:
+                                    g.label(
+                                        draw, (540, 940), visual.detail, 69, g.PAPER
+                                    )
+                            elif kind == "rate":
+                                g.rate(draw, arrival, params, plan.language)
+                            else:
+                                curves = {
+                                    "age": g.age,
+                                    "money": g.money,
+                                    "paths": g.paths,
+                                    "calendar": g.calendar,
+                                    "share": g.share,
+                                }
+                                # The curve's final hold starts on the result word.
+                                end = {
+                                    "age": 0.50,
+                                    "money": 0.79,
+                                    "calendar": 0.77,
+                                    "share": 0.51,
+                                    "paths": 1,
+                                }[kind]
+                                timing = arrival * end
+                                if kind == "paths":
+                                    pivot = scene.result_frame - scene.start_frame
+                                    timing = (
+                                        0.755 * arrival
+                                        if local < pivot
+                                        else 0.755
+                                        + 0.245
+                                        * (local - pivot)
+                                        / max(1, count - pivot - 1)
+                                    )
+                                curves[kind](frame, draw, timing, params)
+                            if (
+                                plan.profile == "story"
+                                and previous_picture is not None
+                                and local < 6
+                            ):
+                                frame = Image.blend(
+                                    previous_picture, frame, (local + 1) / 6
+                                )
+                            if local == count - 1:
+                                previous_picture = frame.copy()
+                            ms = f * 1000 / FPS
+                            while (
+                                group_index + 1 < len(plan.captions)
+                                and plan.words[
+                                    plan.captions[group_index + 1].first
+                                ].start_ms
+                                <= ms
+                            ):
+                                group_index += 1
+                            group = plan.captions[group_index]
+                            if (
+                                plan.words[group.first].start_ms
+                                <= ms
+                                < plan.words[group.last].end_ms
+                            ):
+                                active = max(
+                                    i
+                                    for i in range(group.first, group.last + 1)
+                                    if plan.words[i].start_ms <= ms
+                                )
+                                key = (group_index, active, kind == "face", light)
+                                if key != last_key:
+                                    layer = caption_image(
+                                        plan, group, active, kind == "face", light
+                                    )
+                                    last_key = key
+                                frame.paste(
+                                    layer,
+                                    (
+                                        0,
+                                        round(visual.caption_height * 1920)
+                                        if kind == "face"
+                                        else 1320,
+                                    ),
+                                    layer,
+                                )
+                            writer.stdin.write(frame.tobytes())
+                        if decoder and decoder.wait():
+                            raise ValueError("Cannot decode presenter")
+            finally:
+                writer.stdin.close()
+            if writer.wait():
+                raise ValueError("Reference export failed")
+        probe = json.loads(
+            subprocess.check_output(
+                ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(out)]
+            )
+        )
+        video = next(s for s in probe["streams"] if s["codec_type"] == "video")
+        sound = next(s for s in probe["streams"] if s["codec_type"] == "audio")
+        if (
+            video["codec_name"] != "h264"
+            or sound["codec_name"] != "aac"
+            or video["r_frame_rate"] != "30/1"
+            or int(video["width"]) != width
+            or int(video["height"]) != width * 16 // 9
+            or abs(float(sound["duration"]) - plan.samples / plan.sample_rate) > 1 / FPS
+        ):
+            raise ValueError(
+                "Export streams differ from the expected picture or audio clock"
+            )
+        if int(video["nb_frames"]) != plan.frames:
+            raise ValueError("Export length differs from plan")
+        rendered = loudness(out)
+        report = {
+            "schema_version": plan.schema_version,
+            "template_version": plan.template_version,
+            "audio_codec": sound["codec_name"],
+            "video_codec": video["codec_name"],
+            "output_audio_seconds": float(sound["duration"]),
+            "width": width,
+            "height": int(video["height"]),
+            "fps": 30,
+            "frames": plan.frames,
+            "words": len(plan.words),
+            "seconds": plan.samples / plan.sample_rate,
+            "words_per_minute": 60 * len(plan.words) * plan.sample_rate / plan.samples,
+            "face_windows": [
+                {"start_frame": s.start_frame, "end_frame": s.end_frame}
+                for s in plan.scenes
+                if s.visual.kind == "face"
+            ],
+            "presenter_seconds": sum(
+                s.end_frame - s.start_frame
+                for s in plan.scenes
+                if s.visual.kind == "face"
+            )
+            / FPS,
+            "integrated_lufs": float(rendered["input_i"]),
+            "true_peak_dbtp": float(rendered["input_tp"]),
+            "draft": draft,
+            "audio_sha256": hashlib.sha256(audio.read_bytes()).hexdigest(),
+        }
+        out.replace(target)
+        return report
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Render a saved reference edit offline"
+    )
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--draft", action="store_true")
+    args = parser.parse_args()
+    folder = args.folder
+    plan = ReferencePlan.model_validate_json((folder / "edit-plan.json").read_bytes())
+    assets = json.loads((folder / "assets.json").read_bytes())
+    faces = {
+        k: (folder / v["file"], v["offset_ms"]) for k, v in assets["faces"].items()
+    }
+    report = render_files(
+        plan,
+        folder / "narration.wav",
+        {k: folder / v for k, v in assets["images"].items()},
+        faces,
+        folder / ("draft.mp4" if args.draft else "final.mp4"),
+        draft=args.draft,
+    )
+    (folder / ("draft-report.json" if args.draft else "validation.json")).write_text(
+        json.dumps(report, indent=2)
+    )
+
+
+class ReferenceMedia:
+    def portrait(self, data):
+        from io import BytesIO
+
+        with Image.open(BytesIO(data)) as raw:
+            check_size(*raw.size)
+            im = ImageOps.exif_transpose(raw).convert("RGB")
+            im.thumbnail((1920, 1920))
+            out = BytesIO()
+            im.save(out, format="PNG")
+            return out.getvalue()
+
+    def render(self, plan, audio, images, faces, draft):
+        with TemporaryDirectory(prefix="cm-reference-") as tmp:
+            folder = Path(tmp)
+            master = folder / "narration.wav"
+            master.write_bytes(audio)
+            pictures = {}
+            for i, (key, data) in enumerate(images.items()):
+                path = folder / f"photo-{i}"
+                path.write_bytes(data)
+                pictures[key] = path
+            windows = {}
+            for key, (data, offset) in faces.items():
+                path = folder / f"face-{key}"
+                path.write_bytes(data)
+                windows[key] = (path, offset)
+            out = folder / "film.mp4"
+            report = render_files(plan, master, pictures, windows, out, draft=draft)
+            photo.cache_clear()
+            return out.read_bytes(), report
+
+    def preview(self, film):
+        from app.infrastructure.video.video_edit import ffmpeg
+
+        with TemporaryDirectory(prefix="cm-ref-preview-") as tmp:
+            folder = Path(tmp)
+            (folder / "film.mp4").write_bytes(film)
+            ffmpeg(
+                folder,
+                [
+                    "-i",
+                    "film.mp4",
+                    "-vf",
+                    "scale=360:640",
+                    "-c:v",
+                    "libx264",
+                    "-crf",
+                    "23",
+                    "-c:a",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    "preview.mp4",
+                ],
+            )
+            return (folder / "preview.mp4").read_bytes()
+
+
+if __name__ == "__main__":
+    main()

@@ -47,7 +47,9 @@ export function VideoEditor({
   const files = production?.files ?? {};
   const fileUrl = (node: string) => `/projects/${projectId}/knowledge/files/${node}/1`;
   const final = files["final.mp4"];
-  const mediaUrl = final ? fileUrl(final.node) : originalUrl;
+  const editDraft = files["edit-draft.mp4"];
+  const mediaUrl = final ? fileUrl(final.node) : editDraft ? fileUrl(editDraft.node) : originalUrl;
+  const approval = production?.stage === "reference_approve";
   const stages: Record<string, string> = {
     narration: t("Озвучка всего сценария", "Recording the full script"),
     collect_narration: t("Получение озвучки", "Retrieving narration"),
@@ -64,6 +66,11 @@ export function VideoEditor({
     overlay_animate: t("Анимация иллюстрации · GPT","Animating illustration · GPT"),
     collect_overlay_animation: t("Подготовка прозрачного слоя","Preparing the transparent overlay"),
     reel_export: t("Сборка слоёв · OpenMotion","Assembling layers · OpenMotion"),
+    reference_source: t("Разметка полной записи ведущего", "Timestamping the full presenter recording"),
+    reference_plan: t("Монтажный план по словам", "Planning cuts against the words"),
+    reference_draft: t("Сборка черновика", "Rendering the draft"),
+    reference_presenter: t("Четыре появления ведущего", "Generating four presenter appearances"),
+    reference_final: t("Финальный монтаж", "Rendering the final edit"),
     reference_analysis: t("Анализ визуальных референсов", "Analyzing visual references"),
     storyboard: t("Раскадровка и промпты", "Storyboard and prompts"),
     frame: t("Стартовый кадр · Nano Banana 2.1", "First frame · Nano Banana 2.1"),
@@ -88,10 +95,10 @@ export function VideoEditor({
   const reason = failure?.reason ?? production?.error ?? "stage_failed";
   const stoppedStage = failure?.stage ?? production?.stage ?? "";
   const resumeStage = production?.stage ?? "";
-  const polling = resumeStage.startsWith("collect") && !!production?.operation;
+  const polling = (resumeStage.startsWith("collect") || resumeStage === "reference_presenter") && !!production?.operation;
   const newOrder = ["narration", "frame", "submit", "sync", "speech"].includes(resumeStage);
   const sceneStage = ["frame", "collect_frame", "submit", "collect", "speech", "collect_speech", "sync", "collect_sync", "mix_speech", "dub"].includes(stoppedStage);
-  const uncertainOrder = ["narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
+  const uncertainOrder = (resumeStage === "reference_presenter" && reason === "lipsync_failed") || ["reference_presenter", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
   const failed = item.status === "failed";
   const draft = item.status === "draft";
   const [tab, setTab] = useState("publication");
@@ -131,7 +138,7 @@ export function VideoEditor({
           />
         )}
         <p className="text-center text-xs text-muted">
-          {final ? t("Готовое видео", "Final video") : originalUrl
+          {final ? t("Готовое видео", "Final video") : editDraft ? t("Монтажный черновик", "Edit preview") : originalUrl
             ? t("Ваши исходные кадры", "Your source footage")
             : t("Превью обложки · видео не сгенерировано", "Cover preview · video has yet to be generated")}
         </p>
@@ -153,7 +160,7 @@ export function VideoEditor({
             {t("Скачать обложку", "Download cover")}
           </a>
           {files["narration.wav"] && <a className={secondaryButton} href={fileUrl(files["narration.wav"].node)} download="narration.wav">{t("Скачать озвучку", "Download narration")}</a>}
-          {item.settings.narration_first && files["transcript.json"] && <a className={secondaryButton} href={fileUrl(files["transcript.json"].node)} download="transcript.json">{t("Скачать таймкоды", "Download timestamps")}</a>}
+          {(item.settings.narration_first || item.settings.edit_profile) && files["transcript.json"] && <a className={secondaryButton} href={fileUrl(files["transcript.json"].node)} download="transcript.json">{t("Скачать таймкоды", "Download timestamps")}</a>}
           {final && <a className={primaryButton} href={fileUrl(final.node)} download="final.mp4">{t("Открыть готовый MP4", "Open final MP4")}</a>}
           {originalUrl && (
             <a
@@ -247,12 +254,20 @@ export function VideoEditor({
               ))}
             </ol>
           </div>
+        ) : approval ? (
+          <div className={workPanel + " grid gap-4"}>
+            <h2 className="text-xl font-bold">{t("Проверка монтажного черновика", "Review your edit preview")}</h2>
+            <p>{t("Проверьте ритм, цифры и субтитры в плеере. HeyGen получит только четыре фрагмента голоса для появления ведущего.", "Check the pacing, numbers and captions in the player. HeyGen receives only the four presenter excerpts.")}</p>
+            <button className={primaryButton} disabled={pending} onClick={() => act("assemble")}>
+              {t("Утвердить и заказать ведущего · платно", "Approve and order presenter clips · paid")}
+            </button>
+          </div>
         ) : draft || tab === "script" ? (
           <div className={workPanel + " grid gap-4"}>
             <h2 className="text-xl font-bold">
               {draft ? t("Черновик готов к работе", "Draft ready") : t("Сценарий ролика", "Video script")}
             </h2>
-            {draft && recording ? <p>{t("При сборке GPT выберет отрывок из записи. Здесь появится расшифровка выбранной речи.", "During assembly, GPT selects a short from the recording. Its transcript will appear here.")}</p> : <label className={fieldLabel}>
+            {draft && recording ? <p>{item.settings.edit_profile ? t("Монтаж будет построен по всей речи ведущего.", "The edit will follow the entire presenter recording.") : t("При сборке GPT выберет отрывок из записи. Здесь появится расшифровка выбранной речи.", "During assembly, GPT selects a short from the recording. Its transcript will appear here.")}</p> : <label className={fieldLabel}>
               {recording ? t("Расшифровка", "Transcript") : t("Сценарий", "Script")}
               <textarea
                 className={field}

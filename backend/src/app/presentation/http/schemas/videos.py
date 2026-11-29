@@ -19,6 +19,8 @@ class VideoInput(BaseModel):
     platform: str = "Instagram Reels"
     method: str = "Проблема → решение"
     reel_format: str | None = Field(default=None, max_length=80)
+    edit_profile: Literal["numbers", "story"] | None = None
+    presenter_photo_id: UUID | None = None
     outro_template: str | None = Field(default=None, max_length=80)
     motion_template: str | None = Field(default=None, max_length=80)
     motion_layout: Literal["panel", "split", "intro"] = "panel"
