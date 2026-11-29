@@ -22,8 +22,9 @@ export function VideoEditor({
   item,
   project,
   projectId,
-  voices,
+  voices, photos,
 }: {
+  photos: {id:string;name:string}[];
   voices: {id: string; name: string}[];
   item: ProjectVideo;
   project: string;
@@ -111,6 +112,8 @@ export function VideoEditor({
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState("");
   const needsVoice = draft && item.settings.narration_first && !item.settings.narrator;
+  const needsPortrait = (item.settings.edit_profile === "edit" || !item.settings.production) && !recording && !item.settings.presenter_photo_id;
+  const [portrait, setPortrait] = useState("");
   const [voice, setVoice] = useState("");
   const [script, setScript] = useState(item.script);
   const [caption, setCaption] = useState(item.caption);
@@ -304,6 +307,9 @@ export function VideoEditor({
                 onChange={(e) => setScript(e.target.value)}
               />
             </label>}
+            {draft && needsPortrait && <label className={fieldLabel}>{t("Портрет ведущего", "Presenter portrait")}
+              <select className={field} value={portrait} onChange={e => setPortrait(e.target.value)}><option value="">{t("Выберите фото", "Choose a photo")}</option>{photos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            </label>}
             {needsVoice && <label className={fieldLabel}>
               {t("Голос рассказчика", "Narrator voice")}
               <select className={field} value={voice} onChange={e => setVoice(e.target.value)}>
@@ -323,8 +329,8 @@ export function VideoEditor({
               {draft && (
                 <button
                   className={primaryButton}
-                  disabled={pending || script !== item.script || !!(needsVoice && !voice)}
-                  onClick={() => act("assemble", voice)}
+                  disabled={pending || script !== item.script || !!(needsVoice && !voice) || (needsPortrait && !portrait)}
+                  onClick={() => act("assemble", needsPortrait ? JSON.stringify({portrait,voice}) : voice)}
                 >
                   {t("Собрать видео · платная генерация", "Generate video · paid")}
                 </button>

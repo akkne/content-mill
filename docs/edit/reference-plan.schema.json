@@ -715,6 +715,7 @@
     },
     "profile": {
       "enum": [
+        "edit",
         "numbers",
         "story"
       ],

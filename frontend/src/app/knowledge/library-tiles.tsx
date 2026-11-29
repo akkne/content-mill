@@ -6,7 +6,7 @@ import Link from "next/link";
 export async function LibraryTiles() {
   const t = await getTranslator();
   const libraries = [
-    { name: t("Монтаж", "Editing"), href: "/montage", description: t("Шаблоны, анимации и референсы", "Templates, animations and references"), kind: "motion" },
+    { name: t("Монтаж", "Editing"), href: "/montage", description: t("Создание рилса по озвучке", "Create a reel from narration"), kind: "motion" },
     { name: t("Голоса", "Voices"), href: "/knowledge/voices", description: t("Мои голоса и каталог ElevenLabs", "My voices and the ElevenLabs catalog"), kind: "voice" },
     { name: t("Аватары", "Avatars"), href: "/knowledge/avatars", description: t("Персонажи, фотографии и одежда", "Characters, photos and wardrobe"), kind: "avatar" },
   ] as const;

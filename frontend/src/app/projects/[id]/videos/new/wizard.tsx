@@ -1,7 +1,4 @@
 "use client";
-import { MotionPicker } from "./motion-picker";
-import type { MotionStyle, ReelFormat } from "@/lib/motion";
-import { useInterfaceLanguage } from "@/app/interface-language";
 import { optionLabel } from "../video-labels";
 import { useTranslator } from "@/app/interface-language";
 import { MaterialPicker, resolveMaterials } from "./material-picker";
@@ -28,10 +25,10 @@ import { createVideo } from "../actions";
 export function Wizard({
   projectId,
   initialCreationId,
-  data, library, initialStyle, initialReel,
+  data,
 }: {
   initialCreationId: string;
-  projectId: string; library:{styles:MotionStyle[];reels:ReelFormat[];saved:string[]}; initialReel?:string; initialStyle?:string;
+  projectId: string;
   data: VideoOptions;
 }) {
   const t = useTranslator();
@@ -46,7 +43,7 @@ export function Wizard({
   const savedIds = new Set(data.sources.map(source => source.id));
   const sources = [...uploadedSources.filter(source => !savedIds.has(source.id)), ...data.sources];
   const [manualSelection, setManualSelection] = useState(() => [
-    ...data.folders.filter(f => !f.parent_id && ["Промпты", "Бренд", "Формулы роликов"].includes(f.name)).map(f => f.id),
+    ...data.folders.filter(f => !f.parent_id && ["Промпты", "Бренд"].includes(f.name)).map(f => f.id),
     ...data.sources.filter(source => source.selected).map(source => source.id),
   ]);
   const [excludedCastFolders, setExcludedCastFolders] = useState<string[]>([]);
@@ -64,24 +61,14 @@ export function Wizard({
     setExcludedCastFolders(previous => previous.filter(id => retained.has(id)));
     setCast(next);
   }
-  const [profile, setProfile] = useState<"" | "numbers" | "story">("");
   const [portraitId, setPortraitId] = useState("");
-  const profileLabels = {
-    numbers: t("Объяснение с числами", "Explain with numbers"),
-    story: t("Предметная история", "Object-led story"),
-  };
   const [productPhoto, setProductPhoto] = useState("");
   const [uploading, setUploading] = useState(false);
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
-  const lang=useInterfaceLanguage();
-  const [styleId,setStyleId]=useState(library.styles.find(s=>s.id===initialStyle)?.id ?? "");
   const [selectedNarrator, setNarrator] = useState("");
   const narrator = selectedNarrator || cast.find(row => row.voice_id)?.voice_id || "";
   const [recordingId, setRecordingId] = useState("");
-  const [reelId,setReelId]=useState(library.reels.find(r=>r.id===initialReel)?.id ?? library.reels.find(r=>library.saved.includes(r.id))?.id ?? library.reels[0].id);
-  const reel=library.reels.find(r=>r.id===reelId)!;
-  const style=library.styles.find(s=>s.id===styleId);
   const [duration, setDuration] = useState(data.defaults.duration);
   const [review, setReview] = useState<FormData>();
   const [creationId] = useState(initialCreationId);
@@ -93,7 +80,8 @@ export function Wizard({
   const attachments = sources.filter(source => selectedVersions.has(source.id));
   const photos = attachments.filter(source => source.format?.startsWith("image/"));
   const selectedPhoto = photos.find(photo => photo.id === productPhoto);
-  const portrait = photos.find(photo => photo.id === portraitId);
+  const castFaces = photos.filter(photo => photo.character_id && avatarFolders.has(photo.character_id) && photo.path?.includes("/Лицо крупным планом/"));
+  const portrait = photos.find(photo => photo.id === portraitId) ?? (castFaces.length === 1 ? castFaces[0] : undefined);
   const recordings = attachments.filter(source => source.format?.startsWith("video/"));
   const recording = recordings.find(source => source.id === recordingId);
   return (
@@ -125,7 +113,7 @@ export function Wizard({
               setStep(0);
               return;
             }
-            if (profile && !recording && !portrait) {
+            if (step === 2 && !recording && !portrait) {
               setError(t("Для четырёх окон ведущего выберите его портрет или запись.", "Choose a presenter portrait or recording for the four appearances."));
               setStep(0);
               return;
@@ -203,16 +191,6 @@ export function Wizard({
                   maxLength={2000}
                 />
               </label>
-              <label className={fieldLabel}>
-                {t("Профиль монтажа", "Edit profile")}
-                <select className={field} value={profile} onChange={e => setProfile(e.target.value as typeof profile)}>
-                  <option value="">{t("Из библиотеки форматов", "From format library")}</option>
-                  <option value="numbers">{profileLabels.numbers}</option>
-                  <option value="story">{profileLabels.story}</option>
-                </select>
-              </label>
-              {profile && <input type="hidden" name="edit_profile" value={profile} />}
-              {!profile && <MotionPicker reel={reel} onReel={setReelId} library={library} styleId={styleId} onChange={setStyleId}/>}
               {!recording && <CastPicker data={data} rows={cast} change={changeCast}/>}
               {!recording && <label className={fieldLabel}>
                 {t("Голос рассказчика для всего ролика", "Narrator voice for the whole reel")}
@@ -226,7 +204,7 @@ export function Wizard({
               <label className="grid gap-2 rounded-xl border border-dashed border-line p-4">
                 <strong>{t("Свои кадры и фото товара", "Your footage and product photos")}</strong>
                 <span className="text-muted">
-                  {t("Файлы сохранятся в базе знаний проекта. После разметки речи модель изучит выбранные фото и видео для планов съёмки и анимаций.", "Files are saved to the project knowledge base. After the speech is timestamped, the model studies the selected photos and videos to plan shots and animations.")}
+                  {t("Добавьте портрет ведущего, запись речи или фотографию для показа в ролике.", "Add a presenter portrait, a recording or a photograph for the reel.")}
                 </span>
                 <input
                   type="file"
@@ -274,14 +252,14 @@ export function Wizard({
               <MaterialPicker project={data.project} folders={data.folders} sources={sources}
                 selection={selection} avatarFolders={avatarFolders} onChange={changeSelection} disabled={saving || uploading} />
               {recordings.length > 0 && <label className={fieldLabel}>
-                {profile ? t("Готовая запись ведущего", "Full presenter recording") : t("Запись спикера для нарезки", "Speaker recording to clip")}
+                {t("Готовая запись ведущего", "Full presenter recording")}
                 <select className={field} value={recording?.id ?? ""} onChange={e => {setRecordingId(e.target.value); if (e.target.value) changeCast([]);}}>
                   <option value="">{t("Сгенерировать сцены по брифу", "Generate scenes from the brief")}</option>
                   {recordings.map(file => <option key={file.id} value={file.id}>{file.name} · v{file.version}</option>)}
                 </select>
                 {recording && <input type="hidden" name="speaker_source_id" value={recording.id}/>}
               </label>}
-              {profile && !recording && <label className={fieldLabel}>
+              {!recording && <label className={fieldLabel}>
                 {t("Портрет ведущего", "Presenter portrait")}
                 <select className={field} value={portrait?.id ?? ""} onChange={e => setPortraitId(e.target.value)}>
                   <option value="">{t("Выбрать фото из материалов", "Choose a photo from materials")}</option>
@@ -332,12 +310,6 @@ export function Wizard({
                   value={t("9:16 · вертикальный ролик", "9:16 · vertical video")}
                 />
               </label>
-              {!profile && data.lipsync_available && narrator && cast.some(row => row.voice_id === narrator) && (
-                <label className={fieldLabel}>
-                  <input type="checkbox" name="heygen_lipsync" value="true" />{" "}
-                  {t("Ведущий HeyGen · генерация видео и синхронизация губ оплачиваются отдельно", "HeyGen presenter · video generation and lip sync are billed separately")}
-                </label>
-              )}
             </div>
           </div>
           {step === 2 && (
@@ -350,8 +322,6 @@ export function Wizard({
                   t("Формат", "Format"),
                   optionLabel(String(review?.get("method") ?? ""), t) + " · " + optionLabel(String(review?.get("platform") ?? ""), t),
                 ],
-                [t("Монтаж рилса","Reel edit"), profile ? profileLabels[profile] : reel[lang].title],
-                ...(!profile ? [[t("Визуальный референс","Visual reference"), style?.[lang].title ?? t("Материалы проекта","Project branding")]] : []),
                 ...(!recording && narrator ? [[t("Рассказчик", "Narrator"), data.cast_voices.find(v => v.id === narrator)?.name ?? ""]] : []),
                 ...(recording ? [[t("Запись спикера","Speaker recording"),recording.name]] : []),
                 [t("Настройки", "Settings"), duration + t(" сек · ", " sec · ") + optionLabel(String(review?.get("language") ?? ""), t)],
@@ -370,12 +340,11 @@ export function Wizard({
                   <strong>{String(v)}</strong>
                 </p>
               ))}
-              {review?.get("heygen_lipsync") && <p>{t("HeyGen создаст видео ведущего, затем Precision синхронизирует губы с озвучкой.", "HeyGen generates the presenter video, then Precision syncs the lips to the voice track.")}</p>}
               {attachments.length>0 && <details><summary className="cursor-pointer font-bold">{t("Файлы для агента","Files for the agent")}</summary>
                 <ul className="mt-2 grid max-h-52 gap-1 overflow-auto text-sm">{attachments.map(file=><li key={file.id}>{file.path??file.name} · v{file.version}</li>)}</ul>
               </details>}
               <p className="text-muted">
-                {profile && recording ? t("Весь голос из записи задаст таймкоды для четырёх появлений ведущего и графики.", "The entire recorded voice sets the timing for four presenter appearances and visuals.") : profile ? t("Сначала появится черновик с единой озвучкой и графикой. После просмотра можно заказать четыре фрагмента ведущего и отдельную синхронизацию губ в HeyGen.", "Preview the edit with its full narration and graphics, then approve four HeyGen presenter clips and a separate lip-sync pass.") : recording ? t("GPT выберет отрывок из записи, сохранив голос спикера.", "GPT selects a short from the recording and keeps the speaker’s voice.") : t("ElevenLabs озвучит весь сценарий одним файлом. Codex разметит запись по словам. Кадры, клипы и монтаж будут построены по этим таймкодам.", "ElevenLabs records the whole script as one file. Codex timestamps the words in the recording. Shots, clips and the edit follow those timestamps.")}
+                {recording ? t("Используем всю запись ведущего. Склейки, титры и графика привязаны к словам.", "The full presenter recording sets the timing for cuts, captions and graphics.") : t("Одна озвучка задаёт таймкоды для титров и графики. После утверждения черновика HeyGen создаст четыре коротких фрагмента ведущего и отдельно синхронизирует губы.", "One narration track sets the timing for captions and graphics. After you approve the preview, HeyGen creates four short presenter clips and lip-syncs each one.")}
               </p>
             </div>
           )}

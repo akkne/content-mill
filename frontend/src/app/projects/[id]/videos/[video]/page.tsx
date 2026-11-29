@@ -17,8 +17,8 @@ export default async function VideoPage({
     loadVideos<ProjectVideo>(id, "/" + encodeURIComponent(video)),
     loadProject(id),
   ]);
-  const voices = item.status === "draft" && item.settings.narration_first && !item.settings.narrator
-    ? (await loadVideos<VideoOptions>(id, "/options")).cast_voices : [];
+  const needsInputs = item.status === "draft" && !item.settings.speaker_source_id && (!item.settings.narrator || ((item.settings.edit_profile === "edit" || !item.settings.production) && !item.settings.presenter_photo_id));
+  const options = needsInputs ? await loadVideos<VideoOptions>(id, "/options") : undefined;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -37,7 +37,7 @@ export default async function VideoPage({
           {t("Открыть монтаж в Studio","Open edit in Studio")} ↗
         </a>
       )}
-      <VideoEditor key={item.id + (item.settings.production?.stage === "script" ? "-pending-script" : "")} voices={voices} item={item} project={project.name} projectId={id} />
+      <VideoEditor key={item.id + (item.settings.production?.stage === "script" ? "-pending-script" : "")} voices={options?.cast_voices ?? []} photos={(options?.sources ?? []).filter(s => s.format?.startsWith("image/"))} item={item} project={project.name} projectId={id} />
     </>
   );
 }

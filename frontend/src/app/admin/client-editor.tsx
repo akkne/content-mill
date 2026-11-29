@@ -3,7 +3,6 @@
 import { useActionState } from "react";
 import { useTranslator } from "../interface-language";
 import { field, fieldLabel, primaryButton } from "../ui-styles";
-import { optionLabel } from "../projects/[id]/videos/video-labels";
 import { saveClient } from "./actions";
 import { type ClientProject, modeLabels } from "./types";
 
@@ -34,11 +33,7 @@ export function ClientEditor({ client, durations, styles }: {
             {durations.map(d => <option key={d} value={d}>{d} {t("сек", "sec")}</option>)}
           </select>
         </label>
-        <label className={fieldLabel}>{t("Стиль монтажа", "Editing style")}
-          <select className={field} name="video_style" defaultValue={client.video_style}>
-            {styles.map(s => <option key={s} value={s}>{optionLabel(s,t)}</option>)}
-          </select>
-        </label>
+        <input type="hidden" name="video_style" value={styles[0]}/>
       </fieldset>
       <div className="flex items-center gap-4">
         <button disabled={pending} className={primaryButton}>{pending ? t("Сохраняем…", "Saving…") : t("Сохранить настройки", "Save settings")}</button>

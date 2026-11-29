@@ -115,7 +115,7 @@ def caption_image(plan, group, active, portrait, light):
         rows = [[]]
         widths = [0]
         for word, accent, visible in parts:
-            face = g.font(size, accent and plan.profile == "numbers")
+            face = g.font(size, accent and plan.profile in {"numbers", "edit"})
             w = math.ceil(face.getlength(word))
             space = round(size * 0.26)
             if rows[-1] and widths[-1] + space + w > 952:
@@ -362,7 +362,13 @@ def render_files(
                                     )
                                 curves[kind](frame, draw, timing, params)
                             if (
-                                plan.profile == "story"
+                                (
+                                    plan.profile == "story"
+                                    or (
+                                        plan.profile == "edit"
+                                        and kind in {"photo", "reveal"}
+                                    )
+                                )
                                 and previous_picture is not None
                                 and local < 6
                             ):

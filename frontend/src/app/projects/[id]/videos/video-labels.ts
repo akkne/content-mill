@@ -21,6 +21,7 @@ export const badge = (t: Translate): Record<string, string> => ({
 
 const optionNames: Record<string, string> = {
   "Проблема → решение": "Problem → solution",
+  "Монтаж по озвучке": "Narration-led edit",
   "По сценарию": "Follow the script",
   "История в цифрах": "Story in numbers",
   "История через детали": "Story through details",

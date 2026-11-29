@@ -43,6 +43,7 @@ class ReferenceRenderer(Protocol):
 
 
 DIRECTION = """Edit the approved recording using the indexed words as the clock, first word index 0.
+For profile edit use one workflow: select numerical graphics for verified quantities, and a photo card or reveal for an object or place. Use actual word indices. The source photograph is chosen on the approved timeline. No external animation or style references. For a comparison use real values, clearly labelled axes and time periods.
 Return the schema. A scene starts on start_word plus offset_frames (30 fps), ends on the next scene.
 Choose four separate presenter windows: opening action, two turns, last words. About 22 percent face
 for numbers and 27 percent for story; total must be 18–30 percent. The first cut usually falls
@@ -162,7 +163,11 @@ class ReferenceEdit:
             "beats": self.settings.get("script_beats", []),
             "title": self.video.title,
             "image_ids": images,
-            "reference_analysis": self.job.reference_notes(self.video),
+            **(
+                {"reference_analysis": self.job.reference_notes(self.video)}
+                if self.settings["edit_profile"] != "edit"
+                else {}
+            ),
             "product_photo_id": self.settings.get("product_photo_id"),
             "duration_frames": (samples * 30 + rate - 1) // rate,
             "words": [dict(id=i, **w.model_dump()) for i, w in enumerate(words)],
