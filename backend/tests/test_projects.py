@@ -2035,7 +2035,9 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             "narrator_id": add_narrator(client, project),
             "assemble": True,
         }
-        assert client.post(base, json={**payload, "edit_profile": "story"}).is_error
+        assert client.post(
+            base, json={**payload, "presenter_photo_id": None, "edit_profile": "story"}
+        ).is_error
 
         def advance(video_id, target):
             path = f"{base}/{video_id}"

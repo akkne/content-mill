@@ -2,6 +2,8 @@ import type { Translate } from "./interface-language";
 
 const messages: Record<string, string> = {
   "Выберите отдельное фото товара.": "Choose a separate product photo.",
+  "Сначала замените задание на фотографию.": "Revise the photo request first.",
+  "Проверьте задание на замену фотографии.": "Check the replacement photo request.",
   "Добавьте предметное фото для истории.": "Add a subject photo for the story.",
   "Выберите портрет ведущего из материалов ролика.": "Choose a presenter portrait from the video materials.",
   "Для четырёх окон ведущего выберите его портрет или запись.": "Choose a presenter portrait or recording for the four appearances.",

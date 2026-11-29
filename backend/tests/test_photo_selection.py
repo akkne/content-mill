@@ -1,0 +1,149 @@
+import hashlib
+import json
+from contextlib import nullcontext
+from types import SimpleNamespace as Obj
+
+import pytest
+from app.application.videos.photo_selection import (
+    Candidate,
+    collection,
+    pick_photo,
+    replacement,
+)
+from app.application.videos.reference_plan import Card, PhotoBrief, PhotoSource
+
+
+def setup_edit():
+    brief = PhotoBrief(
+        subject="Киоск",
+        cue="у киоска",
+        duration_seconds=1,
+        query="kiosk",
+        image_type="documentary",
+        era="1960",
+        place="Riga",
+    )
+    source = PhotoSource(
+        title="Kiosk",
+        page="https://example.org/kiosk",
+        author="Photo Archive",
+        terms="CC0",
+        credit="Photo Archive · CC0",
+        evidence="A kiosk in Riga, 1960.",
+    )
+    candidate = Candidate(source, "external", "catalogue page")
+    calls = []
+
+    def candidates(origin):
+        calls.append(origin)
+        return [candidate]
+
+    def generate(_, payload, images):
+        assert len(set(images)) == 3
+        return json.dumps(
+            {
+                "subject_matches": True,
+                "composition_works": True,
+                "documented": True,
+                "framing": "detail",
+                "evidence_quote": "kiosk",
+                "era_quote": "1960",
+                "place_quote": "Riga",
+                "reason": "The subject and caption fit.",
+            }
+        )
+
+    kb = Obj(videos=Obj(sources=lambda p: []), knowledge=Obj(list=lambda p: []))
+    state = {}
+    edit = Obj(
+        state=state,
+        settings={},
+        video=Obj(project_id=1, status="generating"),
+        job=Obj(
+            work=lambda: nullcontext(kb),
+            reference_renderer=Obj(
+                photo_trial=lambda *args: (
+                    "image/jpeg",
+                    b"original",
+                    {"whole": b"whole", "detail": b"detail"},
+                )
+            ),
+            model=Obj(generate=generate),
+            photo_catalog=Obj(
+                search=lambda q: candidates("catalog"),
+                browse=lambda q: candidates("chromium"),
+                fetch=lambda c: b"image",
+            ),
+        ),
+    )
+    scene = Obj(visual=Card(kind="photo", brief=brief), start_frame=30, end_frame=60)
+    plan = Obj(scenes=[scene], fps=30, model_dump=dict)
+    return edit, plan, calls, candidate, kb
+
+
+def test_photo_pin_and_offline_credits():
+    edit, plan, calls, _, _ = setup_edit()
+    files, _ = pick_photo(edit, plan)
+    receipt = json.loads(files[-1][-1])
+    assert calls == ["catalog"]
+    assert files[0][-1] == b"image" and files[1][-1] == b"detail"
+    assert receipt["page_snapshot"] == "catalogue page"
+    files, _ = pick_photo(edit, plan)
+    assert calls == ["catalog"] and edit.state["stage"] == "reference_draft"
+    assert plan.scenes[0].visual.sha256 == hashlib.sha256(b"image").hexdigest()
+    assert plan.scenes[0].visual.framing == "detail"
+    assert b"https://example.org/kiosk" in files[1][-1]
+
+
+def test_documentary_needs_place_evidence_and_replacement_keeps_timing():
+    edit, plan, calls, candidate, _ = setup_edit()
+    candidate.source.evidence = "A kiosk, 1960."
+    assert pick_photo(edit, plan)[0] == [] and calls == ["catalog", "chromium"]
+    issue = edit.state["photo_issue"]
+    assert edit.video.status == "draft"
+    with pytest.raises(ValueError):
+        replacement(json.dumps({"id": "stale"}), issue)
+    revised = replacement(
+        json.dumps(
+            {
+                "id": issue["id"],
+                "image_type": "illustrative",
+                "cue": "new",
+                "duration_seconds": 99,
+            }
+        ),
+        issue,
+    )
+    assert revised["cue"] == "у киоска" and revised["duration_seconds"] == 1
+    edit.state["photo_replacements"] = {"0": revised}
+    assert pick_photo(edit, plan)[0][0][-1] == b"image"
+
+
+def test_collection_is_first_and_binds_rights_to_unchanged_photo():
+    edit, plan, calls, candidate, kb = setup_edit()
+    image = Obj(
+        id="local", node_id="image", name="kiosk.jpg", version=2, format="image/jpeg"
+    )
+    sidecar = Obj(
+        id="receipt", node_id="doc", name="kiosk.photo.json", version=1, format="plain"
+    )
+    kb.videos.sources = lambda _: [image, sidecar]
+    kb.knowledge.list = lambda _: [
+        Obj(id="image", parent_id="album"),
+        Obj(id="doc", parent_id="album"),
+    ]
+    record = {
+        "file": "kiosk.jpg",
+        "source": candidate.source.model_dump(),
+        "sha256": hashlib.sha256(b"saved").hexdigest(),
+        "allow_reel": False,
+    }
+    edit.asset = lambda name: (
+        json.dumps(record).encode() if name == "receipt" else b"saved"
+    )
+    assert not collection(edit, plan.scenes[0].visual.brief, "")
+    record["allow_reel"] = True
+    assert pick_photo(edit, plan)[0][0][-1] == b"saved" and calls == []
+    edit.state.clear()
+    record["sha256"] = "0" * 64
+    assert pick_photo(edit, plan)[0][0][-1] == b"image" and calls == ["catalog"]

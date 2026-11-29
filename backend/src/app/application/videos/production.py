@@ -43,6 +43,7 @@ from app.domain.video import (
 from app.domain.video_references import reference_filename, visual_references
 
 if TYPE_CHECKING:
+    from app.application.videos.photo_selection import PhotoCatalog
     from app.application.videos.reference_edit import ReferenceRenderer
 
 
@@ -458,6 +459,7 @@ class VideoProduction:
         speech: CastSpeech | None = None,
         *,
         reference_renderer: "ReferenceRenderer | None" = None,
+        photo_catalog: "PhotoCatalog | None" = None,
         timing_model: MontageModel | None = None,
         script_generator: VideoGenerator | None = None,
         missing_model_error: str = "codex_unavailable",
@@ -469,6 +471,7 @@ class VideoProduction:
         precision: PrecisionSync | None = None,
         describe_error: Callable[[BaseException, str], dict],
     ):
+        self.photo_catalog = photo_catalog
         self.reference_renderer = reference_renderer
         self.timing_model = timing_model
         self.script_generator = script_generator
@@ -532,6 +535,7 @@ class VideoProduction:
                     "script",
                     "reference_source",
                     "reference_plan",
+                    "reference_photo_search",
                     "reference_draft",
                     "reference_final",
                     "narration_timing",
@@ -751,6 +755,7 @@ class VideoProduction:
             return prepare_narration(self, video)
         if stage in {
             "reference_source",
+            "reference_photo_search",
             "reference_draft",
             "reference_final",
             "reference_presenter",
