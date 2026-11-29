@@ -7,6 +7,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal, Protocol
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
@@ -27,6 +28,7 @@ class Candidate:
     snapshot: str
     preview_url: str = ""
     checksum: str = ""
+    mime: str = ""
 
 
 class PhotoCatalog(Protocol):
@@ -66,11 +68,11 @@ def collection(edit, brief, preferred):
     images = {
         (parents.get(s.node_id), s.name): s
         for s in latest.values()
-        if s.format.startswith("image/")
+        if s.format.startswith(("image/", "video/"))
     }
     terms = set(re.findall(r"\w+", f"{brief.subject} {brief.query}".casefold()))
     rows = []
-    by_id = {str(s.id): s for s in sources if s.format.startswith("image/")}
+    by_id = {str(s.id): s for s in sources if s.format.startswith(("image/", "video/"))}
     for sidecar in latest.values():
         if not sidecar.name.endswith(".photo.json") or sidecar.format not in {
             "plain",
@@ -106,6 +108,7 @@ def collection(edit, brief, preferred):
                     asset,
                     record.get("page_snapshot") or raw.decode(),
                     checksum=record.get("sha256", ""),
+                    mime=src.format,
                 ),
             )
         )
@@ -136,6 +139,7 @@ def pick_photo(edit, plan):
         if key in selected:
             record = selected[key]
             scene.visual.asset = record["file"]
+            scene.visual.media_type = record.get("media_type", "image")
             scene.visual.provenance = PhotoSource.model_validate(record["source"])
             scene.visual.sha256 = record["sha256"]
             scene.visual.framing = record["review"]["framing"]
@@ -185,6 +189,32 @@ def choose_for_scene(edit, plan, scene, index):
     issue = edit.state.get("photo_issue", {})
     searched = issue.get("scene") == index
     stages = []
+    source = next(
+        (
+            s
+            for s in edit.settings.get("sources", [])
+            if s["id"] == preferred
+            and s["format"] in {"video/mp4", "video/webm"}
+            and s["id"] != edit.settings.get("speaker_source_id")
+        ),
+        None,
+    )
+    if source:
+        meta = PhotoSource(
+            title=source["name"],
+            author="Project",
+            terms="Project material",
+            credit=source["name"],
+            evidence=source["name"],
+        )
+        stages.append(
+            (
+                "project",
+                lambda: [
+                    Candidate(meta, preferred, source["name"], mime=source["format"])
+                ],
+            )
+        )
     if not searched:
         stages.append(("collection", lambda: collection(edit, brief, preferred)))
     if not required:
@@ -210,7 +240,7 @@ def choose_for_scene(edit, plan, scene, index):
             seen.add(identity)
             data = (
                 edit.asset(candidate.image)
-                if origin == "collection"
+                if origin in {"collection", "project"}
                 else catalog.fetch(candidate)
             )
             if not data or (
@@ -219,8 +249,14 @@ def choose_for_scene(edit, plan, scene, index):
             ):
                 continue
             try:
+                video = candidate.mime in {"video/mp4", "video/webm", "video/ogg"}
+                sample = data
+                if video:
+                    data, sample = edit.job.reference_renderer.prepare_cutaway(
+                        data, candidate.mime, scene.end_frame - scene.start_frame
+                    )
                 fmt, original, layouts = edit.job.reference_renderer.photo_trial(
-                    plan, scene, data, candidate.source.credit
+                    plan, scene, sample, candidate.source.credit
                 )
             except (OSError, ValueError, InvalidNodeOperation):
                 continue
@@ -253,15 +289,21 @@ def choose_for_scene(edit, plan, scene, index):
                 or (brief.image_type == "documentary" and not confirmed)
             ):
                 continue
-            prefix = f"photo-{index + 1:02}"
+            prefix = f"cutaway-{index + 1:02}" if video else f"photo-{index + 1:02}"
+            if video:
+                fmt = "video/mp4"
             name = (
                 prefix
-                + {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}[
-                    fmt
-                ]
+                + {
+                    "video/mp4": ".mp4",
+                    "image/png": ".png",
+                    "image/jpeg": ".jpg",
+                    "image/webp": ".webp",
+                }[fmt]
             )
             receipt = {
                 "allow_reel": True,
+                "media_type": "video" if video else "image",
                 "file": name,
                 "sha256": hashlib.sha256(data).hexdigest(),
                 "source": candidate.source.model_dump(),
@@ -273,12 +315,13 @@ def choose_for_scene(edit, plan, scene, index):
                 "page_snapshot": candidate.snapshot[:32000],
             }
             edit.state["selected_photos"][str(index)] = {
-                k: receipt[k] for k in ("file", "sha256", "source", "review")
+                k: receipt[k]
+                for k in ("file", "sha256", "source", "review", "media_type")
             }
             if searched:
                 edit.state.pop("photo_issue")
             return [
-                (name, "image", fmt, data),
+                (name, receipt["media_type"], fmt, data),
                 (
                     prefix + "-trial.jpg",
                     "image",
@@ -287,7 +330,29 @@ def choose_for_scene(edit, plan, scene, index):
                 ),
                 document(prefix + ".photo.json", receipt),
             ], 0
-    edit.state.setdefault("photo_fallbacks", {})[str(index)] = brief.cue
+    fallbacks = edit.state.setdefault("photo_fallbacks", {})
+    pending_media = [
+        i
+        for i, item in enumerate(plan.scenes)
+        if isinstance(item.visual, Card) and str(i) not in fallbacks
+    ]
+    if fallbacks and not edit.state["selected_photos"] and pending_media == [index]:
+        edit.state["photo_issue"] = {
+            "id": str(uuid4()),
+            "scene": index,
+            "start_frame": scene.start_frame,
+            "end_frame": scene.end_frame,
+            "brief": brief.model_dump(),
+            "reasons": [
+                "Для перебивок не найдено подходящих материалов."
+                if plan.language == "ru"
+                else "No suitable footage or photos were found for the cutaways."
+            ],
+        }
+        edit.state["stage"] = "reference_photo_replace"
+        edit.video.status = "draft"
+        return [], 0
+    fallbacks[str(index)] = brief.cue
     if searched:
         edit.state.pop("photo_issue")
     return [], 0

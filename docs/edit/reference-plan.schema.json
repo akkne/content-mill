@@ -135,6 +135,15 @@
           "title": "Asset",
           "type": "string"
         },
+        "media_type": {
+          "default": "image",
+          "enum": [
+            "image",
+            "video"
+          ],
+          "title": "Media Type",
+          "type": "string"
+        },
         "brief": {
           "anyOf": [
             {

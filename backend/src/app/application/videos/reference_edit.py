@@ -34,6 +34,9 @@ from app.domain.video import Video
 
 
 class ReferenceRenderer(Protocol):
+    def prepare_cutaway(
+        self, data: bytes, mime: str, frames: int
+    ) -> tuple[bytes, bytes]: ...
     def photo_trial(
         self, plan, scene, data: bytes, credit: str
     ) -> tuple[str, bytes, dict[str, bytes]]: ...
@@ -67,7 +70,7 @@ Use product_photo_id on the relevant claim when supplied. For EVERY photo and re
 subject, era/place if relevant, exact cue heard in that scene, duration_seconds, documentary or
 illustrative, and a short English catalogue query (2–5 terms naming the object and date). Keep camera and crop instructions in direction. Derive these from the
 screenwriter's photo instructions. Documentary means the source must prove the subject and context.
-For existing images use an exact inventory ID as asset; otherwise use an empty asset and let the
+Use a relevant selected clip from video_ids for moving subjects. Exclude style references and speaker recordings. Give its exact version ID as asset. For existing images use an exact inventory ID as asset; otherwise use an empty asset and let the
 photo editor search. Leave provenance, sha256 and framing to the photo editor. Cover the whole speech in caption groups of 1–5 words, contiguous
 inclusive token IDs, accent one significant word when appropriate. Put a numeric display spelling
 in numbers for spoken number words, retaining punctuation and meaning. Avoid restating a graphic as a second title.
@@ -205,7 +208,14 @@ class ReferenceEdit:
             if s["format"].startswith("image/")
             and s["id"] != self.settings.get("presenter_photo_id")
         }
+        clips = {
+            s["id"]: s["name"]
+            for s in self.settings["sources"]
+            if s["format"].startswith("video/")
+            and s["id"] != self.settings.get("speaker_source_id")
+        }
         payload = {
+            "video_ids": clips,
             "profile": self.settings["edit_profile"],
             "language": self.language,
             "brief": self.settings["brief"],
@@ -248,7 +258,7 @@ class ReferenceEdit:
                     rate,
                     self.settings["edit_profile"],
                     self.language,
-                    set(images),
+                    set(images) | set(clips),
                 )
                 for scene in plan.scenes:
                     visual = scene.visual
@@ -268,6 +278,7 @@ class ReferenceEdit:
                         ) / plan.fps
                         visual.provenance = None
                         visual.sha256 = ""
+                        visual.media_type = "image"
                 product = self.settings.get("product_photo_id")
                 if product and not any(
                     getattr(s.visual, "asset", None) == product for s in plan.scenes
