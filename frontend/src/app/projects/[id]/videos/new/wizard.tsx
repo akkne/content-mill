@@ -340,7 +340,7 @@ export function Wizard({
               {!profile && data.lipsync_available && narrator && cast.some(row => row.voice_id === narrator) && (
                 <label className={fieldLabel}>
                   <input type="checkbox" name="heygen_lipsync" value="true" />{" "}
-                  {t("Ведущий HeyGen Avatar 6 Turbo · оплата за секунды аватара", "HeyGen Avatar 6 Turbo presenter · billed per avatar second")}
+                  {t("Ведущий HeyGen · генерация видео и синхронизация губ оплачиваются отдельно", "HeyGen presenter · video generation and lip sync are billed separately")}
                 </label>
               )}
             </div>
@@ -375,12 +375,12 @@ export function Wizard({
                   <strong>{String(v)}</strong>
                 </p>
               ))}
-              {review?.get("heygen_lipsync") && <p>{t("HeyGen Avatar 6 Turbo оживит кадр ведущего под озвучку.", "HeyGen Avatar 6 Turbo animates presenter images using the voice track.")}</p>}
+              {review?.get("heygen_lipsync") && <p>{t("HeyGen создаст видео ведущего, затем Precision синхронизирует губы с озвучкой.", "HeyGen generates the presenter video, then Precision syncs the lips to the voice track.")}</p>}
               {attachments.length>0 && <details><summary className="cursor-pointer font-bold">{t("Файлы для агента","Files for the agent")}</summary>
                 <ul className="mt-2 grid max-h-52 gap-1 overflow-auto text-sm">{attachments.map(file=><li key={file.id}>{file.path??file.name} · v{file.version}</li>)}</ul>
               </details>}
               <p className="text-muted">
-                {profile && recording ? t("Весь голос из записи задаст таймкоды для четырёх появлений ведущего и графики.", "The entire recorded voice sets the timing for four presenter appearances and visuals.") : profile ? t("Сначала появится черновик с единой озвучкой и графикой. После просмотра можно заказать четыре фрагмента ведущего в HeyGen.", "Preview the edit with its full narration and graphics, then approve four HeyGen presenter clips.") : recording ? t("GPT выберет отрывок из записи, сохранив голос спикера.", "GPT selects a short from the recording and keeps the speaker’s voice.") : t("ElevenLabs озвучит весь сценарий одним файлом. Codex разметит запись по словам. Кадры, клипы и монтаж будут построены по этим таймкодам.", "ElevenLabs records the whole script as one file. Codex timestamps the words in the recording. Shots, clips and the edit follow those timestamps.")}
+                {profile && recording ? t("Весь голос из записи задаст таймкоды для четырёх появлений ведущего и графики.", "The entire recorded voice sets the timing for four presenter appearances and visuals.") : profile ? t("Сначала появится черновик с единой озвучкой и графикой. После просмотра можно заказать четыре фрагмента ведущего и отдельную синхронизацию губ в HeyGen.", "Preview the edit with its full narration and graphics, then approve four HeyGen presenter clips and a separate lip-sync pass.") : recording ? t("GPT выберет отрывок из записи, сохранив голос спикера.", "GPT selects a short from the recording and keeps the speaker’s voice.") : t("ElevenLabs озвучит весь сценарий одним файлом. Codex разметит запись по словам. Кадры, клипы и монтаж будут построены по этим таймкодам.", "ElevenLabs records the whole script as one file. Codex timestamps the words in the recording. Shots, clips and the edit follow those timestamps.")}
               </p>
             </div>
           )}

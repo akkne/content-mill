@@ -69,6 +69,9 @@ export function VideoEditor({
     reference_source: t("Разметка полной записи ведущего", "Timestamping the full presenter recording"),
     reference_plan: t("Монтажный план по словам", "Planning cuts against the words"),
     reference_draft: t("Сборка черновика", "Rendering the draft"),
+    precision: t("Синхронизация губ готового клипа", "Lip-syncing the generated clip"),
+    collect_precision: t("Получение клипа с синхронизацией губ", "Retrieving the lip-synced clip"),
+    reference_precision: t("Синхронизация губ ведущего · HeyGen Precision", "Presenter lip sync · HeyGen Precision"),
     reference_presenter: t("Четыре появления ведущего", "Generating four presenter appearances"),
     reference_final: t("Финальный монтаж", "Rendering the final edit"),
     reference_analysis: t("Анализ визуальных референсов", "Analyzing visual references"),
@@ -85,7 +88,7 @@ export function VideoEditor({
     collect_speech: t("Ожидание реплики","Waiting for speech"),
     mix_speech: t("Подготовка дорожки сцены","Preparing scene audio"),
     sync: t("Ведущий · HeyGen Avatar 6 Turbo","Presenter · HeyGen Avatar 6 Turbo"),
-    collect_sync: t("Ожидание синхронизации губ","Waiting for lip sync"),
+    collect_sync: t("Получение видео ведущего","Retrieving the presenter video"),
     dub: t("Сборка озвученной сцены","Assembling dubbed scene"),
     edit: t("Монтажный лист · Codex", "Edit decisions · Codex"),
     render: t("Рендер MP4", "Rendering MP4"),
@@ -95,10 +98,11 @@ export function VideoEditor({
   const reason = failure?.reason ?? production?.error ?? "stage_failed";
   const stoppedStage = failure?.stage ?? production?.stage ?? "";
   const resumeStage = production?.stage ?? "";
-  const polling = (resumeStage.startsWith("collect") || resumeStage === "reference_presenter") && !!production?.operation;
-  const newOrder = ["narration", "frame", "submit", "sync", "speech"].includes(resumeStage);
+  const referenceOrder = ["reference_presenter", "reference_precision"].includes(resumeStage);
+  const polling = (resumeStage.startsWith("collect") || referenceOrder) && !!production?.operation;
+  const newOrder = ["narration", "frame", "submit", "sync", "precision", "speech"].includes(resumeStage);
   const sceneStage = ["frame", "collect_frame", "submit", "collect", "speech", "collect_speech", "sync", "collect_sync", "mix_speech", "dub"].includes(stoppedStage);
-  const uncertainOrder = (resumeStage === "reference_presenter" && reason === "lipsync_failed") || ["reference_presenter", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
+  const uncertainOrder = (referenceOrder && reason === "lipsync_failed") || ["reference_presenter", "reference_precision", "precision", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
   const failed = item.status === "failed";
   const draft = item.status === "draft";
   const [tab, setTab] = useState("publication");
@@ -257,7 +261,7 @@ export function VideoEditor({
         ) : approval ? (
           <div className={workPanel + " grid gap-4"}>
             <h2 className="text-xl font-bold">{t("Проверка монтажного черновика", "Review your edit preview")}</h2>
-            <p>{t("Проверьте ритм, цифры и субтитры в плеере. HeyGen получит только четыре фрагмента голоса для появления ведущего.", "Check the pacing, numbers and captions in the player. HeyGen receives only the four presenter excerpts.")}</p>
+            <p>{t("Проверьте ритм, цифры и субтитры в плеере. Для каждого из четырёх фрагментов оплачиваются генерация ведущего и отдельная синхронизация губ по озвучке.", "Check the pacing, numbers and captions in the player. Each of the four clips has two billable steps: presenter generation and lip sync against the narration.")}</p>
             <button className={primaryButton} disabled={pending} onClick={() => act("assemble")}>
               {t("Утвердить и заказать ведущего · платно", "Approve and order presenter clips · paid")}
             </button>

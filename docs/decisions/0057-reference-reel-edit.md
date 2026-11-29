@@ -19,3 +19,5 @@ python -m app.infrastructure.video.reference_render /путь/к/папке
 ```
 
 Версия 1 рендерится Pillow и FFmpeg с закреплёнными шрифтами DejaVu. Изображение 1080×1920, 30 fps, H.264, звук AAC. Экспорт проверяет кодеки, разрешение, число кадров и длительность звука, измеряет интегральную громкость и истинный пик. [Схема плана](../edit/reference-plan.schema.json) · [Контракт генерации ведущего](../../backend/src/app/infrastructure/providers/media/heygen_avatar6.api.md).
+
+После генерации ведущего очередь обрабатывает его клипы отдельной моделью. [Синхронизация губ готового видео](0058-generated-video-lipsync.md).

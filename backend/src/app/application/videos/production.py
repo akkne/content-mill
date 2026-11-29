@@ -267,6 +267,11 @@ class LipSync(Protocol):
     def collect(self, operation: str) -> bytes | None: ...
 
 
+class PrecisionSync(Protocol):
+    def submit(self, video: bytes, audio: bytes, request_id: str) -> str: ...
+    def collect(self, operation: str) -> bytes | None: ...
+
+
 class ClipGenerator(Protocol):
     def submit(self, prompt: str, frame: bytes, request_id: str) -> str: ...
     def collect(self, operation: str) -> bytes | None: ...
@@ -461,6 +466,7 @@ class VideoProduction:
         legacy_clip_result: Callable[[str], bytes | None] | None = None,
         style_guide: GuideReader | None = None,
         lipsync: LipSync | None = None,
+        precision: PrecisionSync | None = None,
         describe_error: Callable[[BaseException, str], dict],
     ):
         self.reference_renderer = reference_renderer
@@ -474,6 +480,7 @@ class VideoProduction:
         self.describe_error = describe_error
         self.speech = speech
         self.lipsync = lipsync
+        self.precision = precision
         self.work, self.store, self.model = work, store, model
         self.frames, self.clips, self.editor, self.preview = (
             frames,
@@ -496,6 +503,7 @@ class VideoProduction:
                 if state["stage"] in {
                     "narration",
                     "sync",
+                    "precision",
                     "overlay_design",
                     "overlay_animate",
                 }:
@@ -509,6 +517,8 @@ class VideoProduction:
                 return True
             if state["stage"] == "narration":
                 state.setdefault("narration_request", str(uuid4()))
+            if state["stage"] == "precision":
+                state.setdefault("precision_request", str(uuid4()))
             if state["stage"] == "submit":
                 state.setdefault("clip_request", str(uuid4()))
             claim = state["claim"] = str(uuid4())
@@ -554,7 +564,7 @@ class VideoProduction:
                 )
                 state["failure"] = self.describe_error(error, state["stage"])
                 attempted = video.settings["production"]
-                if state["stage"] == "reference_presenter":
+                if state["stage"] in {"reference_presenter", "reference_precision"}:
                     if attempted.get("operation"):
                         state["operation"] = attempted["operation"]
                     else:
@@ -567,6 +577,7 @@ class VideoProduction:
                     "narration",
                     "speech",
                     "sync",
+                    "precision",
                 } and attempted.get("operation"):
                     # The provider already accepted the order before checkpointing failed.
                     if attempted.get("clip_model"):
@@ -594,7 +605,11 @@ class VideoProduction:
                         if state["stage"] == "collect_overlay_design"
                         else "overlay_animate"
                     )
-                if code == "lipsync_failed" and state["stage"] != "reference_presenter":
+                if code == "lipsync_failed" and state["stage"] == "collect_precision":
+                    state.pop("operation", None)
+                    state.pop("precision_request", None)
+                    state["stage"] = "precision"
+                elif code == "lipsync_failed" and state["stage"] == "collect_sync":
                     state.pop("operation", None)
                     state["stage"] = "sync"
                 if code == "speech_failed":
@@ -739,6 +754,7 @@ class VideoProduction:
             "reference_draft",
             "reference_final",
             "reference_presenter",
+            "reference_precision",
             "reference_plan",
         }:
             from app.application.videos.reference_edit import ReferenceEdit
@@ -795,6 +811,8 @@ class VideoProduction:
             "mix_speech",
             "sync",
             "collect_sync",
+            "precision",
+            "collect_precision",
             "dub",
         }:
             return self.character_audio(video, board.scenes[index], count)
@@ -1149,7 +1167,12 @@ class VideoProduction:
                 )
                 state["stage"] = "sync"
             return files, 0
-        elif stage in {"sync", "collect_sync"} and video.settings.get("heygen_lipsync"):
+        elif stage in {
+            "sync",
+            "collect_sync",
+            "precision",
+            "collect_precision",
+        } and video.settings.get("heygen_lipsync"):
             if self.lipsync is None:
                 raise ProductionError("heygen_key")
             if stage == "sync":
@@ -1158,9 +1181,23 @@ class VideoProduction:
                     self.artifact(video, prefix + "-onscreen.wav"),
                 )
                 return submit(operation, "collect_sync")
-            synced = self.lipsync.collect(state["operation"])
+            if stage == "precision":
+                if self.precision is None:
+                    raise ProductionError("heygen_key")
+                operation = self.precision.submit(
+                    self.artifact(video, prefix + "-avatar.mp4"),
+                    self.artifact(video, prefix + "-onscreen.wav"),
+                    state["precision_request"],
+                )
+                return submit(operation, "collect_precision")
+            collector = self.precision if stage == "collect_precision" else self.lipsync
+            synced = collector.collect(state["operation"])
             if synced is not None:
                 state.pop("operation")
+                if stage == "collect_sync" and video.settings.get("post_lipsync"):
+                    state["stage"] = "precision"
+                    return [(prefix + "-avatar.mp4", "video", "video/mp4", synced)], 0
+                state.pop("precision_request", None)
                 if video.settings.get("narration_first"):
                     length, _ = self.editor.inspect(synced, visual_only=True)
                     if length + 250 < shot.keep_ms:

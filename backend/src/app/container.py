@@ -31,6 +31,7 @@ from app.infrastructure.database.transactions.projects import (
     SqlAlchemyProjectUnitOfWork,
 )
 from app.infrastructure.providers.media.heygen_avatar6 import HeyGenAvatar6
+from app.infrastructure.providers.media.heygen_lipsync import HeyGenLipSync
 from app.infrastructure.providers.media.heygen_video import HeyGenVideo
 from app.infrastructure.providers.media.polza_media import PolzaMedia
 from app.infrastructure.providers.media.polza_nano_banana import PolzaNanoBanana21
@@ -152,6 +153,7 @@ def video_production() -> VideoProduction:
         reel_media=ReelMediaEditor(),
         motion=OpenMotion(os.environ.get("OPENMOTION_URL", "http://localhost:4173")),
         style_guide=read_style_guide,
+        precision=HeyGenLipSync(os.getenv("HEYGEN_API_KEY", "").strip()),
         lipsync=HeyGenAvatar6(os.getenv("HEYGEN_API_KEY", "").strip()),
         describe_error=describe_video_error,
     )

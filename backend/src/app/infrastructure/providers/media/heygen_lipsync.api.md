@@ -1,10 +1,10 @@
 # HeyGen Lipsync Precision
 
-Исторический контракт Lipsync Precision. Текущие сцены с ведущим создаёт [Avatar 6](heygen_avatar6.api.md).
+Действующая операция обработки MP4 после [Avatar 6](heygen_avatar6.api.md).
 
 ## Контракт адаптера
 
-Сверка источников — 22 ноября 2026.
+Сверка источников — 29 ноября 2026.
 
 | Метод и путь на api.heygen.com | Вход адаптера | Используемые поля ответа |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 {"mode":"precision","video":{"type":"asset_id","asset_id":"<video>"},"audio":{"type":"asset_id","asset_id":"<audio>"}}
 ```
 
-Ожидание при pending/running. Таймаут API 120 секунд. Документация допускает заголовок Idempotency-Key на 1–255 символов с окном 24 часа. Адаптер его не задаёт. При 429 учитывать Retry-After. [Создание и ошибки](https://developers.heygen.com/reference/create-lipsync)
+Ожидание при pending/running. Таймаут API 120 секунд. Документация допускает заголовок Idempotency-Key на 1–255 символов с окном 24 часа. Адаптер передаёт UUID попытки в этом заголовке. При 429 учитывать Retry-After. [Создание и ошибки](https://developers.heygen.com/reference/create-lipsync)
 
 ## Ограничения и эксплуатация
 

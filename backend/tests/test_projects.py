@@ -1963,6 +1963,9 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
     worker.reference_renderer.preview.return_value = b"preview"
     worker.lipsync.submit.side_effect = ["face-1", "face-2", "face-3", "face-4"]
     worker.lipsync.collect.return_value = b"avatar"
+    worker.precision = Mock()
+    worker.precision.submit.side_effect = ["sync-1", "sync-2", "sync-3", "sync-4"]
+    worker.precision.collect.return_value = b"aligned"
     monkeypatch.setattr(worker.editor, "inspect", lambda *args, **kwargs: (1000, None))
     words = [
         Word(text="Ёлки", start_ms=i * 1000, end_ms=i * 1000 + 500) for i in range(20)
@@ -2036,7 +2039,7 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
 
         def advance(video_id, target):
             path = f"{base}/{video_id}"
-            for _ in range(30):
+            for _ in range(60):
                 item = client.get(path).json()
                 state = item["settings"]["production"]
                 if state["stage"] == target:
@@ -2061,6 +2064,20 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             client.post(
                 path + "/actions", json={"action": "assemble"}
             ).raise_for_status()
+            if not reused:
+                advance(video_id, "reference_precision")
+                assert worker.run_next()
+                worker.precision.collect.side_effect = TimeoutError()
+                with session_factory().begin() as session:
+                    session.get(VideoModel, video_id).ready_at = datetime.now(UTC)
+                assert worker.run_next()
+                interrupted = client.get(path).json()
+                assert interrupted["status"] == "failed"
+                assert interrupted["settings"]["production"]["operation"] == "sync-1"
+                client.post(
+                    path + "/actions", json={"action": "assemble"}
+                ).raise_for_status()
+                worker.precision.collect.side_effect = None
             state = advance(video_id, "done")
             assert {
                 "edit-plan.json",
@@ -2077,5 +2094,18 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             with ZipFile(BytesIO(archive)) as z:
                 assert len(json.loads(z.read("assets.json"))["faces"]) == 4
                 assert z.read("narration.wav") == audio
-            assert worker.lipsync.submit.call_count == 4
+            assert (
+                worker.lipsync.submit.call_count
+                == worker.precision.submit.call_count
+                == 4
+            )
+            assert all(r["reused"] == reused for r in state["precision_jobs"].values())
+            for sync, avatar in zip(
+                worker.precision.submit.call_args_list,
+                worker.lipsync.submit.call_args_list,
+                strict=True,
+            ):
+                assert sync.args[:2] == (b"avatar", avatar.args[1])
+            faces = worker.reference_renderer.render.call_args.args[3]
+            assert all(data == b"aligned" for data, offset in faces.values())
         assert worker.speech.submit_line.call_count == 2

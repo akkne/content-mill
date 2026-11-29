@@ -124,6 +124,8 @@ class VideoService:
                 settings["voice"] = voices[voice]
             materials = work.videos.sources(project, sources)
             settings.update(short_shots=True, generated_overlays=True)
+            if settings.get("heygen_lipsync") or settings.get("edit_profile"):
+                settings["post_lipsync"] = True
             speaker = settings.get("speaker_source_id")
             if speaker:
                 if not (
@@ -417,15 +419,24 @@ class VideoService:
                             raise InvalidVideo(
                                 "Для генерации окон ведущего подключите HeyGen и озвучку."
                             )
+                        video.settings["post_lipsync"] = True
                         state["stage"] = "reference_presenter"
-                    if state["stage"] == "reference_presenter" and value == "new_order":
+                    if (
+                        state["stage"] in {"reference_presenter", "reference_precision"}
+                        and value == "new_order"
+                    ):
+                        completed = (
+                            state.get("precision_jobs", {})
+                            if state["stage"] == "reference_precision"
+                            else state["face_jobs"]
+                        )
                         state.update(
                             face_retry=str(uuid4()),
                             retry_window=next(
                                 (
                                     i
                                     for i in state["face_indices"]
-                                    if str(i) not in state["face_jobs"]
+                                    if str(i) not in completed
                                 ),
                                 None,
                             ),
