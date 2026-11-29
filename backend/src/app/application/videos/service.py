@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -6,10 +7,10 @@ from app.application.agents.ports import AgentScope
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.references import planning_stage
-from app.domain.motion import DEFAULT_STYLE, REELS, STYLES
 from app.domain.project import ProjectContext, ProjectNotFound
 from app.domain.video import (
     EDITING_DIRECTIONS,
+    REEL_EDIT_STYLE,
     VIDEO_DURATIONS,
     InvalidVideo,
     Video,
@@ -29,9 +30,76 @@ OPTIONS = {
     ],
     "platform": ["Instagram Reels", "YouTube Shorts", "VK Клипы", "Telegram", "TikTok"],
     "duration": VIDEO_DURATIONS,
-    "editing_style": list(EDITING_DIRECTIONS),
+    "editing_style": [REEL_EDIT_STYLE],
     "language": ["Русский", "English"],
 }
+
+
+def source_record(s):
+    return {
+        "id": str(s.id),
+        "name": s.name,
+        "version": s.version,
+        "node_id": str(s.node_id),
+        "format": s.format,
+    }
+
+
+def edit_folders(nodes):
+    by_id = {node.id: node for node in nodes}
+    prompts, ignored = set(), set()
+    for node in nodes:
+        item = node
+        while item:
+            if (item.description or "").startswith("openmotion:") or (
+                item.parent_id is None and item.name in {"Референсы", "Формулы роликов"}
+            ):
+                ignored.add(node.id)
+                break
+            if item.parent_id is None and item.name == "Промпты":
+                prompts.add(node.id)
+            item = by_id.get(item.parent_id)
+    return prompts, ignored
+
+
+def edit_materials(nodes, library, selected):
+    """Pin current project instructions and exclude former style references."""
+    prompt_nodes, ignored = edit_folders(nodes)
+    prompts = {}
+    for version in library:
+        if version.node_id in prompt_nodes and version.format in ("plain", "markdown"):
+            old = prompts.get(version.node_id)
+            if not old or old.version < version.version:
+                prompts[version.node_id] = version
+    return [v for v in selected if v.node_id not in ignored | prompts.keys()] + list(
+        prompts.values()
+    )
+
+
+def prepare_draft(work, video):
+    project = video.project_id
+    video.settings.update(
+        edit_profile="edit", post_lipsync=True, editing_style=REEL_EDIT_STYLE
+    )
+    for key in (
+        "reel_format",
+        "motion_template",
+        "outro_template",
+        "heygen_lipsync",
+        "short_shots",
+        "generated_overlays",
+    ):
+        video.settings.pop(key, None)
+    nodes = work.knowledge.list(project)
+    selected = work.videos.sources(
+        project, [UUID(s["id"]) for s in video.settings.get("sources", [])]
+    )
+    video.settings["sources"] = [
+        source_record(s)
+        for s in edit_materials(nodes, work.videos.sources(project), selected)
+    ]
+    if not video.settings.get("speaker_source_id"):
+        video.settings["narration_first"] = True
 
 
 class VideoGenerator(Protocol):
@@ -89,24 +157,26 @@ class VideoService:
                 existing = work.videos.get(project, creation_id, lock=False)
                 if existing:
                     return existing
-            if assemble:
-                self.check_assembly(settings)
             context = work.repository.context(project)
             settings = {
                 "editing_style": current.video_style,
                 "duration": current.video_duration,
                 **settings,
             }
-            if settings.get("reel_format") and settings["reel_format"] not in REELS:
-                raise InvalidVideo("Неизвестный формат монтажа рилса")
-            outro = settings.get("outro_template")
-            if outro and (outro not in STYLES or not settings.get("reel_format")):
-                raise InvalidVideo("Проверьте финальную вставку")
-            if (
-                settings.get("motion_template")
-                and settings["motion_template"] not in STYLES
+            if settings["editing_style"] not in EDITING_DIRECTIONS:
+                raise InvalidVideo("Проверьте параметры ролика")
+            settings["editing_style"] = REEL_EDIT_STYLE
+            settings["edit_profile"] = "edit"
+            settings["post_lipsync"] = True
+            for key in (
+                "reel_format",
+                "motion_template",
+                "outro_template",
+                "heygen_lipsync",
             ):
-                raise InvalidVideo("Неизвестный шаблон монтажа")
+                settings.pop(key, None)
+            if assemble:
+                self.check_assembly(settings)
             if any(
                 settings.get(key) not in choices for key, choices in OPTIONS.items()
             ):
@@ -123,9 +193,11 @@ class VideoService:
                 settings["library_voice_id"] = voice
                 settings["voice"] = voices[voice]
             materials = work.videos.sources(project, sources)
-            settings.update(short_shots=True, generated_overlays=True)
-            if settings.get("heygen_lipsync") or settings.get("edit_profile"):
-                settings["post_lipsync"] = True
+            if {item.id for item in materials} != set(sources):
+                raise InvalidVideo("Один из источников недоступен в проекте")
+            materials = edit_materials(
+                work.knowledge.list(project), work.videos.sources(project), materials
+            )
             speaker = settings.get("speaker_source_id")
             if speaker:
                 if not (
@@ -187,6 +259,15 @@ class VideoService:
                     raise InvalidVideo("Выберите голос рассказчика из проекта.")
             if settings.get("edit_profile"):
                 portrait = settings.get("presenter_photo_id")
+                if not portrait and not speaker:
+                    faces = [
+                        UUID(f["version_id"])
+                        for c in settings.get("characters", [])
+                        for f in c["files"]
+                        if f["role"] == "face_reference"
+                    ]
+                    if len(faces) == 1:
+                        portrait = faces[0]
                 if portrait and not any(
                     s.id == portrait and s.format.startswith("image/")
                     for s in materials
@@ -198,35 +279,13 @@ class VideoService:
                     raise InvalidVideo("Выберите отдельное фото товара.")
                 if portrait:
                     settings["presenter_photo_id"] = str(portrait)
-                if not speaker and not portrait:
+                if assemble and not speaker and not portrait:
                     raise InvalidVideo(
                         "Для четырёх окон ведущего выберите его портрет или запись."
                     )
-            if settings.get("heygen_lipsync") and (
-                not self.lipsync_available
-                or not any(
-                    person.get("voice") == settings.get("narrator")
-                    and person.get("voice")
-                    for person in settings.get("characters", [])
-                )
-            ):
-                raise InvalidVideo(
-                    "Для HeyGen подключите озвучку и назначьте голос персонажу."
-                )
-            if {item.id for item in materials} != set(sources):
-                raise InvalidVideo("Один из источников недоступен в проекте")
             settings = {
                 **settings,
-                "sources": [
-                    {
-                        "id": str(s.id),
-                        "name": s.name,
-                        "version": s.version,
-                        "node_id": str(s.node_id),
-                        "format": s.format,
-                    }
-                    for s in materials
-                ],
+                "sources": [source_record(s) for s in materials],
             }
             if speaker or assemble:
                 script, caption, journal = "", title, []
@@ -285,6 +344,7 @@ class VideoService:
                 raise ProjectNotFound
             context = work.repository.context(project)
             nodes = work.knowledge.list(project)
+            _, ignored = edit_folders(nodes)
             by_id = {n.id: n for n in nodes}
 
             def source_labels(node_id):
@@ -308,11 +368,10 @@ class VideoService:
 
             return {
                 "project": current.name,
-                "motion_default": DEFAULT_STYLE,
                 "options": OPTIONS,
                 "defaults": {
                     "duration": current.video_duration,
-                    "editing_style": current.video_style,
+                    "editing_style": REEL_EDIT_STYLE,
                 },
                 "lipsync_available": self.lipsync_available,
                 "voices": work.videos.voices(project),
@@ -320,7 +379,7 @@ class VideoService:
                 "folders": [
                     {"id": n.id, "parent_id": n.parent_id, "name": n.name}
                     for n in nodes
-                    if n.kind == "folder"
+                    if n.kind == "folder" and n.id not in ignored
                 ],
                 "products": [p.name for p in context.products],
                 "sources": [
@@ -333,6 +392,7 @@ class VideoService:
                         "selected": s.id in context.source_version_ids,
                     }
                     for s in work.videos.sources(project)
+                    if s.node_id not in ignored
                 ],
             }
 
@@ -401,6 +461,42 @@ class VideoService:
                         == "reference_photo_replace"
                     ):
                         raise InvalidVideo("Сначала замените задание на фотографию.")
+                    if not video.settings.get("production"):
+                        prepare_draft(work, video)
+                        if value.startswith("{"):
+                            try:
+                                selection = json.loads(value)
+                                chosen = UUID(selection["portrait"])
+                                value = selection.get("voice") or ""
+                                sources = work.videos.sources(project, [chosen])
+                                if not sources or not sources[0].format.startswith(
+                                    "image/"
+                                ):
+                                    raise ValueError
+                                video.settings["presenter_photo_id"] = str(chosen)
+                                if not any(
+                                    s["id"] == str(chosen)
+                                    for s in video.settings["sources"]
+                                ):
+                                    video.settings["sources"].append(
+                                        source_record(sources[0])
+                                    )
+                            except (
+                                ValueError,
+                                AttributeError,
+                                KeyError,
+                                TypeError,
+                            ) as exc:
+                                raise InvalidVideo(
+                                    "Выберите портрет ведущего из материалов ролика."
+                                ) from exc
+                    if video.settings.get("edit_profile") == "edit" and not (
+                        video.settings.get("presenter_photo_id")
+                        or video.settings.get("speaker_source_id")
+                    ):
+                        raise InvalidVideo(
+                            "Для четырёх окон ведущего выберите его портрет или запись."
+                        )
                     self.check_assembly(video.settings)
                     if video.settings.get("narration_first") and not video.settings.get(
                         "narrator"
@@ -481,6 +577,7 @@ class VideoService:
                     video.status = "draft"
                     video.settings.pop("production", None)
                     video.settings.pop("publication", None)
+                    prepare_draft(work, video)
                 elif action in ("publish", "schedule") and video.status in (
                     "ready",
                     "planned",

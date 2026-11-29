@@ -39,6 +39,8 @@ the relevant shot or insert briefs. Keep the script, assigned identities and for
 
 
 def planning_stage(settings: dict) -> str:
+    if settings.get("edit_profile") == "edit":
+        return "reference_plan"
     if visual_references(settings):
         return "reference_analysis"
     return after_references(settings)

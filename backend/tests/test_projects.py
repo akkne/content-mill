@@ -345,13 +345,28 @@ def video_model(monkeypatch):
         def generate(self, instructions, text, images):
             data = json.loads(text)
             assert "scene_count" not in data
-            assert set(data["output_schema"]["properties"]) == {"script", "caption"}
+            assert set(data["output_schema"]["properties"]) == {
+                "script",
+                "caption",
+                "beats",
+            }
+            script = (
+                data["title"]
+                + " "
+                + " ".join(m.get("text", "")[:300] for m in data["materials"])
+            )
             return json.dumps(
                 {
-                    "script": data["title"]
-                    + " "
-                    + " ".join(m.get("text", "")[:300] for m in data["materials"]),
+                    "script": script,
                     "caption": "Подпись к ролику",
+                    "beats": [
+                        {
+                            "text": script,
+                            "anchor": data["title"],
+                            "display_numbers": [],
+                            "fact_source": "бриф",
+                        }
+                    ],
                 }
             )
 
@@ -371,7 +386,9 @@ def test_text_document_versions_and_access(login, video_model, monkeypatch):
             self.objects[key] = content
 
         def get(self, key):
-            return self.objects[key]
+            return (
+                self.objects[key] if key in self.objects else S3DocumentStore().get(key)
+            )
 
         def delete(self, key):
             self.objects.pop(key, None)
@@ -1006,7 +1023,7 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
         )
         options = client.get(base + "/options", headers=owner).json()
         assert 40 in options["options"]["duration"]
-        assert options["options"]["editing_style"] == list(EDITING_DIRECTIONS)
+        assert options["options"]["editing_style"] == ["Монтаж по озвучке"]
         assert (
             client.post(
                 base, headers=owner, json={"title": "Тест", "editing_style": "?"}
@@ -1016,7 +1033,7 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
         draft = client.post(
             base, headers=owner, json={"title": "Обзор", "duration": 40}
         ).json()
-        assert draft["settings"]["editing_style"] == "По сценарию"
+        assert draft["settings"]["editing_style"] == "Монтаж по озвучке"
         assert draft["settings"]["duration"] == 40
         source_id = options["sources"][0]["id"]
         video = client.post(
@@ -1030,21 +1047,22 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
             },
         ).json()
         # This lifecycle exercises recovery of an eight-second draft from before the new format.
-        assert (
-            video["settings"]["short_shots"] and video["settings"]["generated_overlays"]
-        )
+        assert video["settings"]["edit_profile"] == "edit"
         with session_factory().begin() as session:
             stored = session.get(VideoModel, UUID(video["id"]))
             stored.settings = {
                 k: v
                 for k, v in stored.settings.items()
                 if k
-                not in {
-                    "short_shots",
-                    "generated_overlays",
-                    "narration_first",
-                    "narrator",
-                }
+                not in {"edit_profile", "post_lipsync", "narration_first", "narrator"}
+            }
+            stored.settings = {
+                **stored.settings,
+                "sources": [
+                    s for s in stored.settings["sources"] if s["id"] == source_id
+                ],
+                "production": {"stage": "storyboard"},
+                "editing_style": "Детали товара",
             }
         assert video["journal"] == []
         assert video["caption"] == "Подпись к ролику"
@@ -1549,7 +1567,8 @@ def test_avatar_library_project_snapshot_and_voice(login, video_model, missing_f
             and cast["voice"]["elevenlabs_voice_id"] == "external-a"
         )
         assert (cast["voice"]["speed"], cast["voice"]["style"]) == (0.95, 0)
-        assert cast["files"] == settings["sources"] == []
+        assert cast["files"] == []
+        assert all(s["format"] == "markdown" for s in settings["sources"])
         # Upload after assignment, with no media in the project snapshot.
         from contextlib import ExitStack
 
@@ -1660,23 +1679,28 @@ def test_admin_client_settings_are_private_and_seed_new_videos(
         assert updated["totals"] == {"implementation": 1}
         assert updated["items"][0]["delivery_notes"] == settings["delivery_notes"]
         options = client.get(path + "/videos/options", headers=customer).json()
-        assert options["defaults"] == {"duration": 40, "editing_style": "Детали товара"}
+        assert options["defaults"] == {
+            "duration": 40,
+            "editing_style": "Монтаж по озвучке",
+        }
         assert (
             "Внутренний бриф"
             not in str(options) + client.get(path, headers=customer).text
         )
-        for payload, secs, style in [
-            ({"title": "Авто"}, 40, "Детали товара"),
+        for payload, secs in [
+            ({"title": "Авто"}, 40),
             (
                 {"title": "Свой", "duration": 20, "editing_style": "Динамичный"},
                 20,
-                "Динамичный",
             ),
         ]:
             draft = client.post(path + "/videos", headers=customer, json=payload)
             assert draft.status_code == 201
             params = draft.json()["settings"]
-            assert (params["duration"], params["editing_style"]) == (secs, style)
+            assert (params["duration"], params["editing_style"]) == (
+                secs,
+                "Монтаж по озвучке",
+            )
         assert listed()["items"][0]["video_count"] == 2
         assert (
             client.put(
@@ -1693,27 +1717,11 @@ def test_admin_client_settings_are_private_and_seed_new_videos(
         assert listed("saas")["items"][0]["id"] == project
 
 
-def test_motion_assignment_is_owned_and_idempotent(login):
-    owner, other = login(), login()
-    with TestClient(app) as client:
-        styles = client.get("/api/v1/motion/styles", headers=owner).json()
-        assert len(styles) >= 100
-        style = styles[0]
-        project = client.post(
-            "/api/v1/projects", headers=owner, json={"name": "Motion"}
-        ).json()["id"]
-        path = f"/api/v1/projects/{project}/motion/styles"
-        assert client.put(path + "/" + style["id"], headers=other).status_code == 404
-        first = client.put(path + "/" + style["id"], headers=owner)
-        assert first.status_code == 200
-        assert (
-            client.put(path + "/" + style["id"], headers=owner).json()["id"]
-            == first.json()["id"]
-        )
-        assert client.get(path, headers=owner).json() == [style["id"]]
-        reel = client.get("/api/v1/motion/reels", headers=owner).json()[0]
-        assert client.put(path + "/" + reel["id"], headers=owner).status_code == 200
-        assert set(client.get(path, headers=owner).json()) == {style["id"], reel["id"]}
+def test_single_edit_catalog(login):
+    owner = login()
+    with TestClient(app, headers=owner) as client:
+        assert client.get("/api/v1/motion/styles").json() == []
+        assert [r["id"] for r in client.get("/api/v1/motion/reels").json()] == ["edit"]
 
 
 def add_narrator(client, project):
@@ -1763,6 +1771,16 @@ def test_reference_review_precedes_storyboard_and_survives_retry(
             path + "/actions", json={"action": "script", "value": script}
         ).raise_for_status()
 
+        # Continue a saved production from before the single workflow rollout.
+        with session_factory().begin() as session:
+            saved = session.get(VideoModel, UUID(draft["id"]))
+            saved.settings = {
+                **saved.settings,
+                "edit_profile": None,
+                "production": {"stage": "narration"},
+                "short_shots": True,
+                "sources": [v for v in saved.settings["sources"] if v["id"] in visuals],
+            }
         narrator = add_narrator(client, project)
 
         def resume():
@@ -1905,11 +1923,21 @@ def test_assembly_opens_one_video_before_script_generation(
     with TestClient(app, headers=owner) as client:
         project = client.post("/api/v1/projects", json={"name": "Мастер"}).json()["id"]
         base = f"/api/v1/projects/{project}/videos"
-        source = client.get(base + "/options").json()["sources"][0]["id"]
+        knowledge_service().import_examples(
+            UUID(project),
+            UUID(client.get("/api/v1/me").json()["id"]),
+            example_entries(),
+        )
+        source = next(
+            s["id"]
+            for s in client.get(base + "/options").json()["sources"]
+            if s["format"].startswith("image/")
+        )
         payload = {
             "title": "Обзор",
             "assemble": True,
             "sources": [source],
+            "presenter_photo_id": source,
             "creation_id": str(uuid4()),
             "narrator_id": add_narrator(client, project),
         }
@@ -2059,6 +2087,14 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             path = f"{base}/{video_id}"
             state = advance(video_id, "reference_approve")
             assert "edit-draft.mp4" in state["files"]
+            item = client.get(path).json()
+            assert item["settings"]["edit_profile"] == "edit"
+            assert item["settings"]["post_lipsync"] is True
+            assert "reel_format" not in item["settings"]
+            assert not any(
+                name.startswith("reference-") or name.startswith("scene-")
+                for name in state["files"]
+            )
             assert worker.lipsync.submit.call_count == (4 if reused else 0)
             assert client.post(
                 path + "/actions", json={"action": "script", "value": "Другой текст"}

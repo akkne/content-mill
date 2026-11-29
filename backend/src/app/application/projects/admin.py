@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.domain.project import RevisionConflict
-from app.domain.video import EDITING_DIRECTIONS, VIDEO_DURATIONS
+from app.domain.video import EDITING_DIRECTIONS, REEL_EDIT_STYLE, VIDEO_DURATIONS
 
 SalesMode = Literal["unassigned", "saas", "implementation"]
 
@@ -18,7 +18,7 @@ class ClientAdministration:
             return {
                 **result,
                 "durations": VIDEO_DURATIONS,
-                "styles": list(EDITING_DIRECTIONS),
+                "styles": [REEL_EDIT_STYLE],
             }
 
     def save(self, project_id: UUID, revision: int, settings: dict):
@@ -28,6 +28,8 @@ class ClientAdministration:
         ):
             raise ValueError("Недопустимые настройки ролика")
         with self.work() as work:
-            if not work.repository.update_client(project_id, revision, settings):
+            if not work.repository.update_client(
+                project_id, revision, {**settings, "video_style": REEL_EDIT_STYLE}
+            ):
                 raise RevisionConflict
             work.commit()

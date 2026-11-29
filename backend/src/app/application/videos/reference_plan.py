@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.application.videos.reel_media import Word
 
 FPS = 30
-Profile = Literal["numbers", "story"]
+Profile = Literal["edit", "numbers", "story"]
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=110)
 ]
@@ -210,6 +210,11 @@ class ReferencePlan(Data):
             isinstance(s.visual, Card) for s in self.scenes
         ):
             raise ValueError("Illustrate the story with an approved project photo")
+        if self.profile == "edit" and not any(
+            isinstance(s.visual, (Card, Age, Calendar, Share, Rate, Money, Paths))
+            for s in self.scenes
+        ):
+            raise ValueError("Choose an edit template that illustrates the script")
         for scene in self.scenes:
             if not cursor == scene.start_frame <= scene.result_frame < scene.end_frame:
                 raise ValueError(
