@@ -1,9 +1,10 @@
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Date, cast, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Date, Numeric, case, cast, func, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB, insert
 
 from app.application.expenses.scope import ExpenseScope, current_expense
 from app.infrastructure.database.models import ExpenseModel as Expense
@@ -94,7 +95,14 @@ def claim_speech_receipt():
 
 
 def settle_order(
-    provider, order, price=None, *, uncertain=False, terminal=False, usage=None
+    provider,
+    order,
+    price=None,
+    *,
+    uncertain=False,
+    terminal=False,
+    usage=None,
+    usage_defaults=None,
 ):
     scope = current_expense.get()
     if scope is None or (price is None and not uncertain and not terminal):
@@ -107,8 +115,9 @@ def settle_order(
         )
         if terminal:
             match = match.values(receipt_due_at=None)
-        if usage:
-            match = match.values(usage=Expense.usage.concat(usage))
+        if usage or usage_defaults:
+            metadata = literal(usage_defaults or {}, type_=JSONB).concat(Expense.usage)
+            match = match.values(usage=metadata.concat(usage or {}))
         if price is not None:
             match = match.values(
                 amount=price.amount, currency=price.currency, basis="reported"
@@ -118,6 +127,48 @@ def settle_order(
                 amount=None, currency=None, basis="unknown"
             )
         session.execute(match)
+
+
+def fill_lumcoin_rates(get_quote: Callable[[], dict[str, str]]) -> bool:
+    pending = (
+        Expense.provider == "lumean",
+        Expense.currency == "LMC",
+        Expense.amount.is_not(None),
+        Expense.usage["usd_per_lumcoin"].astext.is_(None),
+    )
+    with session_factory()() as session:
+        ids = list(session.scalars(select(Expense.id).where(*pending).limit(200)))
+    if not ids:
+        return False
+    quote = get_quote()
+    if not quote:
+        return False
+    with session_factory().begin() as session:
+        session.execute(
+            update(Expense)
+            .where(Expense.id.in_(ids), *pending)
+            .values(usage=Expense.usage.concat(quote))
+        )
+    return True
+
+
+# Store the native receipt as received. Every report uses the same frozen quote.
+_rate = cast(Expense.usage["usd_per_lumcoin"].astext, Numeric)
+_in_usd = (
+    (Expense.provider == "lumean") & (Expense.currency == "LMC") & _rate.is_not(None)
+)
+_currency = case((_in_usd, "USD"), else_=Expense.currency)
+_amount = case((_in_usd, Expense.amount * _rate), else_=Expense.amount)
+_basis = case((_in_usd, "estimated"), else_=Expense.basis)
+
+
+def total_columns():
+    return (
+        _currency.label("currency"),
+        func.sum(_amount).label("amount"),
+        func.count().filter(_basis == "estimated").label("estimates"),
+        func.count().label("count"),
+    )
 
 
 class ExpenseReports:
@@ -151,28 +202,28 @@ class ExpenseReports:
 
             def groups(*dimensions):
                 stmt = (
-                    select(
-                        *dimensions,
-                        Expense.currency,
-                        func.sum(Expense.amount).label("amount"),
-                        func.count()
-                        .filter(Expense.basis == "estimated")
-                        .label("estimates"),
-                        func.count().label("count"),
-                    )
+                    select(*dimensions, *total_columns())
                     .where(*filters)
-                    .group_by(*dimensions, Expense.currency)
+                    .group_by(*dimensions, _currency)
                 )
                 return [
                     dict(row)
                     for row in session.execute(
-                        stmt.order_by(*dimensions, Expense.currency)
+                        stmt.order_by(*dimensions, _currency)
                     ).mappings()
                 ]
 
             totals = groups()
             items = session.execute(
-                select(Expense, ProjectModel.name, VideoModel.title, UserModel.email)
+                select(
+                    Expense,
+                    ProjectModel.name,
+                    VideoModel.title,
+                    UserModel.email,
+                    _amount,
+                    _currency,
+                    _basis,
+                )
                 .join(UserModel, UserModel.id == Expense.owner_id)
                 .outerjoin(
                     ProjectModel,
@@ -213,9 +264,9 @@ class ExpenseReports:
                         "provider": e.provider,
                         "model": e.model,
                         "usage": e.usage,
-                        "amount": e.amount,
-                        "currency": e.currency,
-                        "basis": e.basis,
+                        "amount": amount,
+                        "currency": currency,
+                        "basis": basis,
                         "project_id": e.project_id,
                         "project": name,
                         "video_id": e.video_id,
@@ -223,28 +274,21 @@ class ExpenseReports:
                         "owner_id": e.owner_id,
                         "email": email,
                     }
-                    for e, name, title, email in items
+                    for e, name, title, email, amount, currency, basis in items
                 ],
             }
 
     def video_totals(self, owner, project, video):
         with session_factory()() as session:
             stmt = (
-                select(
-                    Expense.currency,
-                    func.sum(Expense.amount).label("amount"),
-                    func.count()
-                    .filter(Expense.basis == "estimated")
-                    .label("estimates"),
-                    func.count().label("count"),
-                )
+                select(*total_columns())
                 .where(
                     Expense.owner_id == owner,
                     Expense.project_id == project,
                     Expense.video_id == video,
                 )
-                .group_by(Expense.currency)
-                .order_by(Expense.currency)
+                .group_by(_currency)
+                .order_by(_currency)
             )
             return [dict(row) for row in session.execute(stmt).mappings()]
 

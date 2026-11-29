@@ -37,3 +37,5 @@ GET /voices принимает provider=elevenlabs, поиск, язык, пол
 Шаблон создаётся со скоростью 1,1 и выразительностью 0,4. При каждом заказе в config_override передаются сохранённые в карточке speed (0,7–1,2) и style (0–1). Переопределение на заказе применяет скорость и выразительность к ранее сохранённым шаблонам. [Шаблоны и config_override](https://lumean.app/en/developers/docs/guide/templates).
 
 При создании рилса в input_text передаётся весь утверждённый сценарий. Полученную запись приводим к моно PCM WAV 24 кГц для разметки и монтажа. [Общая дорожка ролика](../../../../../../docs/decisions/0056-narration-first.md).
+
+Проверено 29 ноября 2026 года. Заказ передаёт исходную сумму в `price_formatted`. Для отчётов в USD адаптер запрашивает `GET /ai/models` с `X-Display-Currency: USD`. Берём отношение `per_mtok_display` к `per_mtok_formatted` при активе `LUMC` и доступной валюте `USD`. Для каталога подходит любой действующий API-ключ. [Контракт каталога](https://lumean.app/developers/docs/api/get-ai-models) · [Правила пересчёта](../../../../../../docs/decisions/0067-lumcoin-usd.md).

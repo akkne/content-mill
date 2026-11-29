@@ -25,6 +25,7 @@ from app.domain.video import FACTS_STYLE, STORY_STYLE
 from app.infrastructure.database.repositories.expenses import (
     ExpenseReports,
     claim_speech_receipt,
+    fill_lumcoin_rates,
 )
 from app.infrastructure.database.repositories.script_jobs import SqlScriptJobs
 from app.infrastructure.database.repositories.speech import SqlSpeechRepository
@@ -228,9 +229,10 @@ def expense_reports() -> ExpenseReader:
 def reconcile_speech_expense() -> bool:
     if not os.getenv("LUMEAN_API_KEY", "").strip():
         return False
+    converted = fill_lumcoin_rates(voice_catalog().usd_quote)
     entry = claim_speech_receipt()
     if entry is None:
-        return False
+        return converted
     owner, order = entry
     with expense_scope("speech", owner=owner):
         voice_catalog().order_receipt(order)
