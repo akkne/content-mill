@@ -33,7 +33,7 @@ export function KnowledgeBrowser({ initial, initialSources, projectId, projectNa
     const defaults: Record<string,string> = {
       "Аватары":"Avatars", "Голоса":"Voices", "Одежда":"Wardrobe", "Разрешения":"Permissions",
       "Лицо крупным планом":"Face close-ups", "В полный рост":"Full body", "Дополнительные ракурсы":"Additional angles",
-      "Описание аватара.md":"Avatar description.md",
+      "Сгенерированные фотографии":"Generated photos", "Описание аватара.md":"Avatar description.md",
     };
     if(!["avatars","voices","photos","wardrobe","consent"].includes(node.folder_role??"") && !(node.kind==="document" && node.name==="Описание аватара.md")) return node.name;
     return t(node.name, defaults[node.name]??node.name);

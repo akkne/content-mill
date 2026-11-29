@@ -71,6 +71,8 @@ export function VideoEditor({
     reference_source: t("Разметка полной записи ведущего", "Timestamping the full presenter recording"),
     reference_photo_search: t("Подбор фотографий и проверка кадра с титрами", "Finding photos and checking their captioned framing"),
     reference_plan: t("Монтажный план по словам", "Planning cuts against the words"),
+    reference_office: t("Фотография ведущего · Nano Banana", "Presenter photo · Nano Banana"),
+    collect_office: t("Получение фотографии ведущего", "Retrieving the presenter photo"),
     reference_draft: t("Сборка черновика", "Rendering the draft"),
     precision: t("Синхронизация губ готового клипа", "Lip-syncing the generated clip"),
     collect_precision: t("Получение клипа с синхронизацией губ", "Retrieving the lip-synced clip"),
@@ -103,9 +105,9 @@ export function VideoEditor({
   const resumeStage = production?.stage ?? "";
   const referenceOrder = ["reference_presenter", "reference_precision"].includes(resumeStage);
   const polling = (resumeStage.startsWith("collect") || referenceOrder) && !!production?.operation;
-  const newOrder = ["narration", "frame", "submit", "sync", "precision", "speech"].includes(resumeStage);
+  const newOrder = ["reference_office", "narration", "frame", "submit", "sync", "precision", "speech"].includes(resumeStage);
   const sceneStage = ["frame", "collect_frame", "submit", "collect", "speech", "collect_speech", "sync", "collect_sync", "mix_speech", "dub"].includes(stoppedStage);
-  const uncertainOrder = (referenceOrder && reason === "lipsync_failed") || ["reference_presenter", "reference_precision", "precision", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
+  const uncertainOrder = (referenceOrder && reason === "lipsync_failed") || ["reference_presenter", "reference_precision", "reference_office", "precision", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
   const failed = item.status === "failed";
   const draft = item.status === "draft";
   const [tab, setTab] = useState("publication");

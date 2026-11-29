@@ -20,6 +20,7 @@ from app.application.knowledge.seed_documents import create_entry
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.scripts.jobs import ScriptModel
 from app.application.videos.cast import avatar_references, validate_cast_scene
+from app.application.videos.presenter_photo import save_photo
 from app.application.videos.reel_media import ReelMedia
 from app.application.videos.references import (
     ANALYZE,
@@ -507,6 +508,7 @@ class VideoProduction:
                     "narration",
                     "sync",
                     "precision",
+                    "reference_office",
                     "overlay_design",
                     "overlay_animate",
                 }:
@@ -574,6 +576,7 @@ class VideoProduction:
                     else:
                         state.pop("operation", None)
                 if state["stage"] in {
+                    "reference_office",
                     "overlay_design",
                     "overlay_animate",
                     "frame",
@@ -588,6 +591,9 @@ class VideoProduction:
                         state["clip_model"] = attempted["clip_model"]
                     for key in ("operation", "submitted", "stage"):
                         state[key] = attempted[key]
+                if state["stage"] == "collect_office" and code == "frame_rejected":
+                    state.pop("operation", None)
+                    state["stage"] = "reference_office"
                 if state["stage"] in {"collect", "collect_frame"} and code in {
                     "clip_rejected",
                     "legacy_operation",
@@ -674,6 +680,20 @@ class VideoProduction:
             if not locked or locked.settings["production"].get("claim") != claim:
                 return
             for name, kind, fmt, body in files:
+                if name == "presenter-office.png":
+                    office = state["office"]
+                    version = save_photo(
+                        work,
+                        self.store,
+                        cleanup,
+                        video.project_id,
+                        UUID(office["avatar"]),
+                        office["key"],
+                        f"Кабинет · {video.id}.png",
+                        body,
+                    )
+                    office["photo"] = str(version.id)
+                    continue
                 if "folder" not in state:
                     root = next(
                         (
@@ -759,6 +779,8 @@ class VideoProduction:
             "reference_draft",
             "reference_final",
             "reference_presenter",
+            "reference_office",
+            "collect_office",
             "reference_precision",
             "reference_plan",
         }:

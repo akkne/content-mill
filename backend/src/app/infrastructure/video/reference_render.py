@@ -231,11 +231,14 @@ def render_files(
                     light = kind in ("age", "reveal")
                     params = {**visual.model_dump(), "accent": plan.accent}
                     with ExitStack() as stack:
+                        still = None
                         decoder = None
                         if kind == "face" and str(idx) in faces:
                             source, offset = faces[str(idx)]
                             vf = "fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920"
-                            if visual.crop == "close":
+                            if visual.crop == "close" and "presenter-office" in images:
+                                vf += ",crop=940:1672:70:50,scale=1080:1920"
+                            elif visual.crop == "close":
                                 dimensions = subprocess.check_output(
                                     [
                                         "ffprobe",
@@ -281,6 +284,14 @@ def render_files(
                                 )
                             )
                             stack.callback(decoder.terminate)
+                        elif kind == "face" and draft and "presenter-office" in images:
+                            still = ImageOps.fit(
+                                photo(images["presenter-office"]), SIZE
+                            ).convert("RGB")
+                            if visual.crop == "close":
+                                still = still.crop((70, 50, 1010, 1722)).resize(
+                                    SIZE, Image.Resampling.LANCZOS
+                                )
                         elif kind == "face" and not draft:
                             raise ValueError("Missing synchronized presenter window")
                         for local in range(count):
@@ -304,6 +315,8 @@ def render_files(
                                 if len(raw) != 1080 * 1920 * 3:
                                     raise ValueError("Presenter ends before its window")
                                 frame = Image.frombytes("RGB", SIZE, raw)
+                            elif still is not None:
+                                frame.paste(still)
                             elif kind == "face":
                                 g.label(
                                     draw,
@@ -538,6 +551,20 @@ class ReferenceMedia:
                 layouts[framing] = preview_jpeg(frame)
             photo.cache_clear()
         return fmt, original, layouts
+
+    def office_photo(self, data):
+        from io import BytesIO
+
+        with Image.open(BytesIO(data), formats=["PNG"]) as raw:
+            check_size(*raw.size)
+            unit = min(raw.width // 9, raw.height // 16)
+            if not unit:
+                raise ValueError("Presenter photograph is too small")
+            size = (9 * unit, 16 * unit)
+            image = ImageOps.fit(raw.convert("RGB"), size, Image.Resampling.LANCZOS)
+            out = BytesIO()
+            image.save(out, format="PNG")
+            return out.getvalue()
 
     def portrait(self, data):
         from io import BytesIO

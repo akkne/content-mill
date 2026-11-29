@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from app.application.agents.ports import AgentScope
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
+from app.application.videos.presenter_photo import approve_photo
 from app.application.videos.references import planning_stage
 from app.domain.project import ProjectContext, ProjectNotFound
 from app.domain.video import (
@@ -539,6 +540,8 @@ class VideoService:
                                 "Для генерации окон ведущего подключите HeyGen и озвучку."
                             )
                         video.settings["post_lipsync"] = True
+                        if photo := state.get("office", {}).get("photo"):
+                            approve_photo(work, project, photo)
                         state["stage"] = "reference_presenter"
                     if (
                         state["stage"] in {"reference_presenter", "reference_precision"}

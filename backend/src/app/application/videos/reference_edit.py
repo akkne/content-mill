@@ -11,6 +11,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 from app.application.videos.photo_selection import pick_photo
+from app.application.videos.presenter_photo import prepare_photo
 from app.application.videos.production import (
     ProductionError,
     VideoProduction,
@@ -37,6 +38,7 @@ class ReferenceRenderer(Protocol):
         self, plan, scene, data: bytes, credit: str
     ) -> tuple[str, bytes, dict[str, bytes]]: ...
     def portrait(self, data: bytes) -> bytes: ...
+    def office_photo(self, data: bytes) -> bytes: ...
     def render(
         self,
         plan: ReferencePlan,
@@ -140,6 +142,48 @@ class ReferenceEdit:
         if stage == "reference_photo_search":
             plan = ReferencePlan.model_validate_json(self.read("photo-plan.json"))
             return pick_photo(self, plan)
+        if (
+            stage == "reference_draft"
+            and not self.settings.get("speaker_source_id")
+            and "office" not in self.state
+        ):
+            with self.job.work() as work:
+                office = self.state["office"] = prepare_photo(work, self.video)
+            if office and "photo" not in office:
+                self.state["stage"] = "reference_office"
+                return [], 0
+        if stage == "reference_office":
+            office = self.state["office"]
+            references = []
+            for version in (self.settings["presenter_photo_id"], office.get("room")):
+                if version:
+                    fmt, data = self.job.read(self.video.project_id, version)
+                    references.append(self.job.preview.render(data, fmt))
+            prompt = self.asset(office["prompt"]).decode()
+            self.state.update(
+                operation=self.job.frames.submit(prompt, references),
+                submitted=datetime.now(UTC).isoformat(),
+                stage="collect_office",
+            )
+            return [], 5
+        if stage == "collect_office":
+            image = self.job.frames.collect(self.state["operation"])
+            if image is None:
+                if datetime.now(UTC) - datetime.fromisoformat(
+                    self.state["submitted"]
+                ) > timedelta(minutes=30):
+                    raise TimeoutError
+                return [], 10
+            self.state.pop("operation")
+            self.state["stage"] = "reference_draft"
+            return [
+                (
+                    "presenter-office.png",
+                    "image",
+                    "image/png",
+                    self.job.reference_renderer.office_photo(image),
+                )
+            ], 0
         audio = self.read("narration.wav")
         if stage == "reference_plan":
             return self.plan(audio)
@@ -295,7 +339,11 @@ class ReferenceEdit:
             }
         else:
             media = self.job.reference_renderer.portrait(
-                self.asset(self.settings["presenter_photo_id"])
+                self.asset(
+                    self.state.get("office", {}).get(
+                        "photo", self.settings["presenter_photo_id"]
+                    )
+                )
             )
             provider = self.job.lipsync
             params = {
@@ -394,6 +442,8 @@ class ReferenceEdit:
             for s in plan.scenes
             if s.visual.kind in {"photo", "reveal"}
         }
+        if photo := self.state.get("office", {}).get("photo"):
+            images["presenter-office"] = self.asset(photo)
         faces = {}
         if source := self.settings.get("speaker_source_id"):
             recording = self.asset(source)
