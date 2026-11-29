@@ -120,7 +120,7 @@ class ReferenceEdit:
         if stage == "reference_plan":
             return self.plan(audio)
         plan = ReferencePlan.model_validate_json(self.read("edit-plan.json"))
-        if stage == "reference_presenter":
+        if stage in {"reference_presenter", "reference_precision"}:
             return self.presenter(plan, audio)
         return self.render(plan, audio, stage == "reference_draft")
 
@@ -189,33 +189,55 @@ class ReferenceEdit:
         return [document("edit-plan.json", plan.model_dump())], 0
 
     def presenter(self, plan, audio):
+        precision = self.state["stage"] == "reference_precision"
+        completed = (
+            self.state.setdefault("precision_jobs", {})
+            if precision
+            else self.state["face_jobs"]
+        )
         pending = next(
             (
                 (i, s)
                 for i, s in enumerate(plan.scenes)
-                if s.visual.kind == "face" and str(i) not in self.state["face_jobs"]
+                if s.visual.kind == "face" and str(i) not in completed
             ),
             None,
         )
         if pending is None:
-            self.state["stage"] = "reference_final"
+            self.state["stage"] = (
+                "reference_precision"
+                if self.settings.get("post_lipsync") and not precision
+                else "reference_final"
+            )
+            self.state.pop("face_retry", None)
+            self.state.pop("retry_window", None)
             return [], 0
         idx, scene = pending
-        photo_id = self.settings["presenter_photo_id"]
-        original = self.asset(photo_id)
-        image = self.job.reference_renderer.portrait(original)
         # Photo and normalized PCM, geometry, engine and API version determine the order.
         # Caption styling and the digital crop are exclusively local.
         start = max(0, round(scene.start_frame * 1000 / 30) - 160)
         end = min(self.state["reel_ms"], round(scene.end_frame * 1000 / 30) + 160)
         clip = self.job.editor.narration_excerpt(audio, start, end)
-        params = {
-            "engine": "heygen-avatar-6-turbo",
-            "resolution": "1080p",
-            "request_version": 1,
-            "photo_sha256": hashlib.sha256(image).hexdigest(),
-            "audio_sha256": hashlib.sha256(clip).hexdigest(),
-        }
+        if precision:
+            media = self.job.store.get(self.state["face_jobs"][str(idx)]["storage"])
+            provider = self.job.precision
+            params = {
+                "engine": "heygen-lipsync-precision",
+                "video_sha256": hashlib.sha256(media).hexdigest(),
+            }
+        else:
+            media = self.job.reference_renderer.portrait(
+                self.asset(self.settings["presenter_photo_id"])
+            )
+            provider = self.job.lipsync
+            params = {
+                "engine": "heygen-avatar-6-turbo",
+                "resolution": "1080p",
+                "photo_sha256": hashlib.sha256(media).hexdigest(),
+            }
+        if provider is None:
+            raise ProductionError("heygen_key")
+        params.update(request_version=1, audio_sha256=hashlib.sha256(clip).hexdigest())
         key = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
         receipt = {
             **params,
@@ -246,7 +268,11 @@ class ReferenceEdit:
 
         if submit:
             try:
-                op = self.job.lipsync.submit(image, clip)
+                op = (
+                    provider.submit(media, clip, receipt["attempt"])
+                    if precision
+                    else provider.submit(media, clip)
+                )
             except Exception:
                 update("failed")
                 raise
@@ -264,7 +290,7 @@ class ReferenceEdit:
         if status == "processing":
             self.state["operation"] = receipt["operation"]
             try:
-                result = self.job.lipsync.collect(receipt["operation"])
+                result = provider.collect(receipt["operation"])
             except ProductionError as error:
                 if error.code == "lipsync_failed":
                     self.state.pop("operation", None)
@@ -282,12 +308,12 @@ class ReferenceEdit:
             update("ready", storage=storage, generated_seconds=length / 1000)
             return [], 0
         self.state.pop("operation", None)
-        self.state["face_jobs"][str(idx)] = {
+        completed[str(idx)] = {
             **receipt,
             "cache_key": key,
             "status": "ready",
             "reused": owner != self.video.id
-            or any(r["cache_key"] == key for r in self.state["face_jobs"].values()),
+            or any(r["cache_key"] == key for r in completed.values()),
             "offset_ms": round(scene.start_frame * 1000 / 30) - start,
         }
         return [], 0
@@ -307,9 +333,14 @@ class ReferenceEdit:
                 if s.visual.kind == "face"
             }
         elif not draft:
+            windows = (
+                self.state["precision_jobs"]
+                if self.settings.get("post_lipsync")
+                else self.state["face_jobs"]
+            )
             faces = {
                 i: (self.job.store.get(r["storage"]), r["offset_ms"])
-                for i, r in self.state["face_jobs"].items()
+                for i, r in windows.items()
             }
         film, report = self.job.reference_renderer.render(
             plan, audio, images, faces, draft
@@ -326,13 +357,17 @@ class ReferenceEdit:
         self.video.status = "ready"
         jobs = self.state["face_jobs"]
         ordered = [r for r in jobs.values() if not r["reused"]]
+        precision_jobs = self.state.get("precision_jobs", {})
+        ordered_precision = [r for r in precision_jobs.values() if not r["reused"]]
         report.update(
+            precision_jobs=precision_jobs,
+            new_lipsync_orders=len(ordered_precision),
             new_presenter_orders=len(ordered),
             billable_presenter_seconds=None if ordered else 0,
             presenter_jobs=jobs,
             generated_presenter_seconds=sum(r["generated_seconds"] for r in ordered),
             costs={
-                "HeyGen": None if ordered else 0,
+                "HeyGen": None if ordered or ordered_precision else 0,
                 "TTS": 0 if source else None,
                 "planner": None,
                 "local_render": 0,

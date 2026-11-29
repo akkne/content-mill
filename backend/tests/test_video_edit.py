@@ -342,11 +342,26 @@ def test_cast_dialogue_is_dubbed_onto_veo_clip():
     assert artifacts["scene-01.mp4"] == b"synced:Hello|Hi"
     assert state["stage"] == "frame" and "operation" not in state
 
+    video.settings["post_lipsync"] = True
+    worker.precision = SimpleNamespace(
+        submit=lambda clip, audio, key: (
+            orders.append((clip, audio, key)) or "precision-1"
+        ),
+        collect=lambda op: b"aligned",
+    )
+    state.update(stage="mix_speech", index=0, precision_request="request")
+    for _ in range(6):
+        files, _ = worker.character_audio(video, shot, 2)
+        for name, _, _, body in files:
+            artifacts[name] = body
+            state["files"][name] = {}
+    assert orders[-1] == (b"synced", b"Hello", "request")
+    assert artifacts["scene-01.mp4"] == b"aligned:Hello|Hi"
     for line in shot.utterances:
         line.delivery = "off_screen"
     state.update(stage="mix_speech", index=0)
     worker.character_audio(video, shot, 2)
-    assert state["stage"] == "dub" and len(orders) == 1
+    assert state["stage"] == "dub" and len(orders) == 3
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requires ffmpeg")

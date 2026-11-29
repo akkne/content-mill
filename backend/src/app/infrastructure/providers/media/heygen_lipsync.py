@@ -7,7 +7,7 @@ from app.infrastructure.video.video_failures import provider_cause
 
 
 class HeyGenLipSync(HeyGenAPI):
-    def submit(self, video: bytes, audio: bytes) -> str:
+    def submit(self, video: bytes, audio: bytes, request_id: str) -> str:
         def upload(name, body, fmt):
             if len(body) > 50_000_000:
                 raise ProductionError("lipsync_input")
@@ -20,7 +20,12 @@ class HeyGenLipSync(HeyGenAPI):
             "audio": upload("speech.wav", audio, "audio/wav"),
         }
         try:
-            order = self.request("POST", "lipsyncs", json=payload)["lipsync_id"]
+            order = self.request(
+                "POST",
+                "lipsyncs",
+                json=payload,
+                headers={"Idempotency-Key": request_id},
+            )["lipsync_id"]
             if not isinstance(order, str) or not order:
                 raise ValueError("Missing order ID")
             return order

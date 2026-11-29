@@ -147,6 +147,8 @@ class Video:
             and state.get("stage")
             in {
                 "reference_presenter",
+                "reference_precision",
+                "precision",
                 "narration",
                 "frame",
                 "submit",
@@ -170,7 +172,9 @@ class Video:
                     "reference_analysis": 12,
                     "reference_plan": 22,
                     "reference_draft": 38,
-                    "reference_presenter": 45 + 10 * len(state.get("face_jobs", {})),
+                    "reference_presenter": 45 + 5 * len(state.get("face_jobs", {})),
+                    "reference_precision": 66
+                    + 6 * len(state.get("precision_jobs", {})),
                     "reference_final": 95,
                 }.get(stage, 40)
             if stage == "reference_analysis":
