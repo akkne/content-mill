@@ -1,0 +1,120 @@
+"""Editorial brief shared by the screenwriter, storyboard planner and scene agents."""
+
+from pydantic import Field, model_validator
+
+from app.application.videos.reference_plan import (
+    Data,
+    Decision,
+    Decisions,
+    ReferencePlan,
+)
+
+DEFAULT_MIX = {"presenter": 25, "photo": 50, "chart": 10, "insert": 15}
+FORMAT = {
+    "face": "presenter",
+    "photo": "photo",
+    "reveal": "photo",
+    "share": "chart",
+    "paths": "chart",
+    "rate": "chart",
+    "age": "insert",
+    "calendar": "insert",
+    "money": "insert",
+    "statement": "insert",
+}
+
+EDITORIAL_CONTEXT = {
+    "default_screen_time_percent": DEFAULT_MIX,
+    "formats_by_template": FORMAT,
+    "reference_examples": [
+        (
+            "Apple, 22.60 s: 4.87 s presenter, 7.50 s photos including a masked logo, "
+            "5.00 s charts (share and comparison), 5.23 s calendar and money counter."
+        ),
+        (
+            "House, 30.60 s: four presenter turns (8.43 s), about 20.03 s of photos "
+            "showing the people, house, construction and key; 2.13 s age counter."
+        ),
+        (
+            "Kiosk pilot: a conditional estimate. Show the sample first, convert to an "
+            "hour, then a day. Reveal the result on its word and keep the assumption audible."
+        ),
+    ],
+    "editorial_rule": (
+        "Start from the average for the whole recording. Adapt to the niche, audience, "
+        "available evidence and the viewer's question at each beat. An unsupported "
+        "format may get zero. Do not invent figures, events or photos to fill a quota."
+    ),
+}
+
+
+class ScreenTime(Data):
+    presenter: int = Field(ge=18, le=30)
+    photo: int = Field(ge=0, le=100)
+    chart: int = Field(ge=0, le=100)
+    insert: int = Field(ge=0, le=100)
+
+    @model_validator(mode="after")
+    def whole_recording(self):
+        if sum(self.model_dump().values()) != 100:
+            raise ValueError("Target screen-time percentages must total 100")
+        return self
+
+
+class DirectedScene(Decision):
+    direction: str = Field(min_length=1, max_length=900)
+
+
+class StoryboardDecisions(Decisions):
+    target_percent: ScreenTime
+    mix_reason: str = Field(min_length=1, max_length=600)
+    scenes: list[DirectedScene] = Field(min_length=7, max_length=80)
+
+
+def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
+    frames = dict.fromkeys(DEFAULT_MIX, 0)
+    tasks = []
+    for i, scene in enumerate(plan.scenes):
+        category = FORMAT[scene.visual.kind]
+        frames[category] += scene.end_frame - scene.start_frame
+        tasks.append(
+            {
+                "scene": i + 1,
+                "format": category,
+                "executor": {
+                    "presenter": "presenter_editor",
+                    "photo": "photo_editor",
+                    "chart": "motion_agent",
+                    "insert": "motion_agent",
+                }[category],
+                "speech": " ".join(plan.words[j].text for j in scene.source_word_ids),
+                "result_cue": plan.words[scene.result_word].text,
+                **scene.model_dump(exclude_none=True),
+            }
+        )
+    actual = {k: round(100 * v / plan.frames, 2) for k, v in frames.items()}
+    target = choice.target_percent.model_dump()
+    for category, percent in target.items():
+        if abs(actual[category] - percent) > 5 or bool(percent) != bool(
+            frames[category]
+        ):
+            raise ValueError(
+                f"Target {target}, measured {actual}. Revise cuts or explain and "
+                "choose targets within 5 percentage points of the timed scenes."
+            )
+    return {
+        "schema_version": 1,
+        "fps": plan.fps,
+        "width": plan.width,
+        "height": plan.height,
+        "language": plan.language,
+        "duration_frames": plan.frames,
+        "target_percent": target,
+        "actual_percent": actual,
+        "format_frames": frames,
+        "mix_reason": choice.mix_reason,
+        "scenes": tasks,
+        "captions": [c.model_dump() for c in plan.captions],
+        "numbers": [n.model_dump() for n in plan.numbers],
+        "words": [w.model_dump() for w in plan.words],
+    }

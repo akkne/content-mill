@@ -410,11 +410,18 @@
           "type": "string"
         },
         "page": {
-          "maxLength": 2000,
-          "minLength": 1,
-          "pattern": "^https?://[^/\\s]+",
-          "title": "Page",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "pattern": "^https?://[^/\\s]+",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
         },
         "author": {
           "maxLength": 600,
@@ -449,7 +456,6 @@
       },
       "required": [
         "title",
-        "page",
         "author",
         "terms",
         "credit",
@@ -576,6 +582,19 @@
           "minLength": 1,
           "title": "Source",
           "type": "string"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "maxLength": 900,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direction"
         },
         "start_frame": {
           "minimum": 0,
@@ -708,8 +727,11 @@
       "type": "integer"
     },
     "template_version": {
-      "const": 1,
       "default": 1,
+      "enum": [
+        1,
+        2
+      ],
       "title": "Template Version",
       "type": "integer"
     },

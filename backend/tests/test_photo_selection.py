@@ -76,7 +76,12 @@ def setup_edit():
             ),
         ),
     )
-    scene = Obj(visual=Card(kind="photo", brief=brief), start_frame=30, end_frame=60)
+    scene = Obj(
+        visual=Card(kind="photo", brief=brief),
+        direction="Show the kiosk",
+        start_frame=30,
+        end_frame=60,
+    )
     plan = Obj(scenes=[scene], fps=30, model_dump=dict)
     return edit, plan, calls, candidate, kb
 
@@ -142,6 +147,7 @@ def test_collection_is_first_and_binds_rights_to_unchanged_photo():
         json.dumps(record).encode() if name == "receipt" else b"saved"
     )
     assert not collection(edit, plan.scenes[0].visual.brief, "")
+    del record["source"]["page"]
     record["allow_reel"] = True
     assert pick_photo(edit, plan)[0][0][-1] == b"saved" and calls == []
     edit.state.clear()

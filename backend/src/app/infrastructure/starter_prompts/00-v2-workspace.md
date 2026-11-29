@@ -11,3 +11,5 @@
 ```sh
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
+
+Подготовь рядом с исходниками мастер-озвучку, transcript.json с индексами слов и storyboard.json с задачами исполнителей. Для пересборки сохрани выбранные фото и параметры движений, включая частоту 30 кадров/с и язык выпуска.
