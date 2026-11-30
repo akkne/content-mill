@@ -10,7 +10,7 @@ import { accessCookie } from "@/lib/session";
 
 type Preset = {
   slug: string; name: string; english: string; description: string; english_description: string;
-  frames: number; version: number; code: string;
+  frames: number; version: number; code: string; material_code?: string;
 };
 
 export default async function Transitions({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
@@ -24,18 +24,14 @@ export default async function Transitions({ searchParams }: { searchParams: Prom
     <main id="main-content" className={content}>
       <h1 className={pageTitle + " mb-5"}>{t("Шаблоны монтажа", "Editing templates")}</h1>
       <EditingNav active="transitions" project={project ?? ""} />
-      <p className="mb-5 text-sm text-muted">
-        {t("Фотографии для превью", "Preview photos")} · {" "}
-        <a download className="underline" href="/editing/transitions/photos/rocket">{t("Запуск DSCOVR", "DSCOVR launch")}</a> · {" "}
-        <a download className="underline" href="/editing/transitions/photos/hubble">Hubble eXtreme Deep Field</a>
-      </p>
       {response.ok ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {presets.map(preset => {
           const name = t(preset.name, preset.english);
-          return <article key={preset.slug} className={workPanel + " grid content-start gap-3"}>
+          return <article key={preset.slug} className={workPanel + " grid min-w-0 grid-cols-1 content-start gap-3"}>
             <video controls loop muted playsInline preload="metadata" aria-label={name}
               className="aspect-[9/16] max-h-80 w-full rounded-lg bg-black"
-              src={`/editing/transitions/${preset.slug}/preview`} />
+              poster={preset.version === 2 ? `/transitions/${preset.slug}-v2.webp` : undefined}
+              src={`/editing/transitions/${preset.slug}/preview?v=${preset.version}`} />
             <h2 className="text-xl font-bold">{name}</h2>
             <p>{t(preset.description, preset.english_description)}</p>
             <details><summary className="cursor-pointer font-bold">{t("Вызов из раскадровки", "Storyboard call")}</summary>
@@ -43,7 +39,9 @@ export default async function Transitions({ searchParams }: { searchParams: Prom
               <p className="mt-2 text-sm">{t("Добавьте в visual входящего фото или видеоплана.", "Add this to the incoming photo or video shot’s visual object.")}</p>
             </details>
             <details><summary className="cursor-pointer font-bold">{t("Исходник Python", "Python source")}</summary>
-              <pre className="mt-2 overflow-x-auto text-sm">{preset.code}</pre>
+              <pre className="mt-2 max-h-80 overflow-auto text-sm">{preset.code}</pre>
+              {preset.material_code && <><p className="mt-3 font-mono text-sm">material.py</p>
+                <pre className="mt-2 max-h-80 overflow-auto text-sm">{preset.material_code}</pre></>}
             </details>
           </article>;
         })}

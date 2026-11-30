@@ -61,7 +61,7 @@ class PhotoSource(Data):
 
 
 class Transition(Data):
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 1
     kind: Literal["swipe", "zoom_in", "zoom_out", "wipe", "dissolve"]
     frames: int = Field(default=10, ge=2, le=30)
 

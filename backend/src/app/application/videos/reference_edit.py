@@ -302,8 +302,9 @@ Choose detail_style from project directions, using caption_face=project for Mich
 IDs in references for a second state or registered foreground and clean plate. The photo editor
 sets motion geometry after opening the originals. For diagrams supplied as artwork set artwork=true.
 On an incoming photo/video after another cutaway you may set visual.transition with kind
-swipe (left to right), zoom_in, zoom_out, wipe (bottom to top), or dissolve, and frames (2–30,
-typically 10). Finish before or on its result word. Keep a straight cut when it reads better.
+swipe (sliding prism), zoom_in (faceted lens), zoom_out (fanning prints), wipe (rising satin),
+or dissolve (film burn). Set version=2 and frames (2–30, typically 24–30 if the beat allows).
+Finish before or on its result word. Keep a straight cut when it reads better.
 Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""
         for attempt in range(3):
             try:
