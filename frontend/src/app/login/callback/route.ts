@@ -28,7 +28,8 @@ export async function GET(request: NextRequest) {
         },
       );
       if (response.ok) {
-        await setSession(await response.json());
+        // The first navigation back from the identity provider is cross-site.
+        await setSession(await response.json(), "lax");
         destination = "/admin";
       } else if (response.status >= 500)
         destination = "/login?error=unavailable";
