@@ -60,12 +60,18 @@ def login(migrated_database, monkeypatch):
     )
     users = []
 
-    def create() -> dict[str, str]:
+    def create(*, admin: bool = False) -> dict[str, str]:
         email = f"project-{uuid4()}@example.test"
         user = auth_service().create_or_reset_user(
             email, "Project tester", "password-12345"
         )
         users.append(user.id)
+        if admin:
+            from app import owner
+
+            monkeypatch.setattr(owner, "ADMIN_EMAILS", owner.ADMIN_EMAILS | {email})
+            pair = auth_service().login_verified_admin(email, owner.ADMIN_EMAILS)
+            return {"Authorization": f"Bearer {pair.access_token}"}
         with TestClient(app) as client:
             pair = client.post(
                 "/api/v1/auth/login",
@@ -1204,7 +1210,7 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
 
 
 def test_project_mcp_tools_and_scope(login, monkeypatch):
-    owner, stranger, admin = login(), login(), login()
+    owner, stranger, admin = login(), login(), login(admin=True)
     with TestClient(app, base_url="http://localhost") as client:
 
         def create(headers):
@@ -1216,9 +1222,6 @@ def test_project_mcp_tools_and_scope(login, monkeypatch):
         project = create(owner)
         other = create(stranger)
         endpoint = project + "/mcp-token"
-        monkeypatch.setenv(
-            "MILL_ADMIN_USER_ID", client.get("/api/v1/me", headers=admin).json()["id"]
-        )
         for method in (client.post, client.delete):
             assert method(endpoint, headers=owner).status_code == 403
             assert method(endpoint, headers=stranger).status_code == 403
@@ -1642,13 +1645,10 @@ def test_avatar_library_project_snapshot_and_voice(login, video_model, missing_f
 def test_admin_client_settings_are_private_and_seed_new_videos(
     login, video_model, monkeypatch
 ):
-    admin, customer = login(), login()
+    admin, customer = login(admin=True), login()
     with TestClient(app) as client:
         me = "/api/v1/me"
         base = "/api/v1/admin/clients"
-        monkeypatch.setenv(
-            "MILL_ADMIN_USER_ID", client.get(me, headers=admin).json()["id"]
-        )
         name = "Studio " + str(uuid4())
         project = client.post(
             "/api/v1/projects", headers=customer, json={"name": name}
@@ -2334,9 +2334,11 @@ def test_expense_attribution_receipts_and_account_boundaries(login, monkeypatch)
             == []
         )
         assert client.get("/api/v1/admin/expenses", headers=other).status_code == 403
-        monkeypatch.setenv("MILL_ADMIN_USER_ID", str(user))
+        administrator = login(admin=True)
         assert (
-            client.get(f"/api/v1/admin/expenses?owner={user}").json()["totals"]
+            client.get(
+                f"/api/v1/admin/expenses?owner={user}", headers=administrator
+            ).json()["totals"]
             == report["totals"]
         )
         with session_factory().begin() as session:
@@ -2402,3 +2404,42 @@ def test_receipt_is_settled_after_closing_voice_library(login, monkeypatch):
         assert len(report["totals"]) == 1 and report["totals"][0]["estimates"] == 1
         assert float(report["days"][0]["amount"]) == 0.152175
         assert float(report["activities"][0]["amount"]) == 0.152175
+
+
+def test_crm_user_project_library_boundaries(login):
+    admin, client_user, empty_user = login(admin=True), login(), login()
+    with TestClient(app) as client:
+        owner = client.get("/api/v1/me", headers=client_user).json()["id"]
+        empty = client.get("/api/v1/me", headers=empty_user).json()["id"]
+        project = client.post(
+            "/api/v1/projects", headers=client_user, json={"name": "CRM studio"}
+        ).json()["id"]
+        prefix = "/api/v1/admin/users"
+        user_path = f"{prefix}/{owner}"
+        library = f"{user_path}/projects/{project}"
+        assert client.get(prefix, headers=client_user).status_code == 403
+        assert client.get(user_path, headers=admin).json()["items"][0]["id"] == project
+        assert client.get(f"{prefix}/{empty}", headers=admin).json()["items"] == []
+        assert (
+            client.get(
+                f"{prefix}/{empty}/projects/{project}", headers=admin
+            ).status_code
+            == 404
+        )
+        items = client.get(library, headers=admin).json()["nodes"]
+        node = next(n["id"] for n in items if n["kind"] == "document")
+        preview = library + "/nodes/" + node
+        assert "content" in client.get(preview, headers=admin).json()
+        assert client.get(preview, headers=client_user).status_code == 403
+        assert (
+            client.get(
+                f"{prefix}/{empty}/projects/{project}/nodes/{node}", headers=admin
+            ).status_code
+            == 404
+        )
+        assert (
+            client.get(
+                f"/api/v1/projects/{project}/nodes/tree", headers=admin
+            ).status_code
+            == 404
+        )

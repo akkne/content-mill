@@ -1,4 +1,5 @@
 "use server";
+import { requireAdminHost } from "@/lib/admin";
 import { apiError } from "@/lib/api-error";
 import { getTranslator } from "@/lib/server-language";
 
@@ -68,6 +69,7 @@ export async function renameProject(id: string, revision: number, name: string) 
 }
 
 export async function manageAgentToken(id: string, action: "issue" | "revoke"): Promise<{token?: string; message: string}> {
+  await requireAdminHost();
   const t = await getTranslator();
   try {
     const response = await projectRequest(`/api/v1/projects/${encodeURIComponent(id)}/mcp-token${action === "issue" ? "?ttl_hours=720" : ""}`, {

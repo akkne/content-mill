@@ -22,7 +22,7 @@ export async function AuthPage({ register = false, ownerSetup = false }: { regis
         <h1 className="my-[9px] text-[28px] leading-[1.3]" id="login-title">
           {ownerSetup ? t("Доступ владельца mill", "Set up your mill owner account") : register ? t("Регистрация в Content Mill", "Register for Content Mill") : t("Вход в Content Mill", "Sign in to Content Mill")}
         </h1>
-        {ownerSetup && <p className="mb-4 text-muted">{t("Укажи почту и задай пароль для входа в свою админ-панель.", "Choose the email and password you will use to sign in to your admin panel.")}</p>}
+        {ownerSetup && <p className="mb-4 text-muted">{t("Укажи почту и задай пароль для входа в Content Mill.", "Choose the email and password you will use to sign in to Content Mill.")}</p>}
         <LoginForm register={register} ownerSetup={ownerSetup} />
         <Link className="mt-5 inline-block underline underline-offset-4" href={register || ownerSetup ? "/login" : "/register"}>
           {register || ownerSetup ? t("Уже есть аккаунт? Войти", "Already have an account? Sign in") : t("Создать аккаунт", "Create account")}

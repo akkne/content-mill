@@ -53,9 +53,59 @@ class SqlAlchemyProjectRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def list_clients(self, query, mode, offset, limit):
+    def admin_users(self, query, offset, limit):
+        projects = (
+            select(func.count(ProjectModel.id))
+            .where(
+                ProjectModel.owner_id == UserModel.id,
+                ~ProjectModel.id.in_(select(AvatarWorkspaceModel.project_id)),
+            )
+            .scalar_subquery()
+        )
+        stmt = select(
+            UserModel.id,
+            UserModel.email,
+            UserModel.display_name,
+            projects.label("project_count"),
+        )
+        if query:
+            stmt = stmt.where(
+                or_(
+                    UserModel.email.icontains(query, autoescape=True),
+                    UserModel.display_name.icontains(query, autoescape=True),
+                )
+            )
+        rows = self.session.execute(
+            stmt.order_by(UserModel.email, UserModel.id).offset(offset).limit(limit)
+        ).mappings()
+        return [dict(row) for row in rows]
+
+    def admin_user(self, owner):
+        row = (
+            self.session.execute(
+                select(UserModel.id, UserModel.email, UserModel.display_name).where(
+                    UserModel.id == owner
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        return dict(row) if row else None
+
+    def finished_videos(self, project):
+        final = VideoModel.settings["production"]["files"]["final.mp4"]["node"].astext
+        stmt = (
+            select(VideoModel.id, VideoModel.title, final.label("node_id"))
+            .where(VideoModel.project_id == project, final.is_not(None))
+            .order_by(VideoModel.created_at.desc(), VideoModel.id)
+        )
+        return [dict(row) for row in self.session.execute(stmt).mappings()]
+
+    def list_clients(self, query, mode, offset, limit, owner=None):
         project = ProjectModel
         conditions = [~project.id.in_(select(AvatarWorkspaceModel.project_id))]
+        if owner is not None:
+            conditions.append(project.owner_id == owner)
         if query:
             conditions.append(
                 or_(

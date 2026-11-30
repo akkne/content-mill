@@ -112,7 +112,6 @@ export default async function ApiChecksPage() {
   return (
     <AppShell
       userName={user.display_name}
-      isAdmin={user.is_admin}
       section="Проверка API"
     >
       <main id="main-content" className={content}>
