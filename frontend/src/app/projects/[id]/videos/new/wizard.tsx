@@ -24,12 +24,13 @@ import { createVideo } from "../actions";
 
 
 export function Wizard({
-  projectId,
+  projectCode, projectId,
   initialCreationId, initialMontage,
   data,
 }: {
   initialCreationId: string;
   initialMontage?: string;
+  projectCode: string;
   projectId: string;
   data: VideoOptions;
 }) {
@@ -151,7 +152,7 @@ export function Wizard({
                 return;
               }
               setOpening(true);
-              window.location.replace(`/projects/${projectId}/videos/${encodeURIComponent(result.id)}`);
+              window.location.replace(`/projects/${projectCode}/videos/${encodeURIComponent(result.code)}`);
             });
           }}
         >
@@ -180,7 +181,7 @@ export function Wizard({
                   </select>
                 </label>}
                 {!data.montages.length && <p className="text-sm text-muted">{t("При первом заказе в проект добавится шаблон «Братья Мишлен».", "Your first order adds the Michelin brothers template to this project.")}</p>}
-                <Link className="text-accent underline" href={`/montage?project=${projectId}`}>{t("Добавить шаблон монтажа", "Add an editing template")}</Link>
+                <Link className="text-accent underline" href={`/montage?project=${projectCode}`}>{t("Добавить шаблон монтажа", "Add an editing template")}</Link>
               </div>
               <label className={fieldLabel}>
                 {t("Название или идея ролика", "Video title or idea")}

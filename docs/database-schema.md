@@ -2,6 +2,8 @@
 
 PostgreSQL хранит учётные записи, проекты, дерево базы знаний и метаданные файлов. Содержимое версий хранится в S3 по ключу `document_versions.storage_key`. Структуру задают [модели SQLAlchemy](../backend/src/app/infrastructure/database/models.py), историю изменений ведёт [Alembic](../backend/src/migrations/versions/).
 
+Таблицы `projects`, `videos`, `knowledge_nodes` и `users` содержат уникальный `public_number` типа BIGINT. Каждая таблица имеет собственную последовательность IDENTITY от 1 до 9 999 999 999. По этому полю интерфейс находит запись для короткого адреса. Первичные и внешние ключи остаются UUID. [Формат публичных ссылок](decisions/0075-public-links.md).
+
 ## Связи таблиц
 
 Подписи линий указывают поле внешнего ключа в дочерней таблице. Таблица `login_attempts` хранит попытки входа по `attempt_key` независимо от наличия учётной записи.

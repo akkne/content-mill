@@ -6,6 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.domain.public_links import public_id
 from app.domain.video import Video, VideoSource
 from app.domain.voice import VoiceDelivery
 from app.infrastructure.database.models import (
@@ -33,7 +34,12 @@ def as_video(row: VideoModel) -> Video:
         row.ready_at,
         row.generation_started_at,
         row.generation_finished_at,
+        public_id("video", row.public_number),
     )
+
+
+def video_values(video: Video) -> dict:
+    return {key: value for key, value in vars(video).items() if key != "public_id"}
 
 
 class VideoRepository:
@@ -167,18 +173,21 @@ class VideoRepository:
         return as_video(row) if row else None
 
     def insert(self, video: Video) -> bool:
-        return (
-            self.session.scalar(
-                insert(VideoModel)
-                .values(**vars(video))
-                .on_conflict_do_nothing(index_elements=[VideoModel.id])
-                .returning(VideoModel.id)
-            )
-            is not None
+        number = self.session.scalar(
+            insert(VideoModel)
+            .values(**video_values(video))
+            .on_conflict_do_nothing(index_elements=[VideoModel.id])
+            .returning(VideoModel.public_number)
         )
+        if number is None:
+            return False
+        video.public_id = public_id("video", number)
+        return True
 
     def save(self, video: Video) -> None:
-        self.session.merge(VideoModel(**vars(video)))
+        row = self.session.merge(VideoModel(**video_values(video)))
+        self.session.flush()
+        video.public_id = public_id("video", row.public_number)
 
     def delete(self, video: Video) -> None:
         self.session.delete(self.session.get(VideoModel, video.id))

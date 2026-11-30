@@ -4,6 +4,7 @@ import "server-only";
 import { projectRequest } from "./projects";
 
 export type KnowledgeNode = {
+  public_id: string;
   id: string;
   project_id: string;
   parent_id: string | null;

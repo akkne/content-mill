@@ -119,10 +119,11 @@ class AnimationLibrary:
                     items.append(
                         {
                             "id": folder.id,
+                            "public_id": folder.public_id,
                             "name": folder.name,
                             "english": folder.english_name,
                             "styles": assigned(folder),
-                            "preview": f"/projects/{project}/knowledge/files/{preview.id}/{versions[0].version}"
+                            "preview": f"/files/{preview.public_id}/{versions[0].version}"
                             if versions
                             else None,
                         }
@@ -154,7 +155,7 @@ class AnimationLibrary:
                 "english": folder.english_name,
                 **source.model_dump(),
                 "versions": versions,
-                "preview": f"/projects/{project}/knowledge/files/{preview.id}/{saved[0].version}"
+                "preview": f"/files/{preview.public_id}/{saved[0].version}"
                 if saved
                 else None,
             }

@@ -1,10 +1,12 @@
+import { openPublicRoute } from "@/lib/public-links";
 import { videoRequest } from "@/lib/videos";
 
 export async function GET(
   _: Request,
   { params }: { params: Promise<{ id: string; video: string }> },
 ) {
-  const { id, video } = await params;
+  const raw = await params;
+  const { project: id, video } = await openPublicRoute("/projects/[project]/videos/[video]/cover", { project: raw.id, video: raw.video });
   const response = await videoRequest(
     id,
     "/" + encodeURIComponent(video) + "/cover",

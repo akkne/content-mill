@@ -12,10 +12,10 @@ type Config = { description: string; category: "insert" | "chart"; frames: numbe
 type Source = { name: string; english: string; code: string; config: Config; preview?: string; versions?: Record<string,string> };
 export type Preset = Source & {slug: string};
 type Named = {id: string; name: string};
-export type Library = {items: (Named & {english:string; preview: string; styles: string[]})[]; styles: (Named & {english:string})[]; references: Named[]};
+export type Library = {items: (Named & {public_id:string; english:string; preview: string; styles: string[]})[]; styles: (Named & {english:string})[]; references: Named[]};
 type Draft = {id?:string; name:string; english:string; code:string; description:string; category:Config["category"]; seconds:number; arrival:number; params:string; versions:Record<string,string>; preview?:string};
 
-export function AnimationStudio({project, projects, presets, library}: {project:string;projects:Named[];presets:Preset[];library:Library}) {
+export function AnimationStudio({project, projectCode, projects, presets, library}: {project:string;projectCode:string;projects:(Named & {public_id:string})[];presets:Preset[];library:Library}) {
   const t=useTranslator();
   const router=useRouter();
   const [prompt,setPrompt]=useState("");
@@ -66,8 +66,8 @@ export function AnimationStudio({project, projects, presets, library}: {project:
   }
   return <div className="grid gap-6" aria-busy={busy}>
     {projects.length>0 && <label className={fieldLabel+" max-w-sm"}>{t("Проект","Project")}
-      <select className={field} disabled={busy} value={project} onChange={e=>router.push("/montage?tab=animations&project="+e.target.value)}>
-        {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+      <select className={field} disabled={busy} value={projectCode} onChange={e=>router.push("/montage?tab=animations&project="+e.target.value)}>
+        {projects.map(p=><option key={p.id} value={p.public_id}>{p.name}</option>)}
       </select></label>}
     {project ? <form className={workPanel+" grid gap-3"} onSubmit={e=>{e.preventDefault();if(referenceWorking||busy||(reference?.reference&&!reference.analysis))return;run(t("Codex готовит код и превью…","Codex is creating the code and preview…"),async()=>{
       const source=await request("generate",{prompt,reference:reference?.reference,preset:reference?.preset,analysis:reference?.analysis});open(source);setStatus("");
@@ -104,10 +104,10 @@ export function AnimationStudio({project, projects, presets, library}: {project:
         {item.preview&&<video className="aspect-[9/16] max-h-56 w-full rounded-lg bg-black" src={item.preview} muted controls loop playsInline preload="metadata" aria-label={t(item.name,item.english || item.name)}/>}
         <h3 className="font-bold">{t(item.name,item.english || item.name)}</h3>
         <button className={secondaryButton} disabled={busy} onClick={()=>run("",async()=>open({...await request("detail",{},item.id),preview:item.preview},item.id))}>{t("Редактировать","Edit")}</button>
-        <Link className="text-accent underline" href={`/projects/${project}/knowledge?folder=${item.id}`}>{t("Файлы в базе знаний","Knowledge base files")}</Link>
+        <Link className="text-accent underline" href={`/projects/${projectCode}/knowledge?folder=${item.public_id}`}>{t("Файлы в базе знаний","Knowledge base files")}</Link>
         <fieldset disabled={busy} className="grid gap-2"><legend className="mb-1 font-bold">{t("Использовать в стиле","Use in editing style")}</legend>
           {library.styles.map(style=><label key={style.id} className="flex items-center gap-2"><input type="checkbox" checked={item.styles.includes(style.id)} onChange={e=>{const enabled=e.target.checked;run("",async()=>{await request("style",{style:style.id,enabled},item.id);router.refresh();});}}/>{t(style.name,style.english || style.name)}</label>)}
-          {!library.styles.length&&<Link href={`/montage?project=${project}`}>{t("Добавить стиль монтажа","Add an editing style")}</Link>}
+          {!library.styles.length&&<Link href={`/montage?project=${projectCode}`}>{t("Добавить стиль монтажа","Add an editing style")}</Link>}
         </fieldset>
       </article>)}</div></section>}
     <section><h2 className="mb-3 text-xl font-bold">{t("Готовые шаблоны","Starter animations")}</h2>

@@ -10,6 +10,7 @@ from app.domain.project import (
     Project,
     ProjectContext,
 )
+from app.domain.public_links import public_id
 from app.infrastructure.database.models import (
     AvatarWorkspaceModel,
     DocumentVersionModel,
@@ -32,6 +33,7 @@ def as_project(model: ProjectModel) -> Project:
         model.created_at,
         model.video_duration,
         model.video_style,
+        public_id("project", model.public_number),
     )
 
 
@@ -95,7 +97,14 @@ class SqlAlchemyProjectRepository:
     def finished_videos(self, project):
         final = VideoModel.settings["production"]["files"]["final.mp4"]["node"].astext
         stmt = (
-            select(VideoModel.id, VideoModel.title, final.label("node_id"))
+            select(
+                VideoModel.id,
+                VideoModel.title,
+                final.label("node_id"),
+                VideoModel.settings["production"]["montage_output_node"].astext.label(
+                    "output_node"
+                ),
+            )
             .where(VideoModel.project_id == project, final.is_not(None))
             .order_by(VideoModel.created_at.desc(), VideoModel.id)
         )

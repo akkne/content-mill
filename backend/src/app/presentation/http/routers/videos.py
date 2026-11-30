@@ -35,6 +35,7 @@ def list_videos(
         "items": [
             {
                 "id": v.id,
+                "public_id": v.public_id,
                 "title": v.title,
                 "status": v.status,
                 "created_at": v.created_at,

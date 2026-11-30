@@ -16,12 +16,14 @@ from app.presentation.http.routers.media import router as media_router
 from app.presentation.http.routers.montage import router as montage_router
 from app.presentation.http.routers.motion import router as motion_router
 from app.presentation.http.routers.projects import router as projects_router
+from app.presentation.http.routers.public_links import router as public_links_router
 from app.presentation.http.routers.script_jobs import router as script_jobs_router
 from app.presentation.http.routers.search import router as search_router
 from app.presentation.http.routers.videos import router as videos_router
 from app.presentation.http.routers.voices import router as voices_router
 
 router = APIRouter()
+router.include_router(public_links_router)
 router.include_router(animations_router)
 router.include_router(montage_router)
 router.include_router(motion_router)

@@ -12,7 +12,7 @@ export async function createProject(formData: FormData): Promise<string> {
   const t = await getTranslator();
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return t("Введите название проекта", "Enter a project name");
-  let project: { id: string };
+  let project: { public_id: string };
   try {
     const response = await projectRequest("/api/v1/projects", {
       method: "POST",
@@ -20,12 +20,12 @@ export async function createProject(formData: FormData): Promise<string> {
       body: JSON.stringify({ name }),
     });
     if (!response.ok) return t("Не удалось создать проект. Попробуйте ещё раз.", "Could not create project. Try again.");
-    project = await response.json() as { id: string };
+    project = await response.json() as { public_id: string };
   } catch {
     return t("Сервер недоступен. Повторите попытку позже.", "Server unavailable. Try again later.");
   }
   revalidatePath("/projects");
-  redirect(`/projects/${project.id}`);
+  redirect(`/projects/${project.public_id}`);
 }
 
 export async function saveProjectContext(
@@ -43,7 +43,7 @@ export async function saveProjectContext(
     if (response.status === 409) return { error: t("Контекст изменился в другой вкладке. Обновите страницу и повторите правку.", "The context changed in another tab. Refresh the page and edit again."), conflict: true };
     if (!response.ok) return { error: response.status === 422 ? t("Проверьте длину и заполнение полей.", "Check field lengths and required values.") : t("Не удалось сохранить контекст.", "Could not save context.") };
     const context = await response.json() as ProjectContext;
-    revalidatePath(`/projects/${id}`);
+    revalidatePath("/projects/[id]", "page");
     return { context };
   } catch {
     return { error: t("Сервер недоступен. Повторите сохранение позже.", "Server unavailable. Try saving later.") };
@@ -61,7 +61,7 @@ export async function renameProject(id: string, revision: number, name: string) 
     if (response.status === 409) return t("Название изменилось в другой вкладке. Обновите страницу.", "The name changed in another tab. Refresh the page.");
     if (!response.ok) return t("Не удалось сохранить название проекта.", "Could not save project name.");
     revalidatePath("/projects");
-    revalidatePath(`/projects/${id}`, "layout");
+    revalidatePath("/projects/[id]", "layout");
     return "";
   } catch {
     return t("Сервер недоступен. Повторите сохранение позже.", "Server unavailable. Try saving later.");
@@ -93,7 +93,7 @@ export async function prepareScript(project: string, brief: string, runAt: strin
       body: JSON.stringify({ brief, run_at: runAt }),
     });
     if (!response.ok) return apiError(t, (await response.json()).error?.message, t("Не удалось запустить задание.", "Could not start job."));
-    revalidatePath(`/projects/${project}`);
+    revalidatePath("/projects/[id]", "page");
     return "";
   } catch {
     return t("Сервер недоступен. Попробуйте ещё раз.", "Server unavailable. Try again.");
@@ -104,7 +104,7 @@ export async function cancelScript(project: string, job: string) {
   const t = await getTranslator();
   try {
     const response = await projectRequest(`/api/v1/projects/${encodeURIComponent(project)}/scripts/${encodeURIComponent(job)}`, { method: "DELETE" });
-    revalidatePath(`/projects/${project}`);
+    revalidatePath("/projects/[id]", "page");
     return response.ok ? t("Задание отменено.", "Job cancelled.") : t("Задание уже недоступно для отмены.", "The job can no longer be cancelled.");
   } catch {
     return t("Сервер недоступен.", "Server unavailable.");

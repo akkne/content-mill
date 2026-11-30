@@ -100,7 +100,7 @@ export function StyleReference({
         reference: version.id,
         name: node.name,
         video: false,
-        url: `/projects/${project}/knowledge/files/${node.id}/${version.version}`,
+        url: `/files/${node.public_id}/${version.version}`,
       });
     });
   }
@@ -224,7 +224,7 @@ export function StyleReference({
                 reference: v.id,
                 name: n.name,
                 video: n.kind === "video",
-                url: `/projects/${project}/knowledge/files/${n.id}/${v.version}`,
+                url: `/files/${n.public_id}/${v.version}`,
               }),
             );
           }}

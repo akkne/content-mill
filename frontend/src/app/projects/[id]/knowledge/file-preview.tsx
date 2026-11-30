@@ -49,8 +49,8 @@ export function DocumentBody({ content, format }: { content: string; format: str
   return <pre className="wrap-anywhere p-[26px] font-mono leading-[1.8] whitespace-pre-wrap">{content || t("Документ пуст.", "The document is empty.")}</pre>;
 }
 
-export function MediaBody({ format, url, name, onError }: {
-  format: string; url: string; name: string; onError: () => void;
+export function MediaBody({ format, url, openUrl, name, onError }: {
+  format: string; url: string; openUrl: string; name: string; onError: () => void;
 }) {
   const t = useTranslator();
   return (
@@ -61,7 +61,7 @@ export function MediaBody({ format, url, name, onError }: {
         // eslint-disable-next-line @next/next/no-img-element -- signed original from project storage
         <img className="max-h-[55vh] max-w-full object-contain" src={url} alt={name} />
       ) : (
-        <a href={url} target="_blank" rel="noreferrer">{format === "application/pdf" ? t("Открыть PDF", "Open PDF") : t("Открыть оригинал ↗", "Open original ↗")}</a>
+        <a href={openUrl} target="_blank" rel="noreferrer">{format === "application/pdf" ? t("Открыть PDF", "Open PDF") : t("Открыть оригинал ↗", "Open original ↗")}</a>
       )}
     </div>
   );

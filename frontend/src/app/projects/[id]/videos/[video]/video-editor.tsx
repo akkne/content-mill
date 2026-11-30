@@ -22,7 +22,7 @@ import { saveVideo } from "../actions";
 export function VideoEditor({
   item,
   project,
-  projectId,
+  projectId, projectCode, videoCode, fileCodes,
   voices, photos,
 }: {
   photos: {id:string;name:string}[];
@@ -30,6 +30,7 @@ export function VideoEditor({
   item: ProjectVideo;
   project: string;
   projectId: string;
+  projectCode: string; videoCode: string; fileCodes: Record<string,string>;
 }) {
   const locale = useInterfaceLanguage();
   const t = useTranslator();
@@ -43,11 +44,11 @@ export function VideoEditor({
   const recording = item.settings.speaker_source_id;
   const original = item.settings.sources.find(s => recording ? s.id === recording : s.format.startsWith("video/"));
   const originalUrl =
-    original &&
-    `/projects/${projectId}/knowledge/files/${original.node_id}/${original.version}`;
+    original && fileCodes[original.node_id] &&
+    `/files/${fileCodes[original.node_id]}/${original.version}`;
   const production = item.settings.production;
   const files = production?.files ?? {};
-  const fileUrl = (node: string) => `/projects/${projectId}/knowledge/files/${node}/1`;
+  const fileUrl = (node: string) => fileCodes[node] ? `/files/${fileCodes[node]}/1` : undefined;
   const final = files["final.mp4"];
   const editDraft = files["edit-draft.mp4"];
   const mediaUrl = final ? fileUrl(final.node) : editDraft ? fileUrl(editDraft.node) : originalUrl;
@@ -166,7 +167,7 @@ export function VideoEditor({
           </a>
           <a
             className={secondaryButton}
-            href={files["scene-01.png"] ? fileUrl(files["scene-01.png"].node) : `/projects/${projectId}/videos/${item.id}/cover`}
+            href={files["scene-01.png"] ? fileUrl(files["scene-01.png"].node) : `/projects/${projectCode}/videos/${videoCode}/cover`}
             download
           >
             {t("Скачать обложку", "Download cover")}
@@ -424,7 +425,7 @@ export function VideoEditor({
             </p>
           </div>
         )}
-        {Object.keys(files).length > 0 && <ProductionFiles project={projectId} files={files} />}
+        {Object.keys(files).length > 0 && <ProductionFiles codes={fileCodes} project={projectId} files={files} />}
         {item.settings.sources.length > 0 && (
           <div className={workPanel}>
             <h3 className="mb-2 font-bold">{t("Материалы базы знаний", "Knowledge base materials")}</h3>

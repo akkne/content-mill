@@ -1,3 +1,4 @@
+import { publicLinks } from "@/lib/public-links";
 import Link from "next/link";
 import { adminData } from "@/lib/admin";
 import { getTranslator } from "@/lib/server-language";
@@ -18,6 +19,7 @@ export default async function Directory({
   const data = await adminData<{ items: AdminUser[]; has_more: boolean }>(
     "users?" + query,
   );
+  const links = await publicLinks({ owner: data.items.map(u => u.id) });
   const t = await getTranslator();
   return (
     <>
@@ -47,7 +49,7 @@ export default async function Directory({
             {data.items.map((user) => (
               <tr key={user.id}>
                 <td>
-                  <Link className={crmLink} href={"/admin/users/" + user.id}>
+                  <Link className={crmLink} href={"/admin/users/" + links.owner[user.id].code}>
                     {user.display_name}
                   </Link>
                 </td>

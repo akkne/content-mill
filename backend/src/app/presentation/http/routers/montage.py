@@ -62,6 +62,7 @@ def installed(project_id: UUID, user: CurrentUser, service: KnowledgeServiceDepe
     return [
         {
             "id": n.id,
+            "public_id": n.public_id,
             "name": n.name,
             "english": n.english_name,
             "slug": n.folder_role.removeprefix("style:"),

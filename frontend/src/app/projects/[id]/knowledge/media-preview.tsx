@@ -26,11 +26,12 @@ export function MediaPreview({ project, node, path, onChange, onClose }: {
     return () => { active = false; };
   }, [project, node.id, node.revision, number, attempt]);
 
+  const openUrl = preview ? `/files/${node.public_id}/${preview.version.version}` : "";
   return (
     <FileDialog name={node.name} path={path} onClose={onClose}>
       {preview ? (
         <>
-          <MediaBody format={preview.version.format} url={preview.url} name={node.name}
+          <MediaBody format={preview.version.format} url={preview.url} openUrl={openUrl} name={node.name}
             onError={() => setError(t("Не удалось открыть файл. Обновите ссылку или скачайте оригинал.", "Could not open the file. Refresh the link or download the original."))} />
           <div className={kbDocumentFoot}>
             <label>
@@ -52,10 +53,10 @@ export function MediaPreview({ project, node, path, onChange, onClose }: {
             <span>
               {preview.version.format} · {Math.ceil(preview.version.size_bytes / 1024)} {t("КиБ", "KiB")}
             </span>
-            <a download={node.name} href={`/projects/${project}/knowledge/files/${node.id}/${preview.version.version}?download`}>
+            <a download={node.name} href={openUrl + "?download"}>
               {t("Скачать", "Download")}
             </a>
-            <a href={preview.url} target="_blank" rel="noreferrer">
+            <a href={openUrl} target="_blank" rel="noreferrer">
               {t("Открыть оригинал ↗", "Open original ↗")}
             </a>
           </div>

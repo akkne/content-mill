@@ -16,7 +16,12 @@ def generated_reels(nodes, videos) -> list[dict]:
         for video in videos
         if video["node_id"] in by_id
     }
+    indexed_outputs = {
+        video.get("output_node") for video in videos if video["node_id"] in by_id
+    }
     for node in nodes:
+        if str(node.id) in indexed_outputs:
+            continue
         parent = by_id.get(str(node.parent_id))
         if node.kind != "video" or not parent:
             continue
@@ -81,6 +86,7 @@ class ClientAdministration:
                 "nodes": [
                     {
                         "id": n.id,
+                        "public_id": n.public_id,
                         "parent_id": n.parent_id,
                         "kind": n.kind,
                         "name": n.name,

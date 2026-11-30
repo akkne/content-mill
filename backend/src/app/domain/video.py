@@ -144,6 +144,8 @@ class Video:
     generation_started_at: datetime | None = None
     generation_finished_at: datetime | None = None
 
+    public_id: str = ""
+
     def needs_order_check(self) -> bool:
         state = self.settings.get("production", {})
         failure = state.get("failure", {})

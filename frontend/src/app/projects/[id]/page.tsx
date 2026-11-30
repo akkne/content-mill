@@ -1,3 +1,4 @@
+import { openPublicRoute } from "@/lib/public-links";
 import { getTranslator } from "@/lib/server-language";
 import { backLink, content, eyebrow, pageLead, pageTitle, secondaryButton } from "@/app/ui-styles";
 import Link from "next/link";
@@ -14,13 +15,14 @@ import { ContextEditor } from "./context-editor";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({ params, searchParams }: { searchParams: Promise<Record<string,string | string[]>>; params: Promise<{ id: string }> }) {
   const t = await getTranslator();
   const access = (await cookies()).get(accessCookie)?.value;
   if (!access) redirect("/login");
   const user = await fetchCurrentUser(access);
   if (!user) redirect("/login");
-  const { id } = await params;
+  const { id: code } = await params;
+  const { project: id } = await openPublicRoute("/projects/[project]", { project: code }, await searchParams);
   let project;
   let context;
   try { [project, context] = await Promise.all([loadProject(id), loadContext(id)]); }
@@ -36,7 +38,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <h1 className={pageTitle}>{project.name}</h1>
         <Link
           className={`${secondaryButton} mb-5 inline-flex items-center`}
-          href={`/projects/${id}/knowledge`}
+          href={`/projects/${code}/knowledge`}
         >
           {t("Открыть базу знаний →", "Open knowledge base →")}
         </Link>

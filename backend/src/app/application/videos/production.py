@@ -22,6 +22,7 @@ from app.application.knowledge.seed_documents import create_entry
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.scripts.jobs import ScriptModel
 from app.application.videos.cast import avatar_references, validate_cast_scene
+from app.application.videos.output_names import video_output_name
 from app.application.videos.presenter_photo import save_photo
 from app.application.videos.reel_media import ReelMedia
 from app.application.videos.references import (
@@ -693,30 +694,40 @@ class VideoProduction:
                         work,
                         self.store,
                         cleanup,
-                        video.project_id,
+                        video,
                         UUID(office["avatar"]),
                         office["key"],
-                        f"Кабинет · {video.id}.png",
                         body,
                     )
                     office["photo"] = str(version.id)
                     continue
                 if "folder" not in state:
+                    scope = work.agent.scope(video.project_id)
+                    if not scope or not work.knowledge.owns_project(
+                        video.project_id, scope.owner_id
+                    ):
+                        return
+                    nodes = work.knowledge.list(video.project_id)
                     root = next(
                         (
                             n
-                            for n in work.knowledge.list(video.project_id)
+                            for n in nodes
                             if n.parent_id is None
                             and n.name == "Ролики"
                             and n.kind == "folder"
                         ),
                         None,
                     )
+                    parent_id = root.id if root else None
                     folder = work.knowledge.create(
                         video.project_id,
-                        root.id if root else None,
+                        parent_id,
                         "folder",
-                        f"{video.title[:72]} · {video.id}",
+                        video_output_name(
+                            video.title,
+                            video.created_at,
+                            (n.name for n in nodes if n.parent_id == parent_id),
+                        ),
                     )
                     state["folder"] = str(folder.id)
                 parent = UUID(state["folder"])

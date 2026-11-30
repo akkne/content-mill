@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { backendUrl } from "./backend";
 import { accessCookie } from "./session";
 
-export type Project = { id: string; owner_id: string; name: string; revision: number; created_at: string };
+export type Project = { public_id: string; id: string; owner_id: string; name: string; revision: number; created_at: string };
 export type ProjectContext = {
   project_id: string;
   revision: number;

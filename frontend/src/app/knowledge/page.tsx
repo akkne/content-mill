@@ -16,7 +16,7 @@ export default async function KnowledgeProjects() {
   const user = token && await fetchCurrentUser(token);
   if (!user) redirect("/login");
   const projects = await loadProjects();
-  if (projects.length === 1) redirect(`/projects/${projects[0].id}/knowledge`);
+  if (projects.length === 1) redirect(`/projects/${projects[0].public_id}/knowledge`);
   return (
     <AppShell userName={user.display_name} section="База знаний">
       <main className={content} id="main-content">
@@ -24,7 +24,7 @@ export default async function KnowledgeProjects() {
         {projects.length ? (
           <div className={projectGrid}>
             {projects.map((p) => (
-              <Link className={projectCard} href={`/projects/${p.id}/knowledge`} key={p.id}>
+              <Link className={projectCard} href={`/projects/${p.public_id}/knowledge`} key={p.id}>
                 <strong className="text-base">{p.name}</strong>
                 <span className="font-bold text-accent">{t("Открыть папки →", "Open folders →")}</span>
               </Link>

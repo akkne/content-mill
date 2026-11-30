@@ -1,3 +1,4 @@
+import { openPublicRoute } from "@/lib/public-links";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminData } from "@/lib/admin";
@@ -8,7 +9,7 @@ import { crmLink } from "../../../directory";
 
 type Node = Pick<
   KnowledgeNode,
-  "id" | "parent_id" | "kind" | "name" | "folder_role"
+  "id" | "public_id" | "parent_id" | "kind" | "name" | "folder_role"
 >;
 type Library = {
   name: string;
@@ -29,7 +30,9 @@ export default async function ProjectLibrary({
   params: Promise<{ owner: string; project: string }>;
   searchParams: Promise<{ node?: string; version?: string; view?: string }>;
 }) {
-  const { owner, project } = await params;
+  const codes = await params;
+  const query = await searchParams;
+  const { owner, project, node: nodeId } = await openPublicRoute("/admin/users/[owner]/[project]", codes, query, ["node"]);
   const api =
     "users/" +
     encodeURIComponent(owner) +
@@ -37,16 +40,15 @@ export default async function ProjectLibrary({
     encodeURIComponent(project);
   const data = await adminData<Library>(api);
   const t = await getTranslator();
-  const query = await searchParams;
   const byId = new Map(data.nodes.map((n) => [n.id, n]));
-  const node = query.node ? byId.get(query.node) : undefined;
+  const node = nodeId ? byId.get(nodeId) : undefined;
   if (query.node && !node) notFound();
   const videos = query.view === "videos";
-  const path = "/admin/users/" + owner + "/" + project;
+  const path = "/admin/users/" + codes.owner + "/" + codes.project;
   function href(id?: string, version?: number) {
     const search = new URLSearchParams();
     if (videos) search.set("view", "videos");
-    if (id) search.set("node", id);
+    if (id) search.set("node", byId.get(id)!.public_id);
     if (version) search.set("version", String(version));
     return path + "?" + search;
   }
@@ -72,7 +74,7 @@ export default async function ProjectLibrary({
   return (
     <>
       <div>
-        <Link className={crmLink} href={"/admin/users/" + owner}>
+        <Link className={crmLink} href={"/admin/users/" + codes.owner}>
           {t("← Проекты пользователя", "← User projects")}
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{data.name}</h1>
@@ -86,7 +88,7 @@ export default async function ProjectLibrary({
         </Link>
         <Link
           className={crmLink}
-          href={"/admin/expenses?" + new URLSearchParams({ owner, project })}
+          href={"/admin/expenses?" + new URLSearchParams(codes)}
         >
           {t("Расходы проекта", "Project expenses")}
         </Link>

@@ -40,6 +40,6 @@ export async function saveClient(
       "Could not save settings. Check the fields and your access.",
     );
   revalidatePath("/admin/users/[owner]", "page");
-  revalidatePath("/projects/" + id + "/videos/new");
+  revalidatePath("/projects/[id]/videos/new", "page");
   return t("Сохранено", "Saved");
 }

@@ -1,3 +1,4 @@
+import { openPublicRoute, publicLinks } from "@/lib/public-links";
 import Link from "next/link";
 
 import {
@@ -66,8 +67,12 @@ export async function ExpenseReport({
     const value = params[key];
     if (typeof value === "string" && value) query.set(key, value);
   }
+  const objectKeys = admin ? ["project", "video", "owner"] : ["project", "video"];
+  const ids = await openPublicRoute(base, {}, params, objectKeys);
+  const apiQuery = new URLSearchParams(query);
+  for (const key of objectKeys) if (ids[key]) apiQuery.set(key, ids[key]);
   const result = await projectRequest(
-    "/api/v1/" + (admin ? "admin/expenses" : "expenses") + "?" + query,
+    "/api/v1/" + (admin ? "admin/expenses" : "expenses") + "?" + apiQuery,
   );
   const invalid = result.status === 422;
   if (!result.ok && !invalid)
@@ -84,6 +89,11 @@ export async function ExpenseReport({
         items: [],
       }
     : await result.json();
+  const links = await publicLinks({
+    project: report.projects.map(p => p.id),
+    video: report.items.flatMap(row => row.video_id ? [row.video_id] : []),
+    owner: report.owners?.map(o => o.id) ?? [],
+  });
   const count = report.totals.reduce((n, row) => n + row.count, 0);
   const unknown = report.totals.find((row) => !row.currency)?.count || 0;
   const dayGroups = Map.groupBy(report.days, (row) => row.day);
@@ -156,7 +166,7 @@ export async function ExpenseReport({
           >
             <option value="">{t("Все проекты", "All projects")}</option>
             {report.projects.map((p) => (
-              <option key={p.id} value={p.id}>
+              <option key={p.id} value={links.project[p.id].code}>
                 {p.name}
               </option>
             ))}
@@ -172,7 +182,7 @@ export async function ExpenseReport({
             >
               <option value="">{t("Все пользователи", "All users")}</option>
               {report.owners?.map((o) => (
-                <option key={o.id} value={o.id}>
+                <option key={o.id} value={links.owner[o.id].code}>
                   {o.email}
                 </option>
               ))}
@@ -361,16 +371,16 @@ export async function ExpenseReport({
                       className="flex justify-between gap-4 border-t border-line py-2.5"
                     >
                       <dt>
-                        {id ? (
+                        {id && links.project[id] ? (
                           <Link
                             className="text-accent"
-                            href={link({ project: id, page: "" })}
+                            href={link({ project: links.project[id].code, page: "" })}
                           >
                             {projectNames.get(id) ||
                               t("Удалённый проект", "Deleted project")}
                           </Link>
                         ) : (
-                          t("Личная библиотека", "Personal library")
+                          id ? t("Удалённый проект", "Deleted project") : t("Личная библиотека", "Personal library")
                         )}
                       </dt>
                       <dd className="font-bold tabular-nums">
@@ -425,12 +435,12 @@ export async function ExpenseReport({
                                 : t("Личная библиотека", "Personal library"))}
                             {row.video && (
                               <div>
-                                {admin ? (
+                                {admin || !row.project_id || !row.video_id || !links.project[row.project_id] || !links.video[row.video_id] ? (
                                   row.video
                                 ) : (
                                   <Link
                                     className="text-accent"
-                                    href={`/projects/${row.project_id}/videos/${row.video_id}`}
+                                    href={`/projects/${links.project[row.project_id].code}/videos/${links.video[row.video_id].code}`}
                                   >
                                     {row.video}
                                   </Link>

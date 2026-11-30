@@ -12,6 +12,7 @@ class Project:
     created_at: datetime
     video_duration: int = 30
     video_style: str = "По сценарию"
+    public_id: str = ""
 
 
 @dataclass(frozen=True)

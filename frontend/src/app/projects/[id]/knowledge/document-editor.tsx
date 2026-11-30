@@ -56,7 +56,7 @@ export function DocumentEditor({ draft, markdown, setDraft, project, images }: {
                 insert(
                   "![",
                   image.name.replaceAll("[", "").replaceAll("]", ""),
-                  `](/projects/${project}/knowledge/files/${image.id}/${result.data.version.version})`,
+                  `](/files/${image.public_id}/${result.data.version.version})`,
                 );
               }}
             >
