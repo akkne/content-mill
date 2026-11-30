@@ -15,11 +15,17 @@ def create_entry(
     repository: KnowledgeRepository,
     store: DocumentStore,
     cleanup: ExitStack,
+    role: str | None = None,
 ) -> KnowledgeNode:
-    node = repository.create(project_id, parent, entry.kind, entry.name)
+    node = repository.create(project_id, parent, entry.kind, entry.name, role)
     if entry.kind == "folder":
         return node
-    key = f"projects/{project_id}/nodes/{node.id}/versions/{uuid4()}"
+    append_version(node, entry, 1, repository, store, cleanup)
+    return replace(node, revision=node.revision + 1)
+
+
+def append_version(node, entry, number, repository, store, cleanup):
+    key = f"projects/{node.project_id}/nodes/{node.id}/versions/{uuid4()}"
     mime = {"markdown": "text/markdown", "plain": "text/plain"}.get(
         entry.format, entry.format
     )
@@ -28,7 +34,7 @@ def create_entry(
     version = repository.add_version(
         node.id,
         node.revision,
-        1,
+        number,
         entry.format,
         len(entry.content),
         sha256(entry.content).hexdigest(),
@@ -37,4 +43,4 @@ def create_entry(
     )
     if version is None:
         raise RevisionConflict
-    return replace(node, revision=node.revision + 1)
+    return version

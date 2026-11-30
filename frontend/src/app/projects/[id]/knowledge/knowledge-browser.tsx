@@ -26,7 +26,7 @@ type ContextSources = { ids: string[]; revision: number };
 const folderButton =
   "flex min-h-[38px] items-center gap-2 truncate rounded-lg pr-3 pl-[calc(12px+var(--folder-depth,0)*16px)] py-[7px] text-left text-muted hover:bg-tint hover:text-accent aria-[current=page]:bg-tint aria-[current=page]:text-accent min-[761px]:shrink-0";
 
-export function KnowledgeBrowser({ initial, initialSources, projectId, projectName, avatarProjects, avatarAssignments, libraryVoices }: { avatarAssignments?: Record<string, string[]>; libraryVoices?: SavedVoice[]; avatarProjects?: Project[]; initialSources: ContextSources; initial: KnowledgeNode[]; projectId: string; projectName: string }) {
+export function KnowledgeBrowser({ initialFolder, initial, initialSources, projectId, projectName, avatarProjects, avatarAssignments, libraryVoices }: { initialFolder?: string; avatarAssignments?: Record<string, string[]>; libraryVoices?: SavedVoice[]; avatarProjects?: Project[]; initialSources: ContextSources; initial: KnowledgeNode[]; projectId: string; projectName: string }) {
   const locale = useInterfaceLanguage();
   const t = useTranslator();
   function displayName(node: KnowledgeNode) {
@@ -35,6 +35,9 @@ export function KnowledgeBrowser({ initial, initialSources, projectId, projectNa
       "Лицо крупным планом":"Face close-ups", "В полный рост":"Full body", "Дополнительные ракурсы":"Additional angles",
       "Сгенерированные фотографии":"Generated photos", "Описание аватара.md":"Avatar description.md",
     };
+    if (node.folder_role === "montage" && node.name === "Монтаж") return t(node.name, "Editing");
+    if (node.folder_role === "montage_outputs" && node.name === "Готовые работы") return t(node.name, "Completed works");
+    if (node.folder_role === "montage_works" && node.name === "Готовые работы.md") return t(node.name, "Completed works.md");
     if(!["avatars","voices","photos","wardrobe","consent"].includes(node.folder_role??"") && !(node.kind==="document" && node.name==="Описание аватара.md")) return node.name;
     return t(node.name, defaults[node.name]??node.name);
   }
@@ -44,7 +47,7 @@ export function KnowledgeBrowser({ initial, initialSources, projectId, projectNa
   const [nodes, setNodes] = useState(initial);
   const [addingProfile, setAddingProfile] = useState(false);
   const [profileName, setProfileName] = useState("");
-  const [folderId, setFolderId] = useState<string | null>(avatarProjects ? initial.find(n=>n.folder_role==="avatars")?.id ?? null : null);
+  const [folderId, setFolderId] = useState<string | null>(avatarProjects ? initial.find(n=>n.folder_role==="avatars")?.id ?? null : initial.find(n => n.id === initialFolder && n.kind === "folder")?.id ?? null);
   const [query, setQuery] = useState("");
   const [searchIds, setSearchIds] = useState<string[] | null>(null);
   const [searching, setSearching] = useState(false);

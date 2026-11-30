@@ -1,5 +1,6 @@
 import os
 from functools import cached_property
+from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
@@ -66,13 +67,15 @@ class S3DocumentStore:
             ExpiresIn=600,
         )
 
-    def download_url(self, key: str) -> str:
+    def download_url(self, key: str, filename: str | None = None) -> str:
+        params = {"Bucket": self.bucket, "Key": key}
+        if filename:
+            params["ResponseContentDisposition"] = (
+                "attachment; filename*=UTF-8''" + quote(filename, safe="")
+            )
         return self.public_client.generate_presigned_url(
             "get_object",
-            Params={
-                "Bucket": self.bucket,
-                "Key": key,
-            },
+            Params=params,
             ExpiresIn=900,
         )
 

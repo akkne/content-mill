@@ -71,3 +71,4 @@
 - [0065. Видеоперебивки в монтаже](0065-video-cutaways.md)
 - [0066. Расходы на генерацию](0066-generation-expenses.md)
 - [0067. Пересчёт LumCoin в доллары](0067-lumcoin-usd.md)
+- [0068. Монтажные шаблоны в проектах](0068-montage-templates.md)

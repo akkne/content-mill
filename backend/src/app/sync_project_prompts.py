@@ -3,12 +3,14 @@
 import argparse
 import json
 import sys
+from dataclasses import replace
 from uuid import UUID
 
 from app.container import knowledge_service
 from app.infrastructure.database.models import ProjectModel
 from app.infrastructure.database.session import session_factory
 from app.infrastructure.starter_prompts import starter_prompts
+from app.infrastructure.starter_prompts.templates import TEMPLATES
 
 
 def sync(project, owner, service, entries, history, apply):
@@ -64,7 +66,41 @@ def main():
         if not project:
             parser.error("Не найден проект")
         owner = project.owner_id
-    inputs = (args.project, owner, knowledge_service(), starter_prompts(), history)
+    service = knowledge_service()
+    nodes = service.list_nodes(args.project, owner)
+    entries = list(starter_prompts())
+    by_id = {n.id: n for n in nodes}
+    for template in TEMPLATES.values():
+        folder = next(
+            (n for n in nodes if n.folder_role == "style:" + template.slug), None
+        )
+        if folder is None and template.slug == "michelin":
+            legacy = next(
+                (n for n in nodes if n.name == "Промпты" and n.parent_id is None), None
+            )
+            stages = {n.id for n in nodes if legacy and n.parent_id == legacy.id}
+            names = {e.name for e in template.documents()}
+            if any(n.parent_id in stages and n.name in names for n in nodes):
+                if not args.apply:
+                    print(
+                        json.dumps(
+                            {"pending": ["Монтаж/" + template.title]},
+                            ensure_ascii=False,
+                        )
+                    )
+                    return 1
+                folder = service.add_montage(args.project, owner, template)
+                by_id = {n.id: n for n in service.list_nodes(args.project, owner)}
+        if folder:
+            parts = [folder.name]
+            parent = folder.parent_id
+            while parent:
+                parts.insert(0, by_id[parent].name)
+                parent = by_id[parent].parent_id
+            entries.extend(
+                replace(e, parent="/".join(parts)) for e in template.documents()
+            )
+    inputs = (args.project, owner, service, entries, history)
     pending = sync(*inputs, apply=False)
     if args.apply:
         sync(*inputs, apply=True)

@@ -51,6 +51,7 @@ from app.infrastructure.providers.text.sol_script import SolCli
 from app.infrastructure.security.passwords import Argon2Passwords
 from app.infrastructure.security.tokens import SecureTokens
 from app.infrastructure.starter_prompts import starter_prompts
+from app.infrastructure.starter_prompts.templates import TEMPLATES
 from app.infrastructure.storage.s3_documents import S3DocumentStore
 from app.infrastructure.video.asset_preview import AssetPreview
 from app.infrastructure.video.openmotion import OpenMotion
@@ -124,6 +125,8 @@ def video_service() -> VideoService:
         SqlAlchemyProjectUnitOfWork,
         VideoTextGenerator(models.get(selected), agent_files(), read_style_guide),
         "" if montage else errors[missing],
+        montage_default=TEMPLATES["michelin"],
+        store=S3DocumentStore(),
         media_error=""
         if all(
             os.getenv(key, "").strip() for key in ("POLZA_API_KEY", "HEYGEN_API_KEY")

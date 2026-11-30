@@ -15,7 +15,7 @@ import { KnowledgeBrowser } from "./knowledge-browser";
 
 export const dynamic = "force-dynamic";
 
-export default async function KnowledgePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function KnowledgePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ folder?: string }> }) {
   const t = await getTranslator();
   const access = (await cookies()).get(accessCookie)?.value;
   if (!access) redirect("/login");
@@ -38,6 +38,7 @@ export default async function KnowledgePage({ params }: { params: Promise<{ id: 
         </Link>
         <KnowledgeHeader project={project.name} description={t("Материалы бренда, товаров и роликов. Дважды нажмите файл, чтобы открыть его.", "Brand, product and video materials. Double-click a file to open it.")} />
         <KnowledgeBrowser
+          initialFolder={(await searchParams).folder}
           initialSources={{ ids: context.source_version_ids, revision: context.revision }}
           initial={nodes}
           projectId={id}

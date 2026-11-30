@@ -26,6 +26,7 @@ STARTER_FOLDERS = (
     "Референсы",
     "Формулы роликов",
     "Промпты",
+    "Монтаж",
     "Ролики",
     "Ролики/CM-000123",
     "Ролики/CM-000123/Документы",
@@ -59,6 +60,7 @@ class ProjectService:
             project = work.repository.create(owner_id, name.strip())
             folders: dict[str, UUID] = {}
             roles = {
+                "Монтаж": "montage",
                 "Голоса": "voices",
                 "Аватары": "avatars",
                 "Аватары/Основной аватар": "avatar",

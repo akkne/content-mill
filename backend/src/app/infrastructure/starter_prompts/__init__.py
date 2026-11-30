@@ -4,12 +4,15 @@ from importlib.resources import files
 from app.domain.knowledge import ExampleEntry
 
 # Stage, project document name and packaged Markdown source.
-CATALOG = (
-    ("Монтаж и субтитры", "Рабочая папка v2.md", "00-v2-workspace.md"),
+GENERAL = (
     ("Бриф и источники", "Проверка фактов.md", "01-facts.md"),
     ("Сценарий и хуки", "Первый кадр и хук.md", "02-hook.md"),
     ("Сценарий и хуки", "Сценарий и реплики.md", "03-script.md"),
     ("Голос", "Подготовка речи.md", "04-speech.md"),
+)
+
+MICHELIN = (
+    ("Монтаж и субтитры", "Рабочая папка v2.md", "00-v2-workspace.md"),
     ("Аватар", "Образ персонажа и одежда.md", "10-character-look.md"),
     ("Раскадровка", "Персонажи и сцены.md", "05-scenes.md"),
     ("Медиаматериалы", "Подбор кадров.md", "06-assets.md"),
@@ -17,6 +20,7 @@ CATALOG = (
     ("Монтаж и субтитры", "Монтажный лист.md", "08-edit.md"),
     ("Рендер и проверка", "Проверка рендера.md", "09-review.md"),
     ("Рендер и проверка", "Сохранение и ссылка.md", "11-v2-delivery.md"),
+    ("Раскадровка", "Хронометраж примера.md", "12-michelin-timing.md"),
 )
 
 
@@ -32,7 +36,7 @@ def starter_prompts() -> tuple[ExampleEntry, ...]:
             root.joinpath(filename).read_bytes(),
             "markdown",
         )
-        for stage, name, filename in CATALOG
+        for stage, name, filename in GENERAL
     )
 
 

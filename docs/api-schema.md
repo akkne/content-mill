@@ -107,3 +107,7 @@ Access действует 15 минут, refresh — 14 дней. Оба зна�
 ### Сценарии проекта
 
 `POST /api/v1/projects/{project_id}/scripts` принимает brief (1–4000 символов) и необязательное run_at с часовым поясом. Возвращает 202 с заданием, 409 при активном задании и 503 при выключенной генерации. GET по тому же адресу возвращает enabled и последние 20 заданий владельца со статусами queued, running, done, failed, cancelled. DELETE /api/v1/projects/{project_id}/scripts/{job_id} отменяет задание в очереди и возвращает 204.
+
+## Монтажные шаблоны
+
+`GET /api/v1/montage` возвращает каталог с инструкциями, `GET /api/v1/montage/{slug}/preview` отдаёт немой MP4 и поддерживает запрос диапазона байтов. `GET /api/v1/projects/{id}/montage` перечисляет установленные шаблоны. `POST /api/v1/projects/{id}/montage/{slug}` возвращает идентификатор проектной папки. Передайте его в `montage_folder_id` при создании ролика. Все методы требуют сессии. [Проектная копия и готовые работы](decisions/0068-montage-templates.md).

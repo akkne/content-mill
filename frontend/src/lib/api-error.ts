@@ -40,6 +40,8 @@ const messages: Record<string, string> = {
   "Этот голос уже сохранён под таким названием": "This voice is already saved under that name",
   "Проект одновременно выбран и снят": "The same project was selected and deselected",
   "Голос больше не доступен в каталоге": "This voice is no longer available in the catalog",
+  "Выберите шаблон монтажа из текущего проекта.": "Choose an editing template from this project.",
+  "Шаблон монтажа не найден": "Editing template not found",
   "Проверьте параметры ролика": "Check the video settings",
   "Выберите товар из текущего проекта": "Choose a product from this project",
   "Один из источников недоступен в проекте": "One of the project sources is unavailable",

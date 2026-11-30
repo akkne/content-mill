@@ -695,7 +695,7 @@ def test_starter_folders_and_reusable_voice(login, video_model):
             for n in tree
             if n["kind"] == "document" and n["name"] != "Описание аватара.md"
         ]
-        assert len(documents) == 12
+        assert len(documents) == 4
         for node in documents:
             saved = client.get(f"{base}/{node['id']}/content").json()
             assert saved["version"] == 1 and saved["content"].startswith("# ")
@@ -704,30 +704,46 @@ def test_starter_folders_and_reusable_voice(login, video_model):
         def children(parent):
             return {n["name"] for n in tree if n["parent_id"] == by_name[parent]["id"]}
 
-        assert children("Монтаж и субтитры") == {
-            "Рабочая папка v2.md",
-            "Монтажный лист.md",
-        }
-        assert children("Рендер и проверка") == {
-            "Проверка рендера.md",
-            "Сохранение и ссылка.md",
-        }
+        assert not children("Монтаж")
         assert children("Бренд") == {"Товары", "Формат", "Правила бренда"}
         assert not children("Голоса")
         assert "Описание аватара.md" in children("Основной аватар")
         assert not children("Товары")
         assert children("Материалы") == {"Аудио", "Видео", "Изображения"}
-        assert children("Промпты") == {
-            "Бриф и источники",
-            "Сценарий и хуки",
-            "Раскадровка",
-            "Голос",
-            "Аватар",
-            "Медиаматериалы",
-            "Анимации",
-            "Монтаж и субтитры",
-            "Рендер и проверка",
-        }
+        assert children("Промпты") == {"Бриф и источники", "Сценарий и хуки", "Голос"}
+        install = f"/api/v1/projects/{project['id']}/montage/michelin"
+        folder_id = client.post(install).json()["id"]
+        assert client.post(install).json()["id"] == folder_id
+        tree = client.get(f"{base}/tree").json()["items"]
+        packed = {n["name"]: n for n in tree if n["parent_id"] == folder_id}
+        assert {
+            "Пример.mp4",
+            "Готовые работы.md",
+            "Монтажный лист.md",
+            "Хронометраж примера.md",
+        } <= packed.keys()
+        assert not {"Подготовка речи.md", "Сценарий и реплики.md"} & packed.keys()
+        prompt = packed["Монтажный лист.md"]
+        client.put(
+            f"{base}/{prompt['id']}/content",
+            headers={"If-Match": str(prompt["revision"])},
+            json={"format": "markdown", "content": "Мой монтаж"},
+        ).raise_for_status()
+        client.post(install).raise_for_status()
+        assert (
+            client.get(f"{base}/{prompt['id']}/content").json()["content"]
+            == "Мой монтаж"
+        )
+        foreign = client.post(
+            "/api/v1/projects", json={"name": "Второй проект"}
+        ).json()["id"]
+        assert (
+            client.post(
+                f"/api/v1/projects/{foreign}/videos",
+                json={"title": "Тест", "montage_folder_id": folder_id},
+            ).status_code
+            == 422
+        )
 
         def folder(parent, name):
             return client.post(
@@ -2175,6 +2191,34 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
                 ).raise_for_status()
                 worker.precision.collect.side_effect = None
             state = advance(video_id, "done")
+            tree = client.get(f"/api/v1/projects/{project}/nodes/tree").json()["items"]
+            index = next(n for n in tree if n["folder_role"] == "montage_works")
+            index_text = client.get(
+                f"/api/v1/projects/{project}/nodes/{index['id']}/content"
+            ).json()["content"]
+            outputs = next(
+                n
+                for n in tree
+                if n["folder_role"] == "montage_outputs"
+                and n["parent_id"] == index["parent_id"]
+            )
+            final = next(
+                n
+                for n in tree
+                if n["parent_id"] == outputs["id"] and str(video_id) in n["name"]
+            )
+            assert final["kind"] == "video" and index_text.count(final["id"]) == 1
+            versions_url = f"/api/v1/projects/{project}/nodes/{{}}/versions"
+            original = client.get(
+                versions_url.format(state["files"]["final.mp4"]["node"])
+            ).json()["items"][0]
+            assert (
+                client.get(versions_url.format(final["id"])).json()["items"][0][
+                    "sha256"
+                ]
+                == original["sha256"]
+            )
+            assert index_text.count("/knowledge/files/") == (2 if reused else 1)
             assert {
                 "edit-plan.json",
                 "edit-assets.zip",
