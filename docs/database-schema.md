@@ -45,13 +45,16 @@ PK обозначает первичный ключ, FK — внешний кл�
 | `id` | `uuid` | нет | PK |
 | `user_id` | `uuid` | нет | FK → `users.id` |
 | `family_id` | `uuid` | нет | — |
+| `verified_email` | `varchar(254)` | да | — |
 | `refresh_hash` | `text` | нет | UNIQUE |
 | `expires_at` | `timestamp with time zone` | нет | — |
 | `revoked_at` | `timestamp with time zone` | да | — |
 | `rotated_at` | `timestamp with time zone` | да | — |
 | `created_at` | `timestamp with time zone` | нет | — |
 
-Индекс `auth_sessions_family_idx` по полям `family_id`.
+Поле `verified_email` осталось от предыдущей миграции и допускает NULL. Доступ в CRM определяется зарегистрированной почтой пользователя и серверным списком. [Решение о входе](decisions/0071-admin-password-login.md).
+
+Индекс `auth_sessions_family_idx` по полю `family_id`.
 
 ### `access_tokens`
 

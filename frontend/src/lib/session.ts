@@ -15,10 +15,10 @@ export function cookieOptions(expires: string) {
   };
 }
 
-export async function setSession(tokens: TokenPair, sameSite: "strict" | "lax" = "strict") {
+export async function setSession(tokens: TokenPair) {
   const store = await cookies();
-  store.set(accessCookie, tokens.access_token, { ...cookieOptions(tokens.access_expires_at), sameSite });
-  store.set(refreshCookie, tokens.refresh_token, { ...cookieOptions(tokens.refresh_expires_at), sameSite });
+  store.set(accessCookie, tokens.access_token, cookieOptions(tokens.access_expires_at));
+  store.set(refreshCookie, tokens.refresh_token, cookieOptions(tokens.refresh_expires_at));
 }
 
 export async function clearSession() {

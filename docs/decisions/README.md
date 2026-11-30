@@ -74,3 +74,4 @@
 - [0068. Монтажные шаблоны в проектах](0068-montage-templates.md)
 - [0069. Проверка API в рабочем меню](0069-model-health.md)
 - [0070. CRM на отдельном домене](0070-admin-crm.md)
+- [0071. Вход в CRM с паролем Content Mill](0071-admin-password-login.md)

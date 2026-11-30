@@ -116,20 +116,6 @@ class AuthService:
             work.commit()
             return pair
 
-    def login_verified_admin(self, email: str, allowed: frozenset[str]) -> TokenPair:
-        email = email.strip().lower()
-        if email not in allowed:
-            raise InvalidCredentials
-        with self.unit_of_work() as work:
-            user = work.repository.user_by_email(email)
-            if user is None:
-                raise InvalidCredentials
-            pair = self._issue_tokens(
-                work.repository, user.id, uuid4(), datetime.now(UTC), email
-            )
-            work.commit()
-            return pair
-
     def refresh(self, refresh_token: str) -> TokenPair:
         if not refresh_token.startswith("cm_rt_"):
             raise InvalidSession
@@ -146,9 +132,7 @@ class AuthService:
             if session.revoked_at or session.expires_at <= now:
                 raise InvalidSession
             repo.rotate_session(session.id, now)
-            pair = self._issue_tokens(
-                repo, session.user_id, session.family_id, now, session.verified_email
-            )
+            pair = self._issue_tokens(repo, session.user_id, session.family_id, now)
             work.commit()
             return pair
 
@@ -174,12 +158,7 @@ class AuthService:
         return user
 
     def _issue_tokens(
-        self,
-        repo: AuthRepository,
-        user_id: UUID,
-        family_id: UUID,
-        now: datetime,
-        verified_email: str | None = None,
+        self, repo: AuthRepository, user_id: UUID, family_id: UUID, now: datetime
     ) -> TokenPair:
         access = self.tokens.create_access()
         refresh = self.tokens.create_refresh()
@@ -193,6 +172,5 @@ class AuthService:
             refresh_expiry,
             self.tokens.hash(access),
             access_expiry,
-            verified_email,
         )
         return TokenPair(access, access_expiry, refresh, refresh_expiry)

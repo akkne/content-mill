@@ -46,16 +46,11 @@ infra/pilot-sync-prompts a2199bc6-81fa-46ff-9bc3-143b26d6b9b5
 
 Для поддомена `admin.mill-content.ru` добавьте A-запись `admin`, направленную на IPv4 пилота. Подключите [блок домена](admin.Caddyfile) к системному Caddyfile. Caddy обслуживает CRM через HTTPS на том же экземпляре Next.js. Страница входа основного приложения остаётся на `mill-content.ru`.
 
-В конфигурации доверенного провайдера OpenID Connect зарегистрируйте конфиденциальный веб-клиент с callback `https://admin.mill-content.ru/login/callback`. Провайдер должен поддерживать Authorization Code с PKCE S256 и включать в подписанный ID token поля `email` и `email_verified: true` для областей `openid email`.
+В `/etc/mill/server.env` укажите существующие или будущие почтовые адреса администраторов через запятую.
 
-В `/etc/mill/server.env` заполните следующие поля.
-
-| Поле | Значение |
-| --- | --- |
-| `MILL_ADMIN_EMAILS` | Зарегистрированные или будущие адреса администраторов через запятую |
-| `MILL_ADMIN_OIDC_ISSUER` | HTTPS issuer провайдера |
-| `MILL_ADMIN_OIDC_CLIENT_ID` | Идентификатор клиента CRM |
-| `MILL_ADMIN_OIDC_CLIENT_SECRET` | Секрет клиента CRM |
+```dotenv
+MILL_ADMIN_EMAILS=admin1@example.com,admin2@example.com
+```
 
 После изменения списка пересоздайте бэкенд с новым окружением. Обычный `docker restart` сохраняет старые переменные контейнера.
 
@@ -64,4 +59,4 @@ cd /opt/mill
 docker compose -p mill --env-file /etc/mill/server.env -f compose.server.yaml up -d --no-deps --force-recreate backend
 ```
 
-Пустой список закрывает доступ всем. Для первого входа зарегистрируйте аккаунт в Content Mill, затем откройте CRM в отдельной вкладке и войдите через провайдера под тем же адресом.
+Пустой список закрывает доступ всем. Для первого входа зарегистрируйте аккаунт в Content Mill, затем откройте CRM в отдельной вкладке и введите ту же почту и пароль. После регистрации пользователю из списка сразу доступна CRM. Подтверждение почты одноразовым кодом запланировано.

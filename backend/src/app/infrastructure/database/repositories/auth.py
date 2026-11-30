@@ -1,4 +1,3 @@
-from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
@@ -67,8 +66,8 @@ class SqlAlchemyAuthRepository:
         return as_user(model) if model else None
 
     def user_by_access(self, token_hash: str, now: datetime) -> User | None:
-        row = self.session.execute(
-            select(UserModel, RefreshSessionModel.verified_email)
+        model = self.session.scalar(
+            select(UserModel)
             .join(RefreshSessionModel, RefreshSessionModel.user_id == UserModel.id)
             .join(
                 AccessTokenModel, AccessTokenModel.session_id == RefreshSessionModel.id
@@ -79,8 +78,8 @@ class SqlAlchemyAuthRepository:
                 RefreshSessionModel.revoked_at.is_(None),
                 RefreshSessionModel.expires_at > now,
             )
-        ).one_or_none()
-        return replace(as_user(row[0]), verified_email=row[1]) if row else None
+        )
+        return as_user(model) if model else None
 
     def create_user(
         self, email: str, display_name: str, password_hash: str
@@ -160,7 +159,6 @@ class SqlAlchemyAuthRepository:
             model.expires_at,
             model.revoked_at,
             model.rotated_at,
-            model.verified_email,
         )
 
     def save_session(
@@ -172,7 +170,6 @@ class SqlAlchemyAuthRepository:
         refresh_expires_at: datetime,
         access_hash: str,
         access_expires_at: datetime,
-        verified_email: str | None = None,
     ) -> None:
         self.session.add(
             RefreshSessionModel(
@@ -180,7 +177,6 @@ class SqlAlchemyAuthRepository:
                 user_id=user_id,
                 family_id=family_id,
                 refresh_hash=refresh_hash,
-                verified_email=verified_email,
                 expires_at=refresh_expires_at,
             )
         )

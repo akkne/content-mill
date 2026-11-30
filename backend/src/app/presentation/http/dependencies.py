@@ -27,7 +27,7 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 
 def is_admin(user: User) -> bool:
-    return user.email == user.verified_email and user.email in owner.ADMIN_EMAILS
+    return user.email.strip().lower() in owner.ADMIN_EMAILS
 
 
 def require_admin(user: CurrentUser) -> None:

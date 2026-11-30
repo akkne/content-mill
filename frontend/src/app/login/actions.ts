@@ -1,10 +1,11 @@
 "use server";
 import { getTranslator } from "@/lib/server-language";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isAdminHost } from "@/lib/admin-host";
 import { redirect } from "next/navigation";
 
-import { backendUrl, type TokenPair } from "@/lib/backend";
+import { backendUrl, fetchCurrentUser, type TokenPair } from "@/lib/backend";
 import { clearSession, refreshCookie, setSession } from "@/lib/session";
 
 export async function loginAction(_: string, formData: FormData): Promise<string> {
@@ -46,8 +47,17 @@ async function authenticate(mode: "login" | "register" | "owner-setup", formData
   if (response.status === 409) return t("Не удалось зарегистрировать эту почту. Попробуйте войти", "Could not register this email. Try signing in");
   if (response.status === 422) return t("Проверьте введённые данные", "Check the information you entered");
   if (!response.ok) return t("Сервер недоступен. Повторите попытку позже", "Server unavailable. Try again later");
-  await setSession(await response.json() as TokenPair);
-  redirect("/");
+  const tokens = await response.json() as TokenPair;
+  const adminHost = isAdminHost((await headers()).get("host"));
+  if (adminHost && !(await fetchCurrentUser(tokens.access_token))?.is_admin) {
+    await fetch(backendUrl("/api/v1/auth/logout"), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: tokens.refresh_token }), cache: "no-store",
+    });
+    return t("У этой учётной записи нет доступа к CRM.", "This account does not have CRM access.");
+  }
+  await setSession(tokens);
+  redirect(adminHost ? "/admin" : "/");
 }
 
 export async function logoutAction(): Promise<string> {
