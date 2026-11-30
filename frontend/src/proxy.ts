@@ -55,4 +55,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/", "/admin/:path*", "/expenses/:path*", "/projects/:path*", "/knowledge/:path*", "/contents/:path*", "/videos/:path*"] };
+export const config = { matcher: ["/", "/admin/:path*", "/api-checks/:path*", "/expenses/:path*", "/projects/:path*", "/knowledge/:path*", "/contents/:path*", "/videos/:path*"] };

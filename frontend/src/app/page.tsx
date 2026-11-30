@@ -22,10 +22,6 @@ export default async function Home() {
   if (!user) redirect("/login");
   const english = store.get(languageCookie)?.value === "en";
   const t = (ru: string, en: string) => (english ? en : ru);
-  const pending = t("Ещё не реализовано", "Not yet implemented");
-  const status = (
-    <small className="block text-[10px] font-medium">{pending}</small>
-  );
   return (
     <AppShell userName={user.display_name} isAdmin={user.is_admin}>
       <main
@@ -67,20 +63,6 @@ export default async function Home() {
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-4 text-xs">
               <Link className="rounded-[10px] bg-action px-4 py-2 font-bold text-white" href="/videos?create=1">＋ {t("Создать ролик", "Create video")}</Link>
-              {[
-                t("Анализ ниши", "Niche analysis"),
-                t("Спросить агента", "Ask the agent"),
-              ].map((label) => (
-                <button
-                  type="button"
-                  disabled
-                  key={label}
-                  className="text-left font-bold text-muted disabled:cursor-default"
-                >
-                  {label}
-                  {status}
-                </button>
-              ))}
             </div>
           </div>
           <div
@@ -158,49 +140,6 @@ export default async function Home() {
             <Link href="/videos">{t("Открыть библиотеку проекта", "Open project library")}</Link>
           </div>
         </section>
-        <div className="mt-7 grid grid-cols-3 gap-3 max-[950px]:grid-cols-1">
-          {[
-            [
-              "niche",
-              t("Анализ ниши", "Niche analysis"),
-              t(
-                "Примеры форматов и идеи для роликов вашего бренда",
-                "Format examples and video ideas for your brand",
-              ),
-            ],
-            [
-              "plan",
-              t("План и автопилот", "Plan and autopilot"),
-              t(
-                "Планирование роликов и публикаций",
-                "Video and publication planning",
-              ),
-            ],
-            [
-              "studio",
-              t("Instagram-студия", "Instagram studio"),
-              t(
-                "Карусели, сторис и контент на неделю",
-                "Carousels, stories and weekly content",
-              ),
-            ],
-          ].map(([icon, label, description]) => (
-            <button
-              key={icon}
-              disabled
-              className={`${card} flex items-start gap-3 p-4 text-left disabled:cursor-default`}
-            >
-              <WorkspaceIcon name={icon} className="size-8" />
-              <span>
-                <strong>{label}</strong>
-                <span className="mt-1 mb-2 block text-xs text-muted">
-                  {description}
-                </span>
-                {status}
-              </span>
-            </button>
-          ))}
-        </div>
       </main>
       <footer className="flex flex-wrap justify-between gap-2 border-t border-line px-8 py-4 text-[10px] text-faint">
         <span>mill / CONTENT STUDIO</span>
