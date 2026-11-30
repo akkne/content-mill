@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { PreviewPlayer } from "./preview-player";
 import Markdown from "react-markdown";
 import { useTranslator } from "@/app/interface-language";
 import { eyebrow, kbDocumentHead, secondaryButton } from "@/app/ui-styles";
 
-export function FileDialog({ name, path, children, onClose }: {
-  name: string; path: string; children: ReactNode; onClose: () => void;
+export function FileDialog({ name, path, children, onClose, wide }: {
+  wide?: boolean; name: string; path: string; children: ReactNode; onClose: () => void;
 }) {
   const t = useTranslator();
   const title = useId();
@@ -23,7 +24,7 @@ export function FileDialog({ name, path, children, onClose }: {
 
   return (
     <dialog ref={dialog} onCancel={onClose} aria-labelledby={title}
-      className="m-auto max-h-[85vh] w-[min(780px,calc(100vw-30px))] overflow-auto rounded-2xl border border-line bg-surface text-ink shadow-[0_25px_80px_#0006] backdrop:bg-[rgb(8_15_28/72%)] backdrop:backdrop-blur-[3px]">
+      className={(wide ? "w-[min(1080px,calc(100vw-30px))] " : "w-[min(780px,calc(100vw-30px))] ")+"m-auto max-h-[85vh] overflow-auto rounded-2xl border border-line bg-surface text-ink shadow-[0_25px_80px_#0006] backdrop:bg-[rgb(8_15_28/72%)] backdrop:backdrop-blur-[3px]"}>
       <header className={kbDocumentHead + " sticky top-0 z-10 bg-surface"}>
         <div className="min-w-0">
           <span className={eyebrow}>{path}</span>
@@ -54,10 +55,8 @@ export function MediaBody({ format, url, name, onError }: {
   const t = useTranslator();
   return (
     <div className="grid min-h-[120px] place-items-center" onErrorCapture={onError}>
-      {format.startsWith("video/") ? (
-        <video className="max-h-[55vh] w-full bg-[#111]" key={url} src={url} aria-label={name} controls playsInline autoPlay />
-      ) : format.startsWith("audio/") ? (
-        <audio className="w-[calc(100%-48px)]" key={url} src={url} aria-label={name} controls autoPlay />
+      {format.startsWith("video/") || format.startsWith("audio/") ? (
+        <PreviewPlayer key={url} video={format.startsWith("video/")} url={url} name={name}/>
       ) : format.startsWith("image/") ? (
         // eslint-disable-next-line @next/next/no-img-element -- signed original from project storage
         <img className="max-h-[55vh] max-w-full object-contain" src={url} alt={name} />

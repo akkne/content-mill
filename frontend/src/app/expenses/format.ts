@@ -38,6 +38,7 @@ export function timestamp(value: string, t: Translate) {
 }
 
 const activities: Record<string, [string, string]> = {
+  animation_reference: ["Анализ референса анимации", "Animation reference analysis"],
   animation: ["Генерация шаблона анимации", "Animation template generation"],
   script: ["Сценарий", "Scriptwriting"],
   script_materials: ["Материалы сценария", "Script research"],

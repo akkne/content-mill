@@ -1,11 +1,16 @@
 "use server";
 
+import { loadKnowledge } from "@/lib/knowledge";
 import { projectRequest } from "@/lib/projects";
 import { getTranslator } from "@/lib/server-language";
 import { apiError } from "@/lib/api-error";
 import { revalidatePath } from "next/cache";
 
-export async function animationRequest(project: string, action: "detail" | "generate" | "preview" | "save" | "style", body: object, id = "") {
+export async function referenceTree(project: string) {
+  return loadKnowledge(project);
+}
+
+export async function animationRequest(project: string, action: "detail" | "analyze" | "generate" | "preview" | "save" | "style", body: object, id = "") {
   const t = await getTranslator();
   const path = `/api/v1/projects/${encodeURIComponent(project)}/animations`;
   const suffix = action === "save" ? "" : action === "detail" || action === "style" ? "/" + encodeURIComponent(id) + (action === "style" ? "/style" : "") : "/" + action;

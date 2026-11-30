@@ -2561,3 +2561,65 @@ def test_generated_animation_titles_and_per_attempt_expenses(login, monkeypatch)
                 )
     finally:
         app.dependency_overrides.pop(animation_library, None)
+
+
+def test_animation_reference_analysis_and_preset_context(login, monkeypatch):
+    from app.application.expenses.scope import current_expense
+    from app.container import animation_library
+
+    service = animation_library()
+    sample = service.preset("ring")
+    generated = {**sample, "name": "Кольцо прогресса", "english": "Progress Ring"}
+    calls = []
+
+    class Model:
+        def generate(self, instructions, text, images):
+            scope = current_expense.get()
+            calls.append((scope, text, images))
+            return (
+                "A thin lime ring."
+                if scope.activity == "animation_reference"
+                else json.dumps(generated)
+            )
+
+    service.model = Model()
+    monkeypatch.setattr(service.agents, "preview", lambda scope, ref: b"pixels")
+    monkeypatch.setattr(service, "render", lambda *args: (b"mp4", None))
+    owner, other = login(), login()
+    app.dependency_overrides[animation_library] = lambda: service
+    try:
+        with TestClient(app, headers=owner) as client:
+            uid = UUID(client.get("/api/v1/me").json()["id"])
+            pid = client.post("/api/v1/projects", json={"name": "References"}).json()[
+                "id"
+            ]
+            path = f"/api/v1/projects/{pid}/animations"
+            ref = {"reference": str(uuid4()), "language": "en"}
+            assert (
+                client.post(path + "/analyze", json=ref, headers=other).status_code
+                == 404
+            )
+            description = client.post(path + "/analyze", json=ref).json()["description"]
+            assert (
+                len(calls) == 1
+                and calls[0][0].owner == uid
+                and calls[0][0].project == UUID(pid)
+            )
+            assert calls[0][1:] == ("en", ["cGl4ZWxz"])
+            client.post(
+                path + "/generate",
+                json={
+                    "reference": ref["reference"],
+                    "prompt": "Draw a ring",
+                    "analysis": description,
+                },
+            ).raise_for_status()
+            assert json.loads(calls[-1][1])["reference_appearance"] == description
+            assert calls[-1][2] == calls[0][2]
+            client.post(
+                path + "/generate", json={"preset": "ring", "prompt": "Show the share"}
+            ).raise_for_status()
+            assert json.loads(calls[-1][1])["style_reference"]["code"] == sample["code"]
+            assert calls[-1][2] == []
+    finally:
+        app.dependency_overrides.pop(animation_library, None)

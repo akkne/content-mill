@@ -13,6 +13,7 @@ import { DocumentBody } from "./file-preview";
 import { FolderIcon, FileIcon } from "./file-icons";
 import { FolderProfile } from "./folder-profile";
 import { VoicePicker } from "./voice-picker";
+import { isPreviewable, QuickLook } from "./quick-look";
 import { MediaPreview } from "./media-preview";
 import { exampleFiles } from "./media-actions";
 import { acceptedMedia, uploadMedia } from "./upload-media";
@@ -54,6 +55,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
   const [searchIds, setSearchIds] = useState<string[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const [showPreview,setShowPreview]=useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -67,6 +69,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
   const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const media = mediaId ? byId.get(mediaId) : undefined;
   const selected = selectedId ? byId.get(selectedId) : undefined;
+  const pane = selected && isPreviewable(selected) && showPreview && !media && !openId;
   const folder = folderId ? byId.get(folderId) : undefined;
   const role = folder?.folder_role ?? "";
   const labelsByRole: Record<string, string> = { avatars: t("Аватар", "Avatar"), voices: t("Голос", "Voice"), wardrobe: t("Предмет одежды", "Clothing item") };
@@ -298,7 +301,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
           value={query}
         />
       </div>
-      <div className="grid min-h-[500px] grid-cols-[230px_minmax(0,1fr)] max-[761px]:grid-cols-1">
+      <div className={"grid min-h-[500px] max-[761px]:grid-cols-1 " + (pane ? "min-[762px]:grid-cols-[minmax(125px,0.55fr)_minmax(0,1.3fr)_minmax(190px,0.85fr)]" : "min-[762px]:grid-cols-[230px_minmax(0,1fr)]")}>
         <aside
           className="flex max-h-[75vh] flex-col gap-[3px] overflow-auto border-r border-line px-2.5 py-[18px] max-[761px]:max-h-[180px] max-[761px]:border-r-0 max-[761px]:border-b"
           aria-label={t("Папки", "Folders")}
@@ -412,7 +415,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
                       open(node);
                     }
                   }}
-                  onClick={() => setSelectedId(node.id)}
+                  onClick={() => {setSelectedId(node.id);if(node.id!==selectedId)setShowPreview(true);}}
                   onDoubleClick={() => open(node)}
                   type="button"
                 >
@@ -450,6 +453,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
             <div className="mt-[22px] flex flex-wrap items-center justify-between gap-3 border-t border-line pt-[18px]">
               <strong>{selected.name}</strong>
               <div className="flex flex-wrap items-center gap-2">
+                {isPreviewable(selected) && !showPreview && <button className={secondaryButton} type="button" onClick={()=>setShowPreview(true)}>{t("Открыть предпросмотр","Open preview")}</button>}
                 <button className={secondaryButton} onClick={() => open(selected)} type="button">
                   {t("Открыть", "Open")}
                 </button>
@@ -486,6 +490,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
             </p>
           )}
         </div>
+        {pane && <QuickLook key={selected.id+"-"+selected.revision} project={projectId} node={selected} onClose={()=>setShowPreview(false)}/>}
       </div>
       {media && (
         <MediaPreview

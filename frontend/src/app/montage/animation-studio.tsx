@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { useTranslator } from "@/app/interface-language";
 import { field, fieldLabel, primaryButton, secondaryButton, workPanel } from "@/app/ui-styles";
+import { StyleReference, type Reference } from "./style-reference";
 import { animationRequest } from "./animation-actions";
 
 type Config = { description: string; category: "insert" | "chart"; frames: number; result_frame: number; params: Record<string,unknown> };
@@ -18,7 +19,8 @@ export function AnimationStudio({project, projects, presets, library}: {project:
   const t=useTranslator();
   const router=useRouter();
   const [prompt,setPrompt]=useState("");
-  const [reference,setReference]=useState("");
+  const [reference,setReference]=useState<Reference>();
+  const [referenceWorking,setReferenceWorking]=useState(false);
   const [draft,setDraft]=useState<Draft>();
   const [busy,start]=useTransition();
   const [error,setError]=useState("");
@@ -67,13 +69,13 @@ export function AnimationStudio({project, projects, presets, library}: {project:
       <select className={field} disabled={busy} value={project} onChange={e=>router.push("/montage?tab=animations&project="+e.target.value)}>
         {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>}
-    {project ? <form className={workPanel+" grid gap-3"} onSubmit={e=>{e.preventDefault();run(t("Codex готовит код и превью…","Codex is creating the code and preview…"),async()=>{
-      const source=await request("generate",{prompt,reference:reference||null});open(source);setStatus("");
+    {project ? <form className={workPanel+" grid gap-3"} onSubmit={e=>{e.preventDefault();if(referenceWorking||busy||(reference?.reference&&!reference.analysis))return;run(t("Codex готовит код и превью…","Codex is creating the code and preview…"),async()=>{
+      const source=await request("generate",{prompt,reference:reference?.reference,preset:reference?.preset,analysis:reference?.analysis});open(source);setStatus("");
     });}}>
       <h2 className="text-xl font-bold">{t("Создать анимацию","Create animation")}</h2>
       <label className={fieldLabel}>{t("Описание движения","Motion brief")}<textarea className={field} value={prompt} onChange={e=>setPrompt(e.target.value)} required minLength={3} maxLength={3000} rows={2} placeholder={t("Кольцо постепенно заполняется до 75% и удерживает число в центре.","A ring fills to 75% and holds the number in the center.")}/></label>
-      <label className={fieldLabel}>{t("Референс стиля из проекта","Project style reference")}<select className={field} value={reference} onChange={e=>setReference(e.target.value)}><option value="">{t("Без референса","No reference")}</option>{library.references.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-      <button className={primaryButton+" justify-self-start"} disabled={busy}>{t("Сгенерировать с Codex","Generate with Codex")}</button>
+      <StyleReference project={project} projectName={projects.find(p=>p.id===project)?.name??""} presets={presets} value={reference} onChange={setReference} busy={busy||referenceWorking} onWorking={setReferenceWorking}/>
+      <button className={primaryButton+" justify-self-start"} disabled={busy||referenceWorking||Boolean(reference?.reference&&!reference.analysis)}>{t("Сгенерировать с Codex","Generate with Codex")}</button>
     </form>:<Link href="/projects" className={secondaryButton}>{t("Создать проект","Create a project")}</Link>}
     {status&&<p role="status">{status}</p>}{error&&<p role="alert">{error}</p>}
     {draft && <section ref={editor} className={workPanel+" grid gap-4"}>
