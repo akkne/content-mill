@@ -204,7 +204,7 @@ def test_collection_is_first_and_binds_rights_to_unchanged_photo():
 def test_video_candidate_is_pinned_and_reused_as_moving_footage():
     edit, plan, calls, candidate, _ = setup_edit()
     candidate.mime = "video/webm"
-    edit.job.reference_renderer.prepare_cutaway = lambda data, mime, frames: (
+    edit.job.reference_renderer.prepare_cutaway = lambda data, mime, frames, handle=0: (
         (b"trimmed mp4", b"middle frame")
         if (data, mime, frames) == (b"image", "video/webm", 30)
         else pytest.fail()

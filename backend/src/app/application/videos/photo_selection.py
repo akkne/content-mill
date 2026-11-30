@@ -18,6 +18,7 @@ from app.application.videos.reference_plan import (
     PhotoBrief,
     PhotoSource,
     Statement,
+    transition_handle,
 )
 from app.domain.knowledge import InvalidNodeOperation
 
@@ -416,15 +417,23 @@ def choose_for_scene(edit, plan, scene, index):
                 video = candidate.mime in {"video/mp4", "video/webm", "video/ogg"}
                 if (
                     video
-                    and getattr(plan, "template_version", 1) == 3
+                    and getattr(plan, "template_version", 1) >= 3
                     and scene.visual.intent
                 ):
                     # Directed stills need the actual photograph for source-space fitting.
                     continue
                 sample = data
                 if video:
+                    handle = (
+                        transition_handle(plan.scenes, index)
+                        if getattr(plan, "template_version", 1) == 4
+                        else 0
+                    )
                     data, sample = edit.job.reference_renderer.prepare_cutaway(
-                        data, candidate.mime, scene.end_frame - scene.start_frame
+                        data,
+                        candidate.mime,
+                        scene.end_frame - scene.start_frame,
+                        handle,
                     )
                 motion = None
                 observation = ""
@@ -562,7 +571,7 @@ def choose_for_scene(edit, plan, scene, index):
         if isinstance(item.visual, Card) and str(i) not in fallbacks
     ]
     violates_mix = False
-    if getattr(plan, "template_version", 1) == 3:
+    if getattr(plan, "template_version", 1) >= 3:
         board = json.loads(edit.read("storyboard-draft.json"))
         # Project all missing photographic windows onto the existing draft clock.
         lost = sum(

@@ -39,7 +39,7 @@ from app.domain.video import Video
 
 class ReferenceRenderer(Protocol):
     def prepare_cutaway(
-        self, data: bytes, mime: str, frames: int
+        self, data: bytes, mime: str, frames: int, handle: int = 0
     ) -> tuple[bytes, bytes]: ...
     def photo_trial(
         self, plan, scene, data: bytes, credit: str, references: dict | None = None
@@ -302,8 +302,11 @@ Choose detail_style from project directions, using caption_face=project for Mich
 IDs in references for a second state or registered foreground and clean plate. The photo editor
 sets motion geometry after opening the originals. For diagrams supplied as artwork set artwork=true.
 On an incoming photo/video after another cutaway you may set visual.transition with kind
-swipe (sliding prism), zoom_in (faceted lens), zoom_out (fanning prints), wipe (rising satin),
-or dissolve (film burn). Set version=2 and frames (2–30, typically 24–30 if the beat allows).
+swipe (horizontal whip cut on peak blur), zoom_in (punch in), zoom_out (pull back),
+wipe (near-lens street object masking the join), or dissolve (plain short mix).
+Choose version=3 and 2–10 frames. Treat each cutaway as footage on a fixed stage.
+Keep captions in one layer, with a short accent on one spoken word.
+Omit sliding cards, decorative badges, film burns and gradual zooms.
 Finish before or on its result word. Keep a straight cut when it reads better.
 Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""
         for attempt in range(3):
