@@ -1,0 +1,252 @@
+{
+  "fps": 30,
+  "detail_style": {
+    "accent": "#F67D4E",
+    "background": "#19201E",
+    "amplitude": 0.025,
+    "caption_face": "sans",
+    "line_width": 6,
+    "easing": "smooth"
+  },
+  "examples": [
+    {
+      "start_frame": 0,
+      "end_frame": 96,
+      "result_frame": 59,
+      "start_word": 0,
+      "result_word": 1,
+      "result_cue": "полях",
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "",
+        "intent": "zoom",
+        "motion": {
+          "kind": "zoom",
+          "start_crop": {
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
+          },
+          "end_crop": {
+            "left": 0.745,
+            "top": 0.112,
+            "right": 0.961,
+            "bottom": 0.328
+          },
+          "region": {
+            "left": 0.805,
+            "top": 0.198,
+            "right": 0.902,
+            "bottom": 0.243
+          }
+        },
+        "references": [],
+        "motion_start": 12,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "detail_style": {
+        "accent": "#F67D4E",
+        "background": "#19201E",
+        "amplitude": 0.025,
+        "caption_face": "sans",
+        "line_width": 6,
+        "easing": "smooth"
+      }
+    },
+    {
+      "start_frame": 0,
+      "end_frame": 96,
+      "result_frame": 59,
+      "start_word": 0,
+      "result_word": 1,
+      "result_cue": "креста",
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "",
+        "intent": "highlight",
+        "motion": {
+          "crop": {
+            "left": 0.745,
+            "top": 0.112,
+            "right": 0.961,
+            "bottom": 0.328
+          },
+          "region": {
+            "left": 0.795,
+            "top": 0.19202898550724637,
+            "right": 0.91,
+            "bottom": 0.25
+          },
+          "kind": "highlight",
+          "mode": "dim"
+        },
+        "references": [],
+        "motion_start": 12,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "detail_style": {
+        "accent": "#F67D4E",
+        "background": "#19201E",
+        "amplitude": 0.025,
+        "caption_face": "sans",
+        "line_width": 6,
+        "easing": "smooth"
+      }
+    },
+    {
+      "start_frame": 0,
+      "end_frame": 96,
+      "result_frame": 59,
+      "start_word": 0,
+      "result_word": 1,
+      "result_cue": "причала",
+      "visual": {
+        "kind": "photo",
+        "asset": "route",
+        "media_type": "image",
+        "sha256": "",
+        "intent": "trace",
+        "motion": {
+          "kind": "trace",
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 1,
+            "bottom": 1
+          },
+          "points": [
+            [
+              0.15,
+              0.79
+            ],
+            [
+              0.38,
+              0.79
+            ],
+            [
+              0.38,
+              0.61
+            ],
+            [
+              0.56,
+              0.61
+            ],
+            [
+              0.73,
+              0.435
+            ]
+          ],
+          "reverse": false,
+          "line": "solid",
+          "illustrative": true
+        },
+        "references": [],
+        "motion_start": 12,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "detail_style": {
+        "accent": "#AD431E",
+        "background": "#19201E",
+        "amplitude": 0.025,
+        "caption_face": "sans",
+        "line_width": 12,
+        "easing": "smooth"
+      }
+    },
+    {
+      "start_frame": 0,
+      "end_frame": 96,
+      "result_frame": 59,
+      "start_word": 0,
+      "result_word": 1,
+      "result_cue": "метки",
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "",
+        "intent": "compare",
+        "motion": {
+          "crop": {
+            "left": 0.745,
+            "top": 0.112,
+            "right": 0.961,
+            "bottom": 0.328
+          },
+          "region": {
+            "left": 0.795,
+            "top": 0.19202898550724637,
+            "right": 0.91,
+            "bottom": 0.25
+          },
+          "kind": "compare",
+          "second_asset": "print",
+          "anchor": [
+            0.83,
+            0.22028985507246376
+          ],
+          "second_anchor": [
+            0.83,
+            0.22028985507246376
+          ],
+          "second_scale": 1.0,
+          "transition": "wipe"
+        },
+        "references": [],
+        "motion_start": 12,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "detail_style": {
+        "accent": "#F67D4E",
+        "background": "#19201E",
+        "amplitude": 0.025,
+        "caption_face": "sans",
+        "line_width": 6,
+        "easing": "smooth"
+      }
+    },
+    {
+      "start_frame": 0,
+      "end_frame": 96,
+      "result_frame": 59,
+      "start_word": 0,
+      "result_word": 1,
+      "result_cue": "Луна",
+      "visual": {
+        "kind": "photo",
+        "asset": "moon",
+        "media_type": "image",
+        "sha256": "",
+        "intent": "parallax",
+        "motion": {
+          "kind": "parallax",
+          "foreground": "moon-layer",
+          "background": "sky",
+          "direction": "right",
+          "margin": 0.06
+        },
+        "references": [],
+        "motion_start": 12,
+        "artwork": false,
+        "framing": "whole"
+      },
+      "detail_style": {
+        "accent": "#F67D4E",
+        "background": "#19201E",
+        "amplitude": 0.025,
+        "caption_face": "sans",
+        "line_width": 6,
+        "easing": "smooth"
+      }
+    }
+  ]
+}

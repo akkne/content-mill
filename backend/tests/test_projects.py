@@ -2773,3 +2773,28 @@ def test_video_output_name_uses_moscow_date_and_fits_knowledge_node():
     second = video_output_name("Я" * 180, time, [first], ".mp4")
     assert len(first) == len(second) == 160
     assert second.endswith(" 301126 (2).mp4")
+
+
+def test_focus_catalog_and_separate_project_copies(login):
+    owner = login()
+    with TestClient(app, headers=owner) as client:
+        project = client.post("/api/v1/projects", json={"name": "Print Studio"}).json()[
+            "id"
+        ]
+        catalog = {row["slug"]: row for row in client.get("/api/v1/montage").json()}
+        assert catalog["focus"]["english_title"] == "In Focus"
+        base = f"/api/v1/projects/{project}"
+        folders = {
+            slug: client.post(f"{base}/montage/{slug}").json()["id"]
+            for slug in ("michelin", "focus")
+        }
+        assert folders["michelin"] != folders["focus"]
+        assert client.post(f"{base}/montage/focus").json()["id"] == folders["focus"]
+        nodes = client.get(f"{base}/nodes/tree").json()["items"]
+        for slug, folder in folders.items():
+            children = {n["name"]: n for n in nodes if n["parent_id"] == folder}
+            prompt = client.get(
+                f"{base}/nodes/{children['Персонажи и сцены.md']['id']}/content"
+            ).json()
+            assert ("visual.reuse_scene" in prompt["content"]) == (slug == "focus")
+            assert ("Параллакс фотографии.mp4" in children) == (slug == "focus")

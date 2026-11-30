@@ -1,0 +1,661 @@
+{
+  "schema_version": 1,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "language": "ru",
+  "duration_frames": 555,
+  "detail_style": {
+    "accent": "#F67D4E",
+    "background": "#19201E",
+    "amplitude": 0.025,
+    "caption_face": "sans",
+    "line_width": 6,
+    "easing": "smooth"
+  },
+  "target_percent": {
+    "presenter": 0,
+    "photo": 100,
+    "chart": 0,
+    "insert": 0
+  },
+  "actual_percent": {
+    "presenter": 0.0,
+    "photo": 100.0,
+    "chart": 0.0,
+    "insert": 0.0
+  },
+  "format_frames": {
+    "presenter": 0,
+    "photo": 555,
+    "chart": 0,
+    "insert": 0
+  },
+  "mix_reason": "История опирается на два собственных оттиска одной афиши. Все сцены используют эти растровые карточки.",
+  "scenes": [
+    {
+      "scene": 1,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "Почему на этой афише двоится солнце?",
+      "result_cue": "солнце?",
+      "sequence": "Вопрос → улика → ответ",
+      "start_word": 0,
+      "offset_frames": 0,
+      "result_word": 5,
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
+        "intent": "still",
+        "motion": {
+          "kind": "still",
+          "crop": {
+            "left": 0.2125,
+            "top": 0.37681159420289856,
+            "right": 0.8216666666666667,
+            "bottom": 0.8115942028985508
+          }
+        },
+        "references": [],
+        "motion_start": 0,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
+      "direction": "Крупно солнце над крышами. Между чёрным кругом и оранжевым диском виден просвет. Держать на вопросе.",
+      "start_frame": 0,
+      "end_frame": 80,
+      "result_frame": 49,
+      "source_word_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "scene": 2,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "Посмотрим на пробный оттиск целиком.",
+      "result_cue": "целиком.",
+      "sequence": "Вопрос → улика → ответ",
+      "return_reveal": "Это фрагмент печатной афиши с метками на полях.",
+      "start_word": 6,
+      "offset_frames": 0,
+      "result_word": 10,
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
+        "intent": "still",
+        "motion": {
+          "kind": "still",
+          "crop": {
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
+          }
+        },
+        "references": [],
+        "reuse_scene": 1,
+        "motion_start": 0,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
+      "direction": "Афиша целиком. Зритель находит тот же диск в рисунке и видит поля листа.",
+      "start_frame": 80,
+      "end_frame": 163,
+      "result_frame": 135,
+      "source_word_ids": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "scene": 3,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "Ответ спрятан на полях.",
+      "result_cue": "полях.",
+      "sequence": "Вопрос → улика → ответ",
+      "return_reveal": "Правая метка раздваивается так же, как солнце.",
+      "start_word": 11,
+      "offset_frames": 0,
+      "result_word": 14,
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
+        "intent": "zoom",
+        "motion": {
+          "kind": "zoom",
+          "start_crop": {
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
+          },
+          "end_crop": {
+            "left": 0.745,
+            "top": 0.112,
+            "right": 0.961,
+            "bottom": 0.328
+          },
+          "region": {
+            "left": 0.805,
+            "top": 0.198,
+            "right": 0.902,
+            "bottom": 0.243
+          }
+        },
+        "references": [],
+        "reuse_scene": 1,
+        "motion_start": 0,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
+      "direction": "С общего плана подойти к правому полю. К слову «полях» обе метки помещаются в кадр. Дать рассмотреть до следующей реплики.",
+      "start_frame": 163,
+      "end_frame": 219,
+      "result_frame": 196,
+      "source_word_ids": [
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "scene": 4,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "Видите два креста?",
+      "result_cue": "креста?",
+      "sequence": "Причина → действие → следствие",
+      "return_reveal": "Можно пересчитать два отдельных креста.",
+      "start_word": 15,
+      "offset_frames": 0,
+      "result_word": 17,
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
+        "intent": "highlight",
+        "motion": {
+          "crop": {
+            "left": 0.745,
+            "top": 0.112,
+            "right": 0.961,
+            "bottom": 0.328
+          },
+          "region": {
+            "left": 0.795,
+            "top": 0.19202898550724637,
+            "right": 0.91,
+            "bottom": 0.25
+          },
+          "kind": "highlight",
+          "mode": "dim"
+        },
+        "references": [],
+        "reuse_scene": 1,
+        "motion_start": 0,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
+      "direction": "Сохранить крупность правого поля. К слову «креста» окружение приглушено, два соседних креста остаются резкими.",
+      "start_frame": 219,
+      "end_frame": 268,
+      "result_frame": 241,
+      "source_word_ids": [
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "scene": 5,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "Красная краска легла правее чёрной.",
+      "result_cue": "правее",
+      "sequence": "Причина → действие → следствие",
+      "return_reveal": "Смещена красная краска, направление сдвига — вправо.",
+      "start_word": 18,
+      "offset_frames": 0,
+      "result_word": 21,
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
+        "intent": "highlight",
+        "motion": {
+          "crop": {
+            "left": 0.745,
+            "top": 0.112,
+            "right": 0.961,
+            "bottom": 0.328
+          },
+          "region": {
+            "left": 0.8483333333333334,
+            "top": 0.19202898550724637,
+            "right": 0.91,
+            "bottom": 0.25
+          },
+          "kind": "highlight",
+          "mode": "outline"
+        },
+        "references": [],
+        "reuse_scene": 1,
+        "motion_start": 0,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
+      "direction": "На «правее» тонкий контур выделяет правый красный крест. По чёрному кресту слева виден сдвиг краски.",
+      "start_frame": 268,
+      "end_frame": 348,
+      "result_frame": 307,
+      "source_word_ids": [
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    {
+      "scene": 6,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "Совместим метки. Теперь крест один.",
+      "result_cue": "метки.",
+      "sequence": "Причина → действие → следствие",
+      "return_reveal": "Две метки совпали. Центр чёрного креста сохранил положение.",
+      "start_word": 23,
+      "offset_frames": 0,
+      "result_word": 24,
+      "visual": {
+        "kind": "photo",
+        "asset": "proof",
+        "media_type": "image",
+        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
+        "intent": "compare",
+        "motion": {
+          "crop": {
+            "left": 0.745,
+            "top": 0.112,
+            "right": 0.961,
+            "bottom": 0.328
+          },
+          "region": {
+            "left": 0.795,
+            "top": 0.19202898550724637,
+            "right": 0.91,
+            "bottom": 0.25
+          },
+          "kind": "compare",
+          "second_asset": "print",
+          "anchor": [
+            0.83,
+            0.22028985507246376
+          ],
+          "second_anchor": [
+            0.83,
+            0.22028985507246376
+          ],
+          "second_scale": 1.0,
+          "transition": "cut"
+        },
+        "references": [],
+        "reuse_scene": 1,
+        "motion_start": 0,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
+      "direction": "Оставить тот же ракурс поля и ту же чёрную метку. На слове «метки» заменить оттиск. Весь следующий такт держать один крест.",
+      "start_frame": 348,
+      "end_frame": 438,
+      "result_frame": 369,
+      "source_word_ids": [
+        23,
+        24,
+        25,
+        26,
+        27
+      ]
+    },
+    {
+      "scene": 7,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "И на самой афише солнце вернулось точно в круг.",
+      "result_cue": "круг.",
+      "sequence": "Развязка",
+      "return_reveal": "Исправление на полях устранило двоение в самом рисунке.",
+      "start_word": 28,
+      "offset_frames": 0,
+      "result_word": 36,
+      "visual": {
+        "kind": "photo",
+        "asset": "print",
+        "media_type": "image",
+        "sha256": "21d8f561e486915b3591bf9b15e61e0cfb5e4c963ca252670a368c5d30fc9db6",
+        "intent": "zoom",
+        "motion": {
+          "kind": "zoom",
+          "start_crop": {
+            "left": 0.2125,
+            "top": 0.37681159420289856,
+            "right": 0.8216666666666667,
+            "bottom": 0.8115942028985508
+          },
+          "end_crop": {
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
+          },
+          "region": {
+            "left": 0.30416666666666664,
+            "top": 0.41304347826086957,
+            "right": 0.6916666666666667,
+            "bottom": 0.7536231884057971
+          }
+        },
+        "references": [],
+        "motion_start": 0,
+        "artwork": true,
+        "framing": "whole"
+      },
+      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
+      "direction": "Вернуться к солнцу крупно, плавно открыть весь исправленный оттиск. На слове «круг» зритель видит совпадение красок на рисунке. Удерживать до конца.",
+      "start_frame": 438,
+      "end_frame": 555,
+      "result_frame": 516,
+      "source_word_ids": [
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ]
+    }
+  ],
+  "captions": [
+    {
+      "first": 0,
+      "last": 2,
+      "accent_word": null
+    },
+    {
+      "first": 3,
+      "last": 5,
+      "accent_word": 5
+    },
+    {
+      "first": 6,
+      "last": 8,
+      "accent_word": null
+    },
+    {
+      "first": 9,
+      "last": 10,
+      "accent_word": null
+    },
+    {
+      "first": 11,
+      "last": 14,
+      "accent_word": 14
+    },
+    {
+      "first": 15,
+      "last": 17,
+      "accent_word": 17
+    },
+    {
+      "first": 18,
+      "last": 19,
+      "accent_word": null
+    },
+    {
+      "first": 20,
+      "last": 22,
+      "accent_word": 22
+    },
+    {
+      "first": 23,
+      "last": 24,
+      "accent_word": 24
+    },
+    {
+      "first": 25,
+      "last": 27,
+      "accent_word": 27
+    },
+    {
+      "first": 28,
+      "last": 31,
+      "accent_word": null
+    },
+    {
+      "first": 32,
+      "last": 33,
+      "accent_word": null
+    },
+    {
+      "first": 34,
+      "last": 36,
+      "accent_word": 36
+    }
+  ],
+  "numbers": [],
+  "words": [
+    {
+      "start_ms": 0,
+      "end_ms": 320,
+      "text": "Почему"
+    },
+    {
+      "start_ms": 320,
+      "end_ms": 520,
+      "text": "на"
+    },
+    {
+      "start_ms": 520,
+      "end_ms": 760,
+      "text": "этой"
+    },
+    {
+      "start_ms": 760,
+      "end_ms": 1220,
+      "text": "афише"
+    },
+    {
+      "start_ms": 1220,
+      "end_ms": 1640,
+      "text": "двоится"
+    },
+    {
+      "start_ms": 1640,
+      "end_ms": 2340,
+      "text": "солнце?"
+    },
+    {
+      "start_ms": 2680,
+      "end_ms": 3340,
+      "text": "Посмотрим"
+    },
+    {
+      "start_ms": 3340,
+      "end_ms": 3500,
+      "text": "на"
+    },
+    {
+      "start_ms": 3500,
+      "end_ms": 3920,
+      "text": "пробный"
+    },
+    {
+      "start_ms": 3920,
+      "end_ms": 4500,
+      "text": "оттиск"
+    },
+    {
+      "start_ms": 4500,
+      "end_ms": 5060,
+      "text": "целиком."
+    },
+    {
+      "start_ms": 5440,
+      "end_ms": 5780,
+      "text": "Ответ"
+    },
+    {
+      "start_ms": 5780,
+      "end_ms": 6440,
+      "text": "спрятан"
+    },
+    {
+      "start_ms": 6440,
+      "end_ms": 6560,
+      "text": "на"
+    },
+    {
+      "start_ms": 6560,
+      "end_ms": 7040,
+      "text": "полях."
+    },
+    {
+      "start_ms": 7300,
+      "end_ms": 7800,
+      "text": "Видите"
+    },
+    {
+      "start_ms": 7800,
+      "end_ms": 8060,
+      "text": "два"
+    },
+    {
+      "start_ms": 8060,
+      "end_ms": 8620,
+      "text": "креста?"
+    },
+    {
+      "start_ms": 8960,
+      "end_ms": 9440,
+      "text": "Красная"
+    },
+    {
+      "start_ms": 9440,
+      "end_ms": 9940,
+      "text": "краска"
+    },
+    {
+      "start_ms": 9940,
+      "end_ms": 10260,
+      "text": "легла"
+    },
+    {
+      "start_ms": 10260,
+      "end_ms": 10700,
+      "text": "правее"
+    },
+    {
+      "start_ms": 10700,
+      "end_ms": 11320,
+      "text": "чёрной."
+    },
+    {
+      "start_ms": 11620,
+      "end_ms": 12300,
+      "text": "Совместим"
+    },
+    {
+      "start_ms": 12300,
+      "end_ms": 12800,
+      "text": "метки."
+    },
+    {
+      "start_ms": 13120,
+      "end_ms": 13420,
+      "text": "Теперь"
+    },
+    {
+      "start_ms": 13420,
+      "end_ms": 13900,
+      "text": "крест"
+    },
+    {
+      "start_ms": 13900,
+      "end_ms": 14240,
+      "text": "один."
+    },
+    {
+      "start_ms": 14620,
+      "end_ms": 14760,
+      "text": "И"
+    },
+    {
+      "start_ms": 14760,
+      "end_ms": 14860,
+      "text": "на"
+    },
+    {
+      "start_ms": 14860,
+      "end_ms": 15120,
+      "text": "самой"
+    },
+    {
+      "start_ms": 15120,
+      "end_ms": 15640,
+      "text": "афише"
+    },
+    {
+      "start_ms": 15640,
+      "end_ms": 16120,
+      "text": "солнце"
+    },
+    {
+      "start_ms": 16120,
+      "end_ms": 16700,
+      "text": "вернулось"
+    },
+    {
+      "start_ms": 16700,
+      "end_ms": 17020,
+      "text": "точно"
+    },
+    {
+      "start_ms": 17020,
+      "end_ms": 17220,
+      "text": "в"
+    },
+    {
+      "start_ms": 17220,
+      "end_ms": 17400,
+      "text": "круг."
+    }
+  ]
+}

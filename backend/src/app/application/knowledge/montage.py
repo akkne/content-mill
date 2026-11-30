@@ -95,6 +95,8 @@ def install_template(project, template, repo, store, cleanup):
         "video/mp4",
     )
     create_entry(project, folder.id, preview, repo, store, cleanup)
+    for sample in template.sample_entries():
+        create_entry(project, folder.id, sample, repo, store, cleanup)
     repo.create(project, folder.id, "folder", "Готовые работы", OUTPUT_ROLE)
     create_entry(project, folder.id, WORKS, repo, store, cleanup, WORKS_ROLE)
     return folder
