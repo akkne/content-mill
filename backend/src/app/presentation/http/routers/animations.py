@@ -1,6 +1,6 @@
 import base64
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
@@ -23,6 +23,13 @@ Service = Annotated[AnimationLibrary, Depends(animation_library)]
 class GenerateInput(BaseModel):
     prompt: str = Field(min_length=3, max_length=3000)
     reference: UUID | None = None
+    preset: str | None = Field(default=None, max_length=80)
+    analysis: str | None = Field(default=None, max_length=4000)
+
+
+class ReferenceInput(BaseModel):
+    reference: UUID
+    language: Literal["ru", "en"] = "ru"
 
 
 class SaveInput(AnimationSource):
@@ -86,9 +93,18 @@ def catalog(project: UUID, user: CurrentUser, service: Service):
     return service.catalog(project, user.id)
 
 
+@router.post("/projects/{project}/animations/analyze")
+def analyze(project: UUID, data: ReferenceInput, user: CurrentUser, service: Service):
+    return {
+        "description": service.analyze(project, user.id, data.reference, data.language)
+    }
+
+
 @router.post("/projects/{project}/animations/generate")
 def generate(project: UUID, data: GenerateInput, user: CurrentUser, service: Service):
-    source, video = service.generate(project, user.id, data.prompt, data.reference)
+    source, video = service.generate(
+        project, user.id, data.prompt, data.reference, data.preset, data.analysis
+    )
     return {**source.model_dump(), "preview": data_url(video)}
 
 

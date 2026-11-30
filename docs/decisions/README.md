@@ -77,3 +77,4 @@
 - [0071. Вход в CRM с паролем Content Mill](0071-admin-password-login.md)
 - [0072. Проектные Python-шаблоны анимаций](0072-animation-library.md)
 - [0073. Серверный каталог и названия монтажных шаблонов](0073-persistent-editing-catalog.md)
+- [0074. Визуальные референсы и предпросмотр базы знаний](0074-animation-references.md)

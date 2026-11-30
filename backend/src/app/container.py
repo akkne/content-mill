@@ -261,6 +261,7 @@ def model_health() -> ModelHealth:
 def animation_library():
     from app.application.knowledge.animations import AnimationLibrary
     from app.infrastructure.animations.renderer import render_animation
+    from app.infrastructure.database.repositories.editing_catalog import animation_entry
 
     models, _ = text_models()
     return AnimationLibrary(
@@ -269,4 +270,5 @@ def animation_library():
         models.get(AstraCli.model),
         agent_files(),
         render_animation,
+        animation_entry,
     )

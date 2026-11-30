@@ -144,3 +144,5 @@ Access действует 15 минут, refresh — 14 дней. Оба зна�
 | PUT /{identifier}/style | Привязывает или снимает привязку к стилю по полям style и enabled |
 
 [Контракт кадра, выбор в раскадровке и состав папки готового ролика](edit/animation-library.md).
+
+`POST /api/v1/projects/{project}/animations/analyze` принимает `reference` (UUID версии фото или видео проекта) и `language` (`ru` или `en`). Ответ содержит `description`. В `POST /api/v1/projects/{project}/animations/generate` можно передать выбранную версию и поле `analysis` с описанием либо поле `preset` со slug стартового образца.
