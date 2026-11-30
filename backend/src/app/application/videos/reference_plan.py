@@ -85,6 +85,7 @@ class Card(Data):
     references: list[Label] = Field(default_factory=list, max_length=2)
     reuse_scene: int | None = Field(default=None, ge=1)
     motion_start: Index = 0  # local frame, relative to the first visible frame
+    photo_window: bool | None = None
     artwork: bool = False  # a standalone graphic supplied as a raster original
     framing: Literal["whole", "detail"] = "whole"
 
@@ -416,6 +417,9 @@ def build_plan(
         decisions.scenes, pairwise([*boundaries, frames]), strict=True
     ):
         visual = decision.visual
+        if detail_style and isinstance(visual, Card) and visual.photo_window is None:
+            visual = visual.model_copy(update={"photo_window": True})
+            decision = decision.model_copy(update={"visual": visual})
         if (
             isinstance(visual, Card)
             and visual.asset not in assets

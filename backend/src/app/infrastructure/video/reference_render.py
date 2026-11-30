@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import av
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 from app.application.videos.reference_plan import FPS, ReferencePlan, transition_handle
 from app.infrastructure.editing.transitions import compose as compose_transition
@@ -24,6 +24,28 @@ from app.infrastructure.video.detail_motion import DetailPicture
 
 SIZE = (1080, 1920)
 FOCUS_CAPTION_Y = 1400
+WINDOW_SIZE = (948, 754)
+WINDOW_BOX = (66, 413, 1014, 1167)
+WINDOW_BLACK = "#070808"
+
+
+@lru_cache(maxsize=32)
+def window_mask(size):
+    mask = Image.new("L", size)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, size[0] - 1, size[1] - 1), radius=30, fill=255
+    )
+    return mask
+
+
+def place_in_window(canvas, picture, framing="whole"):
+    canvas.paste(WINDOW_BLACK, (0, 0, *canvas.size))
+    fit = ImageOps.fit if framing == "detail" else ImageOps.contain
+    picture = fit(picture, WINDOW_SIZE, Image.Resampling.LANCZOS)
+    mask = window_mask(picture.size)
+    if "A" in picture.getbands():
+        mask = ImageChops.multiply(mask, picture.getchannel("A"))
+    canvas.paste(picture, (540 - picture.width // 2, 790 - picture.height // 2), mask)
 
 
 def wav_clock(path):
@@ -96,8 +118,6 @@ def card_frame(canvas, pic, p, local, reveal, framing="whole"):
         ImageDraw.Draw(mask).rectangle(
             (round(size[0] * g.ease_out(local)), 0, size[0], size[1]), fill=0
         )
-    from PIL import ImageChops
-
     canvas.paste(
         pic,
         ((1080 - size[0]) // 2, 790 - size[1] // 2),
@@ -105,8 +125,11 @@ def card_frame(canvas, pic, p, local, reveal, framing="whole"):
     )
 
 
-def shot_picture(canvas, picture, framing):
+def shot_picture(canvas, picture, framing, windowed=False):
     """Use the frame as the stage. Preserve the whole subject on a wide source."""
+    if windowed:
+        place_in_window(canvas, picture, framing)
+        return
     if framing == "detail":
         picture = ImageOps.fit(picture, canvas.size, Image.Resampling.BICUBIC)
     else:
@@ -253,6 +276,7 @@ def render_files(
         previous_picture = None
         outgoing_handle = iter(())
         outgoing_framing = "whole"
+        outgoing_window = False
         last_key = None
         with subprocess.Popen(args, stdin=subprocess.PIPE) as writer:
             try:
@@ -260,6 +284,7 @@ def render_files(
                     count = scene.end_frame - scene.start_frame
                     visual = scene.visual
                     kind = visual.kind
+                    windowed = kind in {"photo", "reveal"} and visual.photo_window
                     layer_file = images.get(f"animation-layer-{idx}")
                     light = kind == "reveal" or (kind == "age" and not layer_file)
                     params = {**visual.model_dump(), "accent": plan.accent}
@@ -459,7 +484,10 @@ def render_files(
                                     if local >= pivot
                                     else max(0, (local - start) / max(1, pivot - start))
                                 )
-                                directed.draw(frame, fraction)
+                                if windowed:
+                                    place_in_window(frame, directed.render(fraction))
+                                else:
+                                    directed.draw(frame, fraction)
                             elif kind in ("photo", "reveal"):
                                 if moving is None:
                                     picture = photo(images[visual.asset])
@@ -471,7 +499,9 @@ def render_files(
                                         )
                                     picture = sample.to_image().convert("RGBA")
                                 if fast_edit:
-                                    shot_picture(frame, picture, visual.framing)
+                                    shot_picture(
+                                        frame, picture, visual.framing, windowed
+                                    )
                                 else:
                                     card_frame(
                                         frame,
@@ -531,10 +561,23 @@ def render_files(
                                         previous_picture,
                                         extra.to_image().convert("RGBA"),
                                         outgoing_framing,
+                                        outgoing_window,
                                     )
-                                frame = compose_transition(
-                                    previous_picture, frame, transition, local
-                                )
+                                if (
+                                    windowed
+                                    and plan.scenes[idx - 1].visual.photo_window
+                                ):
+                                    mixed = compose_transition(
+                                        previous_picture.crop(WINDOW_BOX),
+                                        frame.crop(WINDOW_BOX),
+                                        transition,
+                                        local,
+                                    )
+                                    place_in_window(frame, mixed)
+                                else:
+                                    frame = compose_transition(
+                                        previous_picture, frame, transition, local
+                                    )
                             elif (
                                 not fast_edit
                                 and not transition
@@ -624,7 +667,7 @@ def render_files(
                                         round(visual.caption_height * 1920)
                                         if kind == "face"
                                         else FOCUS_CAPTION_Y
-                                        if detail_layout
+                                        if detail_layout and not windowed
                                         else 1320,
                                     ),
                                     layer,
@@ -634,6 +677,7 @@ def render_files(
                             count_after = transition_handle(plan.scenes, idx)
                             outgoing_handle = iter(list(islice(moving, count_after)))
                             outgoing_framing = visual.framing
+                            outgoing_window = windowed
                         else:
                             outgoing_handle = iter(())
                         if decoder and decoder.wait():
@@ -865,8 +909,15 @@ class ReferenceMedia:
                 layer = caption_image(plan, group, group.last, False, False)
                 for key, progress in (("whole", 0), ("detail", 1)):
                     frame = Image.new("RGB", SIZE, plan.detail_style.background)
-                    picture.draw(frame, progress)
-                    frame.paste(layer, (0, FOCUS_CAPTION_Y), layer)
+                    if scene.visual.photo_window:
+                        place_in_window(frame, picture.render(progress))
+                    else:
+                        picture.draw(frame, progress)
+                    frame.paste(
+                        layer,
+                        (0, 1320 if scene.visual.photo_window else FOCUS_CAPTION_Y),
+                        layer,
+                    )
                     layouts[key] = preview_jpeg(
                         frame.resize((360, 640), Image.Resampling.LANCZOS)
                     )
@@ -874,11 +925,20 @@ class ReferenceMedia:
             for framing in ("whole", "detail"):
                 if fast_edit:
                     frame = Image.new("RGB", SIZE, plan.detail_style.background)
-                    shot_picture(frame, photo(path), framing)
+                    shot_picture(frame, photo(path), framing, scene.visual.photo_window)
                 else:
                     frame = Image.new("RGB", SIZE, g.PAPER if light else "#070808")
                     card_frame(frame, photo(path), 0.5, 1, light, framing)
-                frame.paste(layer, (0, FOCUS_CAPTION_Y if fast_edit else 1320), layer)
+                frame.paste(
+                    layer,
+                    (
+                        0,
+                        FOCUS_CAPTION_Y
+                        if fast_edit and not scene.visual.photo_window
+                        else 1320,
+                    ),
+                    layer,
+                )
                 if plan.template_version == 1:
                     photo_credit(frame, credit, light)
                 layouts[framing] = preview_jpeg(frame)

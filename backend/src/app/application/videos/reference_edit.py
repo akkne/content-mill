@@ -306,8 +306,7 @@ swipe (horizontal whip cut on peak blur), zoom_in (punch in), zoom_out (pull bac
 wipe (near-lens street object masking the join), or dissolve (plain short mix).
 Choose version=3 and 2–10 frames. Treat each cutaway as footage on a fixed stage.
 Keep captions in one layer, with a short accent on one spoken word.
-Omit sliding cards, decorative badges and film burns. Use portrait detail layout when the
-photo supports a 9:16 crop. Use a fast optical zoom for a word accent. Reserve a slow push
+Omit sliding cards, decorative badges and film burns. Place photos and archival cutaways in the rounded Michelin photo window on black. Keep captions below it. Use full-bleed (photo_window=false) only for an explicitly directed composition, such as the closing book over paper. Use a fast optical zoom for a word accent. Reserve a slow push
 for a readable detail with 60–120 frames before the cue, followed by a steady hold.
 Finish before or on its result word. Keep a straight cut when it reads better.
 Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""

@@ -309,6 +309,18 @@
           "title": "Motion Start",
           "type": "integer"
         },
+        "photo_window": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Photo Window"
+        },
         "artwork": {
           "default": false,
           "title": "Artwork",
