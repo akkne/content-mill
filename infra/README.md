@@ -44,7 +44,7 @@ infra/pilot-sync-prompts a2199bc6-81fa-46ff-9bc3-143b26d6b9b5
 
 ## Административная CRM
 
-Для поддомена `admin.mill-content.ru` добавьте A-запись `admin`, направленную на IPv4 пилота. Подключите [блок домена](admin.Caddyfile) к системному Caddyfile. Caddy обслуживает CRM через HTTPS на том же экземпляре Next.js. Страница входа основного приложения остаётся на `mill-content.ru`.
+Для поддомена `admin.mill-content.ru` добавьте A-запись `admin`, направленную на IPv4 пилота. Подключите [блок домена](admin.Caddyfile) к системному Caddyfile. Caddy обслуживает CRM через HTTPS на том же экземпляре Next.js. Страница входа основного приложения остаётся на `mill-content.ru`. После выкладки проверьте переход без cookie командой `curl -sSL -o /dev/null -w "%{url_effective} %{http_code}\n" https://admin.mill-content.ru/`. Ожидаемый результат — `https://admin.mill-content.ru/login 200`.
 
 В `/etc/mill/server.env` укажите существующие или будущие почтовые адреса администраторов через запятую.
 
