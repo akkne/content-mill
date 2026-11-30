@@ -49,6 +49,42 @@
       "title": "Age",
       "type": "object"
     },
+    "Box": {
+      "additionalProperties": false,
+      "description": "Edges in the EXIF-oriented original, from top left to bottom right.",
+      "properties": {
+        "left": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Left",
+          "type": "number"
+        },
+        "top": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Top",
+          "type": "number"
+        },
+        "right": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Right",
+          "type": "number"
+        },
+        "bottom": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Bottom",
+          "type": "number"
+        }
+      },
+      "title": "Box",
+      "type": "object"
+    },
     "Calendar": {
       "additionalProperties": false,
       "properties": {
@@ -171,6 +207,102 @@
           "title": "Sha256",
           "type": "string"
         },
+        "intent": {
+          "anyOf": [
+            {
+              "enum": [
+                "zoom",
+                "highlight",
+                "trace",
+                "compare",
+                "parallax",
+                "still"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "compare": "#/$defs/Compare",
+                  "highlight": "#/$defs/Highlight",
+                  "parallax": "#/$defs/Parallax",
+                  "still": "#/$defs/Still",
+                  "trace": "#/$defs/Trace",
+                  "zoom": "#/$defs/Zoom"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Still"
+                },
+                {
+                  "$ref": "#/$defs/Zoom"
+                },
+                {
+                  "$ref": "#/$defs/Highlight"
+                },
+                {
+                  "$ref": "#/$defs/Trace"
+                },
+                {
+                  "$ref": "#/$defs/Compare"
+                },
+                {
+                  "$ref": "#/$defs/Parallax"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Motion"
+        },
+        "references": {
+          "items": {
+            "maxLength": 110,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "References",
+          "type": "array"
+        },
+        "reuse_scene": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reuse Scene"
+        },
+        "motion_start": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Motion Start",
+          "type": "integer"
+        },
+        "artwork": {
+          "default": false,
+          "title": "Artwork",
+          "type": "boolean"
+        },
         "framing": {
           "default": "whole",
           "enum": [
@@ -185,6 +317,141 @@
         "kind"
       ],
       "title": "Card",
+      "type": "object"
+    },
+    "Compare": {
+      "additionalProperties": false,
+      "properties": {
+        "crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "region": {
+          "$ref": "#/$defs/Box"
+        },
+        "kind": {
+          "const": "compare",
+          "title": "Kind",
+          "type": "string"
+        },
+        "second_asset": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Second Asset",
+          "type": "string"
+        },
+        "anchor": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Anchor",
+          "type": "array"
+        },
+        "second_anchor": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Second Anchor",
+          "type": "array"
+        },
+        "second_scale": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 0.25,
+          "title": "Second Scale",
+          "type": "number"
+        },
+        "transition": {
+          "enum": [
+            "cut",
+            "wipe"
+          ],
+          "title": "Transition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "kind",
+        "second_asset",
+        "anchor",
+        "second_anchor",
+        "transition"
+      ],
+      "title": "Compare",
+      "type": "object"
+    },
+    "DetailStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "accent": {
+          "default": "#F97449",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Accent",
+          "type": "string"
+        },
+        "background": {
+          "default": "#191C20",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Background",
+          "type": "string"
+        },
+        "amplitude": {
+          "default": 0.025,
+          "exclusiveMinimum": 0,
+          "maximum": 0.1,
+          "title": "Amplitude",
+          "type": "number"
+        },
+        "caption_face": {
+          "default": "sans",
+          "enum": [
+            "sans",
+            "serif_italic"
+          ],
+          "title": "Caption Face",
+          "type": "string"
+        },
+        "line_width": {
+          "default": 6,
+          "maximum": 32,
+          "minimum": 2,
+          "title": "Line Width",
+          "type": "integer"
+        },
+        "easing": {
+          "default": "smooth",
+          "enum": [
+            "smooth",
+            "linear",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        }
+      },
+      "title": "DetailStyle",
       "type": "object"
     },
     "DisplayNumber": {
@@ -245,6 +512,38 @@
         "kind"
       ],
       "title": "Face",
+      "type": "object"
+    },
+    "Highlight": {
+      "additionalProperties": false,
+      "properties": {
+        "crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "region": {
+          "$ref": "#/$defs/Box"
+        },
+        "kind": {
+          "const": "highlight",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "marker",
+            "outline",
+            "dim"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "kind",
+        "mode"
+      ],
+      "title": "Highlight",
       "type": "object"
     },
     "LibraryGraphic": {
@@ -317,6 +616,53 @@
         "prefix"
       ],
       "title": "Money",
+      "type": "object"
+    },
+    "Parallax": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "parallax",
+          "title": "Kind",
+          "type": "string"
+        },
+        "foreground": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Foreground",
+          "type": "string"
+        },
+        "background": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Background",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "margin": {
+          "exclusiveMinimum": 0,
+          "maximum": 0.2,
+          "title": "Margin",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "foreground",
+        "background",
+        "direction",
+        "margin"
+      ],
+      "title": "Parallax",
       "type": "object"
     },
     "Paths": {
@@ -559,6 +905,34 @@
     "Scene": {
       "additionalProperties": false,
       "properties": {
+        "sequence": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sequence"
+        },
+        "return_reveal": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Return Reveal"
+        },
         "start_word": {
           "minimum": 0,
           "title": "Start Word",
@@ -741,6 +1115,85 @@
       "title": "Statement",
       "type": "object"
     },
+    "Still": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "still",
+          "title": "Kind",
+          "type": "string"
+        },
+        "crop": {
+          "$ref": "#/$defs/Box"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Still",
+      "type": "object"
+    },
+    "Trace": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "trace",
+          "title": "Kind",
+          "type": "string"
+        },
+        "crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "points": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 200,
+          "minItems": 2,
+          "title": "Points",
+          "type": "array"
+        },
+        "reverse": {
+          "default": false,
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "line": {
+          "default": "solid",
+          "enum": [
+            "solid",
+            "dotted"
+          ],
+          "title": "Line",
+          "type": "string"
+        },
+        "illustrative": {
+          "default": false,
+          "title": "Illustrative",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "points"
+      ],
+      "title": "Trace",
+      "type": "object"
+    },
     "Word": {
       "properties": {
         "start_ms": {
@@ -766,6 +1219,32 @@
       ],
       "title": "Word",
       "type": "object"
+    },
+    "Zoom": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "zoom",
+          "title": "Kind",
+          "type": "string"
+        },
+        "start_crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "end_crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "region": {
+          "$ref": "#/$defs/Box"
+        }
+      },
+      "required": [
+        "kind",
+        "end_crop",
+        "region"
+      ],
+      "title": "Zoom",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -784,6 +1263,17 @@
       ],
       "title": "Template Version",
       "type": "integer"
+    },
+    "detail_style": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DetailStyle"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "profile": {
       "enum": [

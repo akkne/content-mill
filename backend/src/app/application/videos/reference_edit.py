@@ -11,6 +11,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 from app.application.knowledge.montage import style_folders
+from app.application.videos.detail_motion import companions
 from app.application.videos.photo_selection import pick_photo
 from app.application.videos.presenter_photo import prepare_photo
 from app.application.videos.production import (
@@ -29,6 +30,7 @@ from app.application.videos.reference_plan import (
 from app.application.videos.service import edit_folders
 from app.application.videos.storyboard import (
     EDITORIAL_CONTEXT,
+    FocusDecisions,
     StoryboardDecisions,
     storyboard,
 )
@@ -40,7 +42,7 @@ class ReferenceRenderer(Protocol):
         self, data: bytes, mime: str, frames: int
     ) -> tuple[bytes, bytes]: ...
     def photo_trial(
-        self, plan, scene, data: bytes, credit: str
+        self, plan, scene, data: bytes, credit: str, references: dict | None = None
     ) -> tuple[str, bytes, dict[str, bytes]]: ...
     def portrait(self, data: bytes) -> bytes: ...
     def office_photo(self, data: bytes) -> bytes: ...
@@ -53,6 +55,7 @@ class ReferenceRenderer(Protocol):
         draft: bool,
     ) -> tuple[bytes, dict]: ...
     def animation_files(self, scene, catalog, accent, language): ...
+    def phone_review(self, film: bytes, plan: ReferencePlan) -> dict[str, bytes]: ...
     def preview(self, film: bytes) -> bytes: ...
 
 
@@ -151,6 +154,7 @@ class ReferenceEdit:
         if (
             stage == "reference_draft"
             and not self.settings.get("speaker_source_id")
+            and self.state.get("face_indices", True)
             and "office" not in self.state
         ):
             with self.job.work() as work:
@@ -244,7 +248,15 @@ class ReferenceEdit:
                 # Older orders pinned their editing documents among general sources.
                 nodes = work.knowledge.list(self.video.project_id)
                 prompt_nodes, _ = edit_folders(nodes)
-                styles = {n.id for n in style_folders(nodes)}
+                styles = {
+                    n.id
+                    for n in style_folders(nodes)
+                    if str(n.id) == self.settings.get("montage_folder_id")
+                    or (
+                        not self.settings.get("montage_folder_id")
+                        and n.folder_role == "style:michelin"
+                    )
+                }
                 prompt_nodes.update(n.id for n in nodes if n.parent_id in styles)
                 prompt_ids = {str(node) for node in prompt_nodes}
                 directions = [
@@ -267,10 +279,22 @@ class ReferenceEdit:
         payload["project_directions"] = {
             s["name"]: self.asset(s["id"]).decode() for s in directions
         }
+        focus = self.settings.get("montage_slug") == "focus"
+        instruction = DIRECTION
+        if focus:
+            instruction += """ For this style, a narrated sequence may have zero presenter windows.
+Choose detail_style from project directions. Use intent on stills and give exact additional image
+IDs in references for a second state or registered foreground and clean plate. The photo editor
+sets motion geometry after opening the originals. For diagrams supplied as artwork set artwork=true.
+Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""
         for attempt in range(3):
             try:
                 choice = model_json(
-                    self.job.model.generate, StoryboardDecisions, DIRECTION, payload, []
+                    self.job.model.generate,
+                    FocusDecisions if focus else StoryboardDecisions,
+                    instruction,
+                    payload,
+                    [],
                 )
                 plan = build_plan(
                     choice,
@@ -280,6 +304,7 @@ class ReferenceEdit:
                     self.settings["edit_profile"],
                     self.language,
                     set(images) | set(clips),
+                    choice.detail_style if focus else None,
                 )
                 for scene in plan.scenes:
                     visual = scene.visual
@@ -292,6 +317,12 @@ class ReferenceEdit:
                         visual.category = config["category"]
                         visual.parameters(config["params"])
                     if isinstance(visual, Card):
+                        if visual.motion:
+                            raise ValueError(
+                                "Set intent and references only; the photo editor fits geometry to approved originals"
+                            )
+                        if set(visual.references) - images.keys():
+                            raise ValueError("Select companion versions from image_ids")
                         spoken = " ".join(
                             words[i].text for i in scene.source_word_ids
                         ).casefold()
@@ -334,7 +365,10 @@ class ReferenceEdit:
             for s in plan.scenes
         ]
         return [
-            document("storyboard.json", board),
+            document(
+                "storyboard-draft.json" if focus and photos else "storyboard.json",
+                board,
+            ),
             document(
                 "photo-plan.json" if photos else "edit-plan.json", plan.model_dump()
             ),
@@ -482,6 +516,10 @@ class ReferenceEdit:
             for s in plan.scenes
             if s.visual.kind in {"photo", "reveal"}
         }
+        for scene in plan.scenes:
+            if isinstance(scene.visual, Card):
+                for key in companions(scene.visual.motion):
+                    images[key] = self.asset(key)
         for index, scene in enumerate(plan.scenes):
             if scene.visual.kind in {"face", "photo", "reveal"}:
                 continue
@@ -508,7 +546,7 @@ class ReferenceEdit:
                 for i, s in enumerate(plan.scenes)
                 if s.visual.kind == "face"
             }
-        elif not draft:
+        elif not draft and self.state.get("face_indices", True):
             windows = (
                 self.state["precision_jobs"]
                 if self.settings.get("post_lipsync")
@@ -554,7 +592,13 @@ class ReferenceEdit:
                 "local_render": 0,
             },
         )
+        sheets = (
+            self.job.reference_renderer.phone_review(film, plan)
+            if plan.detail_style
+            else {}
+        )
         return [
+            *((name, "image", "image/jpeg", data) for name, data in sheets.items()),
             ("final.mp4", "video", "video/mp4", film),
             (
                 "preview.mp4",
@@ -581,7 +625,8 @@ class ReferenceEdit:
                             name.startswith("Анимации/")
                             and not name.endswith("/layer.mov")
                         )
-                    },
+                    }
+                    | sheets,
                 ),
             ),
         ], 0

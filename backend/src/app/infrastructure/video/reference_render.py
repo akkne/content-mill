@@ -8,6 +8,7 @@ import subprocess
 import wave
 from contextlib import ExitStack
 from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -17,8 +18,10 @@ from PIL import Image, ImageDraw, ImageOps
 from app.application.videos.reference_plan import FPS, ReferencePlan
 from app.infrastructure.video import reference_graphics as g
 from app.infrastructure.video.asset_preview import check_size
+from app.infrastructure.video.detail_motion import DetailPicture
 
 SIZE = (1080, 1920)
+FOCUS_CAPTION_Y = 1400
 
 
 def wav_clock(path):
@@ -101,6 +104,7 @@ def card_frame(canvas, pic, p, local, reveal, framing="whole"):
 
 
 def caption_image(plan, group, active, portrait, light):
+    style = getattr(plan, "detail_style", None)
     parts = []
     numbers = {n.first: n for n in plan.numbers if group.first <= n.first <= group.last}
     i = group.first
@@ -115,7 +119,12 @@ def caption_image(plan, group, active, portrait, light):
         rows = [[]]
         widths = [0]
         for word, accent, visible in parts:
-            face = g.font(size, accent and plan.profile in {"numbers", "edit"})
+            face = g.font(
+                size,
+                style.caption_face == "serif_italic"
+                if style
+                else accent and plan.profile in {"numbers", "edit"},
+            )
             w = math.ceil(face.getlength(word))
             space = round(size * 0.26)
             if rows[-1] and widths[-1] + space + w > 952:
@@ -170,6 +179,7 @@ def render_files(
         ):
             raise ValueError("Photograph differs from approved source")
     width = 360 if draft else 1080
+    materials = []
     stats = loudness(audio)
     with TemporaryDirectory(dir=target.parent) as tmp:
         out = Path(tmp) / "video.mp4"
@@ -231,6 +241,45 @@ def render_files(
                     layer_file = images.get(f"animation-layer-{idx}")
                     light = kind == "reveal" or (kind == "age" and not layer_file)
                     params = {**visual.model_dump(), "accent": plan.accent}
+                    directed = None
+                    if kind in {"photo", "reveal"} and visual.motion:
+                        directed = DetailPicture(
+                            images[visual.asset],
+                            visual.motion,
+                            images,
+                            plan.detail_style,
+                            plan.language,
+                        )
+                    if kind in {"photo", "reveal"}:
+                        material = (
+                            "live_cutaway"
+                            if visual.media_type == "video"
+                            else "standalone_graphic"
+                            if visual.artwork
+                            else "animated_photo"
+                        )
+                    else:
+                        material = (
+                            "presenter" if kind == "face" else "standalone_graphic"
+                        )
+                    materials.append(
+                        {
+                            "scene": idx + 1,
+                            "material": material,
+                            "frames": count,
+                            **(
+                                {
+                                    "technique": "zoom"
+                                    if directed.fallback
+                                    else visual.motion.kind
+                                }
+                                if directed
+                                else {}
+                            ),
+                        }
+                    )
+                    if plan.detail_style:
+                        light = False
                     with ExitStack() as stack:
                         graphic = None
                         if layer_file:
@@ -319,7 +368,13 @@ def render_files(
                                 else 1
                             )
                             frame = Image.new(
-                                "RGB", SIZE, g.PAPER if light else "#070808"
+                                "RGB",
+                                SIZE,
+                                plan.detail_style.background
+                                if plan.detail_style
+                                else g.PAPER
+                                if light
+                                else "#070808",
                             )
                             draw = ImageDraw.Draw(frame)
                             if graphic is not None:
@@ -353,6 +408,15 @@ def render_files(
                                     90,
                                     "#90989A",
                                 )
+                            elif directed:
+                                start = visual.motion_start
+                                pivot = scene.result_frame - scene.start_frame
+                                fraction = (
+                                    1
+                                    if local >= pivot
+                                    else max(0, (local - start) / max(1, pivot - start))
+                                )
+                                directed.draw(frame, fraction)
                             elif kind in ("photo", "reveal"):
                                 if moving is None:
                                     picture = photo(images[visual.asset])
@@ -419,6 +483,7 @@ def render_files(
                                         and kind in {"photo", "reveal"}
                                     )
                                 )
+                                and not plan.detail_style
                                 and previous_picture is not None
                                 and local < 6
                             ):
@@ -459,6 +524,8 @@ def render_files(
                                         0,
                                         round(visual.caption_height * 1920)
                                         if kind == "face"
+                                        else FOCUS_CAPTION_Y
+                                        if plan.detail_style
                                         else 1320,
                                     ),
                                     layer,
@@ -504,6 +571,7 @@ def render_files(
             "words": len(plan.words),
             "seconds": plan.samples / plan.sample_rate,
             "words_per_minute": 60 * len(plan.words) * plan.sample_rate / plan.samples,
+            "materials": materials,
             "video_cutaways": [
                 i + 1
                 for i, s in enumerate(plan.scenes)
@@ -530,6 +598,31 @@ def render_files(
         return report
 
 
+def phone_review(film, plan):
+    """Three actual decoded MP4 frames per scene, preserving phone viewing size."""
+    targets = {}
+    for index, scene in enumerate(plan.scenes, start=1):
+        frames = (scene.start_frame, scene.result_frame, scene.end_frame - 1)
+        for column, at in enumerate(frames):
+            targets.setdefault(at, []).append((index, column))
+    sheets = {}
+    with av.open(film, format="mov") as container:
+        for at, frame in enumerate(container.decode(video=0)):
+            if at not in targets:
+                continue
+            picture = frame.to_image().resize((360, 640), Image.Resampling.LANCZOS)
+            for index, column in targets.pop(at):
+                if index not in sheets:
+                    sheets[index] = Image.new("RGB", (1080, 640))
+                sheets[index].paste(picture, (column * 360, 0))
+                if column == 2:
+                    buf = BytesIO()
+                    sheets.pop(index).save(buf, "JPEG", quality=91)
+                    yield f"phone-scene-{index:02}.jpg", buf.getvalue()
+    if targets:
+        raise ValueError("Final MP4 ended before all scene checkpoints")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Render a saved reference edit offline"
@@ -551,6 +644,9 @@ def main():
         folder / ("draft.mp4" if args.draft else "final.mp4"),
         draft=args.draft,
     )
+    if plan.detail_style and not args.draft:
+        for name, data in phone_review(str(folder / "final.mp4"), plan):
+            (folder / name).write_bytes(data)
     (folder / ("draft-report.json" if args.draft else "validation.json")).write_text(
         json.dumps(report, indent=2)
     )
@@ -634,9 +730,7 @@ class ReferenceMedia:
             ) as error:
                 raise ValueError("Cannot decode cutaway") from error
 
-    def photo_trial(self, plan, scene, data, credit):
-        from io import BytesIO
-
+    def photo_trial(self, plan, scene, data, credit, references=None):
         from app.infrastructure.video.asset_preview import preview_jpeg
 
         with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as raw:
@@ -652,6 +746,25 @@ class ReferenceMedia:
             light = scene.visual.kind == "reveal"
             layer = caption_image(plan, group, group.last, False, light)
             layouts = {}
+            if scene.visual.motion:
+                paths = {}
+                for index, (key, value) in enumerate((references or {}).items()):
+                    paths[key] = Path(tmp) / str(index)
+                    paths[key].write_bytes(value)
+                picture = DetailPicture(
+                    path, scene.visual.motion, paths, plan.detail_style, plan.language
+                )
+                if picture.fallback:
+                    raise ValueError("Use an ordinary crop for these layers")
+                layer = caption_image(plan, group, group.last, False, False)
+                for key, progress in (("whole", 0), ("detail", 1)):
+                    frame = Image.new("RGB", SIZE, plan.detail_style.background)
+                    picture.draw(frame, progress)
+                    frame.paste(layer, (0, FOCUS_CAPTION_Y), layer)
+                    layouts[key] = preview_jpeg(
+                        frame.resize((360, 640), Image.Resampling.LANCZOS)
+                    )
+                return fmt, original, layouts
             for framing in ("whole", "detail"):
                 frame = Image.new("RGB", SIZE, g.PAPER if light else "#070808")
                 card_frame(frame, photo(path), 0.5, 1, light, framing)
@@ -663,8 +776,6 @@ class ReferenceMedia:
         return fmt, original, layouts
 
     def office_photo(self, data):
-        from io import BytesIO
-
         with Image.open(BytesIO(data), formats=["PNG"]) as raw:
             check_size(*raw.size)
             unit = min(raw.width // 9, raw.height // 16)
@@ -677,8 +788,6 @@ class ReferenceMedia:
             return out.getvalue()
 
     def portrait(self, data):
-        from io import BytesIO
-
         with Image.open(BytesIO(data)) as raw:
             check_size(*raw.size)
             im = ImageOps.exif_transpose(raw).convert("RGB")
@@ -761,6 +870,9 @@ class ReferenceMedia:
             report = render_files(plan, master, pictures, windows, out, draft=draft)
             photo.cache_clear()
             return out.read_bytes(), report
+
+    def phone_review(self, film, plan):
+        return dict(phone_review(BytesIO(film), plan))
 
     def preview(self, film):
         from app.infrastructure.video.video_edit import ffmpeg

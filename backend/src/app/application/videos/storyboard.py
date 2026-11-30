@@ -2,6 +2,7 @@
 
 from pydantic import Field, model_validator
 
+from app.application.videos.detail_motion import DetailStyle
 from app.application.videos.reference_plan import (
     Data,
     Decision,
@@ -71,6 +72,16 @@ class StoryboardDecisions(Decisions):
     scenes: list[DirectedScene] = Field(min_length=7, max_length=80)
 
 
+class FocusScreenTime(ScreenTime):
+    presenter: int = Field(ge=0, le=30)
+
+
+class FocusDecisions(StoryboardDecisions):
+    target_percent: FocusScreenTime
+    detail_style: DetailStyle
+    scenes: list[DirectedScene] = Field(min_length=1, max_length=80)
+
+
 def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
     frames = dict.fromkeys(DEFAULT_MIX, 0)
     tasks = []
@@ -113,6 +124,11 @@ def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
         "height": plan.height,
         "language": plan.language,
         "duration_frames": plan.frames,
+        **(
+            {"detail_style": plan.detail_style.model_dump()}
+            if isinstance(choice, FocusDecisions)
+            else {}
+        ),
         "target_percent": target,
         "actual_percent": actual,
         "format_frames": frames,

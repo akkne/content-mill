@@ -116,6 +116,7 @@ def pin_montage(settings, nodes, library, repo, store):
             latest[version.node_id] = version
     settings["montage_folder_id"] = str(folder.id)
     settings["animation_catalog"] = snapshot_animations(repo, store, nodes, folder.id)
+    settings["montage_slug"] = folder.folder_role.removeprefix("style:")
     settings["montage_title"] = folder.name
     settings["montage_english_title"] = folder.english_name
     settings["montage_prompts"] = [source_record(v) for v in latest.values()]
@@ -617,14 +618,21 @@ class VideoService:
                         },
                     )
                     if state["stage"] == "reference_approve":
-                        if not self.lipsync_available:
+                        if (
+                            state.get("face_indices", True)
+                            and not self.lipsync_available
+                        ):
                             raise InvalidVideo(
                                 "Для генерации окон ведущего подключите HeyGen и озвучку."
                             )
                         video.settings["post_lipsync"] = True
                         if photo := state.get("office", {}).get("photo"):
                             approve_photo(work, project, photo)
-                        state["stage"] = "reference_presenter"
+                        state["stage"] = (
+                            "reference_presenter"
+                            if state.get("face_indices", True)
+                            else "reference_final"
+                        )
                     if (
                         state["stage"] in {"reference_presenter", "reference_precision"}
                         and value == "new_order"

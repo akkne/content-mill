@@ -2,10 +2,17 @@
 
 import json
 from itertools import pairwise
+from math import floor
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.application.videos.detail_motion import (
+    DetailStyle,
+    Motion,
+    Technique,
+    companions,
+)
 from app.application.videos.reel_media import Word
 
 FPS = 30
@@ -60,6 +67,12 @@ class Card(Data):
     brief: PhotoBrief | None = None
     provenance: PhotoSource | None = None
     sha256: str = ""
+    intent: Technique | None = None
+    motion: Motion | None = None
+    references: list[Label] = Field(default_factory=list, max_length=2)
+    reuse_scene: int | None = Field(default=None, ge=1)
+    motion_start: Index = 0  # local frame, relative to the first visible frame
+    artwork: bool = False  # a standalone graphic supplied as a raster original
     framing: Literal["whole", "detail"] = "whole"
 
 
@@ -146,6 +159,8 @@ Visual = Annotated[
 
 
 class Decision(Data):
+    sequence: Label | None = None
+    return_reveal: Label | None = None
     start_word: Index
     offset_frames: int = Field(default=0, ge=-24, le=24)
     result_word: Index
@@ -182,6 +197,7 @@ class Scene(Decision):
 class ReferencePlan(Data):
     schema_version: Literal[1] = 1
     template_version: Literal[1, 2] = 1
+    detail_style: DetailStyle | None = None
     profile: Profile
     fps: Literal[30] = 30
     width: Literal[1080] = 1080
@@ -278,6 +294,24 @@ class ReferencePlan(Data):
                 < 12
             ):
                 raise ValueError("Hold the numeric result for at least 12 frames")
+            if isinstance(scene.visual, Card) and (
+                scene.visual.intent or scene.visual.motion
+            ):
+                if not self.detail_style or scene.visual.media_type != "image":
+                    raise ValueError(
+                        "Source-space motion requires a still in the Focus style"
+                    )
+                if scene.result_frame != floor(
+                    self.words[scene.result_word].start_ms * FPS / 1000
+                ):
+                    raise ValueError("The result must land on its master word")
+                if (
+                    scene.visual.motion_start > scene.result_frame - cursor
+                    or scene.end_frame - scene.result_frame < 12
+                ):
+                    raise ValueError(
+                        "Leave time for the motion and at least 12 frames to see its result"
+                    )
             if scene.visual.kind == "face":
                 face_frames += scene.end_frame - cursor
                 face_count += 1
@@ -287,11 +321,11 @@ class ReferencePlan(Data):
             ):
                 raise ValueError("Calendar runs backwards")
             cursor = scene.end_frame
-        if (
-            cursor != self.frames
-            or face_count != 4
-            or not 0.18 <= face_frames / self.frames <= 0.30
-        ):
+        if cursor != self.frames or not self.scenes:
+            raise ValueError("Cover the entire master")
+        if self.detail_style and not face_count:
+            return self
+        if face_count != 4 or not 0.18 <= face_frames / self.frames <= 0.30:
             raise ValueError(
                 "Use four presenter windows totalling 18–30% of the recording"
             )
@@ -317,6 +351,7 @@ def build_plan(
     profile: Profile,
     language: str,
     assets: set[str],
+    detail_style: DetailStyle | None = None,
 ):
     frames = (samples * FPS + rate - 1) // rate
     if any(
@@ -324,8 +359,9 @@ def build_plan(
         for s in decisions.scenes
     ):
         raise ValueError("Unknown word index")
+    frame_at = floor if detail_style else round
     boundaries = [
-        round(words[s.start_word].start_ms * FPS / 1000) + s.offset_frames
+        frame_at(words[s.start_word].start_ms * FPS / 1000) + s.offset_frames
         for s in decisions.scenes
     ]
     boundaries[0] = 0
@@ -340,7 +376,24 @@ def build_plan(
             and (visual.asset or not visual.brief)
         ):
             raise ValueError("Use only an approved image version")
-        result = max(start, round(words[decision.result_word].start_ms * FPS / 1000))
+        if (
+            isinstance(visual, Card)
+            and (set(visual.references) | set(companions(visual.motion))) - assets
+        ):
+            raise ValueError("Use only pinned companion images")
+        if (
+            isinstance(visual, Card)
+            and visual.reuse_scene
+            and (
+                visual.reuse_scene > len(scenes)
+                or not decision.return_reveal
+                or not isinstance(scenes[visual.reuse_scene - 1].visual, Card)
+            )
+        ):
+            raise ValueError(
+                "For a return, name an earlier image scene and the new information"
+            )
+        result = max(start, frame_at(words[decision.result_word].start_ms * FPS / 1000))
         scenes.append(
             Scene(
                 **decision.model_dump(),
@@ -356,6 +409,8 @@ def build_plan(
         )
     return ReferencePlan(
         template_version=2,
+        detail_style=detail_style,
+        accent=detail_style.accent if detail_style else "#E5FF51",
         profile=profile,
         language=language,
         samples=samples,
