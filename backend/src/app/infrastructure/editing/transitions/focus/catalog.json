@@ -1,0 +1,423 @@
+[
+  {
+    "slug": "push_fast",
+    "name": "Быстрый наезд",
+    "english": "Fast push-in",
+    "description": "Камера за восемь кадров входит в строку Chambly и останавливается на слове «адреса».",
+    "english_description": "The camera punches into the Chambly entry in eight frames and settles on the spoken word “addresses”.",
+    "frames": 9,
+    "storyboard_call": {
+      "start_word": 17,
+      "offset_frames": -1,
+      "result_word": 22,
+      "direction": "Удержать страницу. За восемь кадров войти в Chambly (Oise) и остановиться на слове «адреса».",
+      "source": "Бриф, ревизия 1. В книжке были адреса мест, где водитель мог заправиться и пообедать.",
+      "visual": {
+        "kind": "photo",
+        "asset": "page-106",
+        "intent": "zoom",
+        "motion": {
+          "kind": "zoom",
+          "pace": "fast",
+          "start_crop": {
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
+          },
+          "end_crop": {
+            "left": 0.045168067226890755,
+            "top": 0.2770448548812665,
+            "right": 0.5735294117647058,
+            "bottom": 0.8047493403693932
+          },
+          "region": {
+            "left": 0.13760504201680673,
+            "top": 0.4551451187335092,
+            "right": 0.31932773109243695,
+            "bottom": 0.49868073878627966
+          }
+        },
+        "motion_start": 43,
+        "references": [],
+        "photo_window": true
+      }
+    },
+    "poster": "/transitions/push_fast-v1.webp"
+  },
+  {
+    "slug": "push_slow",
+    "name": "Медленный наезд",
+    "english": "Slow push-in",
+    "description": "За 2,67 секунды камера приближается к надписи на красной обложке и даёт время её прочитать.",
+    "english_description": "A 2.67-second push brings the inscription on the red cover close enough to read.",
+    "frames": 81,
+    "storyboard_call": {
+      "start_word": 4,
+      "offset_frames": -11,
+      "result_word": 10,
+      "direction": "От верхней дуги GUIDE MICHELIN медленно войти в надпись на обложке. На «книжку» остановиться и дать прочитать строки.",
+      "source": "Бриф, ревизия 1. Маленькую красную книжку бесплатно раздавали водителям.",
+      "visual": {
+        "kind": "photo",
+        "asset": "guide-1900",
+        "intent": "zoom",
+        "motion": {
+          "kind": "zoom",
+          "pace": "slow",
+          "start_crop": {
+            "left": 0.0,
+            "top": 0.08823529411764706,
+            "right": 1.0,
+            "bottom": 0.6813725490196079
+          },
+          "end_crop": {
+            "left": 0.1763157894736842,
+            "top": 0.23333333333333334,
+            "right": 0.8223684210526315,
+            "bottom": 0.6166666666666667
+          },
+          "region": {
+            "left": 0.28,
+            "top": 0.318,
+            "right": 0.72,
+            "bottom": 0.53
+          }
+        },
+        "motion_start": 0,
+        "references": [],
+        "photo_window": true
+      }
+    },
+    "poster": "/transitions/push_slow-v1.webp"
+  },
+  {
+    "slug": "focus_dim",
+    "name": "Подсветка фрагмента",
+    "english": "Selective focus",
+    "description": "Верхняя дуга шины остаётся резкой, а бумага вокруг неё мягко темнеет.",
+    "english_description": "The top arc of the tyre stays sharp while the surrounding paper gently darkens.",
+    "frames": 11,
+    "storyboard_call": {
+      "start_word": 30,
+      "offset_frames": 0,
+      "result_word": 33,
+      "direction": "На пике свайпа сменить карту на разрез шины. Слово «шины» выделяет верхнюю дугу мягким переводом фокуса.",
+      "source": "Бриф, ревизия 1. По расчёту братьев, при более частых поездках шины быстрее изнашивались.",
+      "visual": {
+        "kind": "photo",
+        "asset": "tyre-section",
+        "intent": "highlight",
+        "motion": {
+          "kind": "highlight",
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 1,
+            "bottom": 1
+          },
+          "region": {
+            "left": 0.22,
+            "top": 0.01,
+            "right": 0.81,
+            "bottom": 0.44
+          },
+          "mode": "dim"
+        },
+        "motion_start": 9,
+        "references": [],
+        "photo_window": true
+      }
+    },
+    "poster": "/transitions/focus_dim-v1.webp"
+  },
+  {
+    "slug": "focus_marker",
+    "name": "Подсветка маркером",
+    "english": "Marker highlight",
+    "description": "Полупрозрачный маркер проходит слева направо по надписи на обложке.",
+    "english_description": "A translucent marker sweeps across the cover inscription from left to right.",
+    "frames": 9,
+    "storyboard_call": {
+      "start_word": 4,
+      "offset_frames": -11,
+      "result_word": 10,
+      "direction": "Полупрозрачный маркер проходит слева направо по надписи на обложке.",
+      "source": "Бриф, ревизия 1. Маленькую красную книжку бесплатно раздавали водителям.",
+      "visual": {
+        "kind": "photo",
+        "asset": "guide-1900",
+        "intent": "highlight",
+        "motion": {
+          "kind": "highlight",
+          "mode": "marker",
+          "crop": {
+            "left": 0.1763157894736842,
+            "top": 0.23333333333333334,
+            "right": 0.8223684210526315,
+            "bottom": 0.6166666666666667
+          },
+          "region": {
+            "left": 0.28,
+            "top": 0.318,
+            "right": 0.72,
+            "bottom": 0.53
+          }
+        },
+        "motion_start": 72,
+        "references": [],
+        "photo_window": true
+      }
+    },
+    "poster": "/transitions/focus_marker-v1.webp"
+  },
+  {
+    "slug": "focus_outline",
+    "name": "Подсветка контуром",
+    "english": "Outline highlight",
+    "description": "Тонкий скруглённый контур проявляется вокруг надписи на слове «книжку».",
+    "english_description": "A rounded outline appears around the inscription as the presenter says “book”.",
+    "frames": 9,
+    "storyboard_call": {
+      "start_word": 4,
+      "offset_frames": -11,
+      "result_word": 10,
+      "direction": "Тонкий скруглённый контур проявляется вокруг надписи на слове «книжку».",
+      "source": "Бриф, ревизия 1. Маленькую красную книжку бесплатно раздавали водителям.",
+      "visual": {
+        "kind": "photo",
+        "asset": "guide-1900",
+        "intent": "highlight",
+        "motion": {
+          "kind": "highlight",
+          "mode": "outline",
+          "crop": {
+            "left": 0.1763157894736842,
+            "top": 0.23333333333333334,
+            "right": 0.8223684210526315,
+            "bottom": 0.6166666666666667
+          },
+          "region": {
+            "left": 0.28,
+            "top": 0.318,
+            "right": 0.72,
+            "bottom": 0.53
+          }
+        },
+        "motion_start": 72,
+        "references": [],
+        "photo_window": true
+      }
+    },
+    "poster": "/transitions/focus_outline-v1.webp"
+  },
+  {
+    "slug": "route_trace",
+    "name": "Прорисовка маршрута",
+    "english": "Route trace",
+    "description": "Бордовая линия следует изгибам дороги на старом плане Ангулема.",
+    "english_description": "A burgundy line traces the bends of a road on the historical map of Angoulême.",
+    "frames": 26,
+    "storyboard_call": {
+      "start_word": 25,
+      "offset_frames": -2,
+      "result_word": 29,
+      "direction": "Провести тонкую линию по видимой дороге на карте Ангулема. Конец на «ездить». Это пример движения по карте.",
+      "source": "Бриф, ревизия 1. Братья рассчитывали, что полезный справочник побудит людей больше ездить.",
+      "visual": {
+        "kind": "photo",
+        "asset": "angouleme",
+        "intent": "trace",
+        "motion": {
+          "kind": "trace",
+          "crop": {
+            "left": 0.1323529411764706,
+            "top": 0.16886543535620052,
+            "right": 0.9201680672268907,
+            "bottom": 0.9564643799472295
+          },
+          "ink": "#763126",
+          "points": [
+            [
+              0.47584033613445376,
+              0.5738786279683378
+            ],
+            [
+              0.4800420168067227,
+              0.6226912928759895
+            ],
+            [
+              0.4842436974789916,
+              0.6728232189973615
+            ],
+            [
+              0.4957983193277311,
+              0.6846965699208444
+            ],
+            [
+              0.5157563025210085,
+              0.6873350923482849
+            ],
+            [
+              0.5346638655462185,
+              0.6820580474934037
+            ],
+            [
+              0.5546218487394958,
+              0.6635883905013192
+            ],
+            [
+              0.5756302521008403,
+              0.6385224274406333
+            ],
+            [
+              0.5903361344537815,
+              0.6147757255936676
+            ],
+            [
+              0.6071428571428571,
+              0.6121372031662269
+            ],
+            [
+              0.6302521008403361,
+              0.6160949868073878
+            ]
+          ],
+          "reverse": false,
+          "line": "solid",
+          "illustrative": true
+        },
+        "motion_start": 3,
+        "references": [],
+        "photo_window": true
+      }
+    },
+    "poster": "/transitions/route_trace-v1.webp"
+  },
+  {
+    "slug": "registered_reveal",
+    "name": "Проявление детали",
+    "english": "Registered reveal",
+    "description": "Под сканом страницы появляется звезда. Год и бумага стоят на месте.",
+    "english_description": "A star appears below the scanned page while the year and paper stay in place.",
+    "frames": 8,
+    "storyboard_call": {
+      "start_word": 40,
+      "offset_frames": 2,
+      "result_word": 44,
+      "direction": "Страница и год стоят на месте. За семь кадров проявить редакционный знак издания 1926 года; он полностью виден на слове «звезда».",
+      "source": "Скан с. 106 издания 1900 года и знак из редакционной вставки об одной звезде в 1926 году.",
+      "visual": {
+        "kind": "photo",
+        "asset": "year-before",
+        "intent": "compare",
+        "motion": {
+          "kind": "compare",
+          "crop": {
+            "left": 0.0,
+            "top": 0.234375,
+            "right": 1.0,
+            "bottom": 0.68203125
+          },
+          "region": {
+            "left": 0.72,
+            "top": 0.52,
+            "right": 0.91,
+            "bottom": 0.63
+          },
+          "second_asset": "year-after",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "second_anchor": [
+            0.5,
+            0.5
+          ],
+          "second_scale": 1,
+          "transition": "wipe"
+        },
+        "motion_start": 35,
+        "references": [
+          "year-after"
+        ],
+        "photo_window": true
+      }
+    },
+    "poster": "/transitions/registered_reveal-v1.webp"
+  },
+  {
+    "slug": "book_parallax",
+    "name": "Параллакс фотографии",
+    "english": "Photo parallax",
+    "description": "Красная книга и бумажный фон смещаются с разной скоростью на фамилии «Мишлен».",
+    "english_description": "The red book shifts against the paper background as the presenter says “Michelin”.",
+    "frames": 21,
+    "storyboard_call": {
+      "start_word": 45,
+      "offset_frames": 0,
+      "result_word": 47,
+      "direction": "Вернуть обложку целиком. Слабый боковой параллакс отделяет её от архивной бумаги и останавливается на фамилии «Мишлен».",
+      "source": "Бриф, ревизия 1. Братьев звали Мишлен, их фамилия стоит на обложке путеводителя.",
+      "visual": {
+        "kind": "photo",
+        "asset": "book-on-page",
+        "intent": "parallax",
+        "motion": {
+          "kind": "parallax",
+          "foreground": "book-foreground",
+          "background": "book-paper",
+          "direction": "right",
+          "margin": 0.055
+        },
+        "motion_start": 0,
+        "references": [
+          "book-foreground",
+          "book-paper"
+        ],
+        "photo_window": false
+      }
+    },
+    "poster": "/transitions/book_parallax-v1.webp"
+  },
+  {
+    "slug": "year_counter",
+    "name": "Счётчик года",
+    "english": "Year counter",
+    "description": "Два разряда прокручиваются от 1900 к 1926 и останавливаются на слове «шестом».",
+    "english_description": "Two digit wheels advance from 1900 to 1926 and stop on the spoken year.",
+    "frames": 29,
+    "storyboard_call": {
+      "start_word": 34,
+      "offset_frames": 0,
+      "result_word": 38,
+      "direction": "Прямой стык на крупные цифры на архивной бумаге. Барабаны прокручивают 1900–1926, на слове «шестом» останавливаются на 1926 и держат значение до конца окна.",
+      "source": "Бриф, ревизия 1. Первое издание вышло в 1900 году, первая ресторанная звезда появилась в 1926-м.",
+      "visual": {
+        "kind": "calendar",
+        "header": "Год издания",
+        "first": 1,
+        "last": 27
+      }
+    },
+    "poster": "/transitions/year_counter-v1.webp"
+  },
+  {
+    "slug": "caption_accent",
+    "name": "Подсветка слова в субтитрах",
+    "english": "Spoken word highlight",
+    "description": "На слове «бесплатно» меняется цвет титра. За три кадра слово поднимается на строку.",
+    "english_description": "The word “free” appears in the accent colour and rises to the baseline over three frames.",
+    "frames": 4,
+    "storyboard_call": {
+      "captions": [
+        {
+          "first": 4,
+          "last": 7,
+          "accent_word": 6
+        }
+      ]
+    },
+    "poster": "/transitions/caption_accent-v1.webp"
+  }
+]
