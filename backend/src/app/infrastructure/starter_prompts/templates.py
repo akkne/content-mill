@@ -15,10 +15,10 @@ class MontageTemplate:
     preview: str
     catalog: tuple[tuple[str, str, str], ...]
 
-    samples: tuple[tuple[str, str], ...] = ()
+    samples: tuple[tuple[str, str, str], ...] = ()
 
     def sample_entries(self):
-        for title, filename in self.samples:
+        for title, _, filename in self.samples:
             yield ExampleEntry(
                 filename,
                 None,
@@ -85,11 +85,13 @@ TEMPLATES = {
                 for stage, name, filename in MICHELIN
             ),
             (
-                ("Приближение к детали", "zoom.mp4"),
-                ("Подсветка фрагмента", "highlight.mp4"),
-                ("Прорисовка маршрута", "trace.mp4"),
-                ("Сравнение состояний", "compare.mp4"),
-                ("Параллакс фотографии", "parallax.mp4"),
+                ("Приближение к детали", "Fast push-in", "zoom.mp4"),
+                ("Медленный наезд", "Slow push-in", "zoom-slow.mp4"),
+                ("Счётчик года", "Year counter", "year.mp4"),
+                ("Подсветка фрагмента", "Selective focus", "highlight.mp4"),
+                ("Прорисовка маршрута", "Route trace", "trace.mp4"),
+                ("Сравнение состояний", "Registered reveal", "compare.mp4"),
+                ("Параллакс фотографии", "Photo parallax", "parallax.mp4"),
             ),
         ),
     )

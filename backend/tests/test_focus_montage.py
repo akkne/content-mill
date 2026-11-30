@@ -143,3 +143,23 @@ def test_parallax_with_opaque_foreground_falls_back_to_original(tmp_path):
     )
     view = DetailPicture(path, motion, {"fg": path, "bg": path}, DetailStyle(), "ru")
     assert view.fallback and view.render(0).tobytes() != view.render(1).tobytes()
+
+
+def test_explicit_push_has_sharp_endpoints_and_moves_in_the_middle(tmp_path):
+    path = tmp_path / "guide.png"
+    img = Image.new("RGB", (90, 160), "white")
+    ImageDraw.Draw(img).rectangle((31, 55, 60, 110), fill="red")
+    img.save(path)
+    crop = {"left": 0.25, "top": 0.25, "right": 0.75, "bottom": 0.75}
+    for pace in ("fast", "slow"):
+        motion = TypeAdapter(Motion).validate_python(
+            {"kind": "zoom", "pace": pace, "end_crop": crop, "region": crop}
+        )
+        shot = DetailPicture(path, motion, {}, DetailStyle(layout="portrait"), "ru")
+        first, mid, last = (shot.render(t) for t in (0, 0.5, 1))
+        assert first.size == mid.size == last.size == (1080, 1920)
+        red_pixels = [
+            frame.getchannel("G").histogram()[0] for frame in (first, mid, last)
+        ]
+        assert red_pixels[0] < red_pixels[1] < red_pixels[2]
+        assert shot.render(1).tobytes() == last.tobytes()

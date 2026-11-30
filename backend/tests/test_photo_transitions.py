@@ -71,7 +71,7 @@ def test_demo_keeps_michelin_clock_and_pins_transition_before_result():
         for shot in board["scenes"]
         if shot["visual"].get("transition")
     ]
-    assert selected == [(3, "dissolve"), (8, "swipe")]
+    assert selected == [(3, "wipe"), (8, "swipe"), (11, "dissolve")]
     for scene in board["scenes"]:
         if transition := scene["visual"].get("transition"):
             assert (

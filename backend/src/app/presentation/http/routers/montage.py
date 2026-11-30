@@ -30,6 +30,10 @@ def catalog(user: CurrentUser):
             "english_title": row["english"],
             "description": t.description,
             "english_description": t.english_description,
+            "samples": [
+                {"slug": Path(filename).stem, "title": title, "english": english}
+                for title, english, filename in t.samples
+            ],
             "documents": [
                 {"name": e.name, "text": e.content.decode()} for e in t.documents()
             ],
@@ -40,10 +44,17 @@ def catalog(user: CurrentUser):
 
 
 @router.get("/montage/{slug}/preview")
-def preview(slug: str, user: CurrentUser):
-    return FileResponse(
-        Path(str(get_template(slug).preview_path())), media_type="video/mp4"
-    )
+def preview(slug: str, user: CurrentUser, sample: str | None = None):
+    template = get_template(slug)
+    path = Path(str(template.preview_path()))
+    if sample is not None:
+        filename = next(
+            (name for _, _, name in template.samples if Path(name).stem == sample), None
+        )
+        if filename is None:
+            raise HTTPException(404, "Пример монтажа не найден")
+        path = path.parent / (template.slug + "-samples") / filename
+    return FileResponse(path, media_type="video/mp4")
 
 
 @router.post("/projects/{project_id}/montage/{slug}")

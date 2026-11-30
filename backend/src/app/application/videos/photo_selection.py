@@ -85,16 +85,24 @@ def fit_candidate(edit, plan, scene, data, refs):
         orientation. Use the requested action only when the visible material supports it. For comparison
         verify angle, scale and fixed anchor. For parallax require a registered transparent foreground,
         clean background and overscan. If unsuitable, use still or a simple zoom and state what can
-        actually be seen. Never invent a line or a source ID.""",
+        actually be seen. For a zoom set pace=fast for a word accent or slow for a requested
+        2–4 second push when the available frame count is 60–120. Never invent a line or a source ID.""",
         {
             "direction": scene.direction,
             "intent": scene.visual.intent,
+            "available_motion_frames": scene.result_frame
+            - scene.start_frame
+            - scene.visual.motion_start,
             "companions": list(refs),
             "previous_accepted_motion": previous.get("motion"),
             "result_word": plan.words[scene.result_word].text,
         },
         images,
     )
+    if isinstance(fit.motion, Zoom) and fit.motion.pace == "slow":
+        available = scene.result_frame - scene.start_frame - scene.visual.motion_start
+        if not 60 <= available <= 120:
+            fit.motion.pace = "fast"
     if set(companions(fit.motion)) - refs.keys():
         raise ValueError("Unknown companion version")
     trial = scene.model_copy(deep=True)

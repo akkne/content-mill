@@ -169,7 +169,9 @@ def caption_image(plan, group, active, portrait, light, accent_rise=0):
                     stroke_width=3
                     if portrait or getattr(plan, "template_version", 1) == 4
                     else 0,
-                    stroke_fill="#181818",
+                    stroke_fill="#f8f2e5"
+                    if light and style and style.layout == "portrait"
+                    else "#181818",
                 )
             x += w + space
     return layer
@@ -445,7 +447,11 @@ def render_files(
                                 start = visual.motion_start
                                 pivot = scene.result_frame - scene.start_frame
                                 if fast_edit and (
-                                    directed.motion.kind == "zoom" or directed.fallback
+                                    (
+                                        directed.motion.kind == "zoom"
+                                        and directed.motion.pace != "slow"
+                                    )
+                                    or directed.fallback
                                 ):
                                     start = max(start, pivot - 8)
                                 fraction = (
@@ -574,10 +580,41 @@ def render_files(
                                         (ms - plan.words[active].start_ms) * FPS / 1000
                                     )
                                     rise = (8, 3, 1)[age] if 0 <= age < 3 else 0
-                                key = (group_index, active, kind == "face", light, rise)
+                                caption_light = light
+                                if (
+                                    plan.detail_style
+                                    and plan.detail_style.layout == "portrait"
+                                    and (detail_layout or kind == "calendar")
+                                ):
+                                    band = frame.crop(
+                                        (
+                                            140,
+                                            FOCUS_CAPTION_Y,
+                                            940,
+                                            FOCUS_CAPTION_Y + 120,
+                                        )
+                                    )
+                                    caption_light = (
+                                        band.convert("L")
+                                        .resize((1, 1), Image.Resampling.BOX)
+                                        .getpixel((0, 0))
+                                        > 145
+                                    )
+                                key = (
+                                    group_index,
+                                    active,
+                                    kind == "face",
+                                    caption_light,
+                                    rise,
+                                )
                                 if key != last_key:
                                     layer = caption_image(
-                                        plan, group, active, kind == "face", light, rise
+                                        plan,
+                                        group,
+                                        active,
+                                        kind == "face",
+                                        caption_light,
+                                        rise,
                                     )
                                     last_key = key
                                 frame.paste(
