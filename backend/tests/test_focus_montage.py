@@ -163,3 +163,16 @@ def test_explicit_push_has_sharp_endpoints_and_moves_in_the_middle(tmp_path):
         ]
         assert red_pixels[0] < red_pixels[1] < red_pixels[2]
         assert shot.render(1).tobytes() == last.tobytes()
+
+
+def test_michelin_photo_window_preserves_black_margins_and_rounded_corners():
+    from app.infrastructure.video.reference_render import place_in_window
+
+    canvas = Image.new("RGB", (1080, 1920), "blue")
+    for color in ("red", "white"):
+        place_in_window(canvas, Image.new("RGB", (900, 600), color), "detail")
+        assert canvas.getpixel((540, 790)) == Image.new("RGB", (1, 1), color).getpixel(
+            (0, 0)
+        )
+        assert canvas.getpixel((65, 790)) == canvas.getpixel((66, 413)) == (7, 8, 8)
+        assert canvas.getpixel((540, 1320)) == (7, 8, 8)

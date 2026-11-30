@@ -135,7 +135,10 @@ def prepare(folder):
             ).hexdigest(),
         )
 
-    cover, page, tyre = (read(k) for k in ("guide-1900", "page-106", "tyre-section"))
+    cover, page = (read(k) for k in ("guide-1900", "page-106"))
+    for number in (2, 3, 5, 7, 8, 10):
+        scenes[number - 1]["visual"]["photo_window"] = True
+    scenes[10]["visual"]["photo_window"] = False
     plan["template_version"] = 4
     plan["detail_style"].update(layout="portrait", line_width=8)
     shot(
@@ -144,8 +147,8 @@ def prepare(folder):
         dict(
             kind="zoom",
             pace="slow",
-            start_crop=area((91, 0, 665, 1020), cover.size),
-            end_crop=area((175, 210, 553, 882), cover.size),
+            start_crop=area((0, 90, 760, 695), cover.size),
+            end_crop=area((134, 238, 625, 629), cover.size),
             region=box(0.28, 0.318, 0.72, 0.53),
         ),
         "От верхней дуги GUIDE MICHELIN медленно войти в надпись на обложке. На «книжку» остановиться и дать прочитать строки.",
@@ -165,8 +168,8 @@ def prepare(folder):
         dict(
             kind="zoom",
             pace="fast",
-            start_crop=area((55, 0, 481, 758), page.size),
-            end_crop=area((82, 160, 397, 720), page.size),
+            start_crop=area((0, 0, 952, 758), page.size),
+            end_crop=area((43, 210, 546, 610), page.size),
             region=area((131, 345, 304, 378), page.size),
         ),
         "Удержать страницу. За восемь кадров войти в Chambly (Oise) и остановиться на слове «адреса».",
@@ -191,7 +194,7 @@ def prepare(folder):
         "angouleme",
         dict(
             kind="trace",
-            crop=area((293, 73, 675, 752), (952, 758)),
+            crop=area((126, 128, 876, 725), (952, 758)),
             ink=INK,
             points=[[x / 952, y / 758] for x, y in points],
             reverse=False,
@@ -203,17 +206,13 @@ def prepare(folder):
         3,
     )
 
-    paper = Image.new("RGB", SIZE, tyre.getpixel((3, 3)))
-    detail = ImageOps.contain(tyre, (754, 655))
-    paper.paste(detail, ((720 - detail.width) // 2, 255))
-    wheel = record("wheel-study", paper)
     shot(
         8,
-        wheel,
+        "tyre-section",
         dict(
             kind="highlight",
             crop=WHOLE,
-            region=box(0.12, 0.19, 0.86, 0.407),
+            region=box(0.22, 0.01, 0.81, 0.44),
             mode="dim",
         ),
         "На пике свайпа сменить карту на разрез шины. Слово «шины» выделяет верхнюю дугу мягким переводом фокуса.",
@@ -243,7 +242,7 @@ def prepare(folder):
         before,
         dict(
             kind="compare",
-            crop=WHOLE,
+            crop=area((0, 300, 720, 873), SIZE),
             region=box(0.72, 0.52, 0.91, 0.63),
             second_asset=after,
             anchor=[0.5, 0.5],
@@ -312,7 +311,9 @@ def prepare(folder):
     attribution = "Маска фонаря — кадр 04:29 фильма Tears of Steel, © Blender Foundation (2012), кадрирование и альфа-маска Content Mill. https://mango.blender.org/about/ · https://creativecommons.org/licenses/by/3.0/"
     if attribution not in credits.read_text():
         credits.write_text(credits.read_text().rstrip() + "\n\n" + attribution + "\n")
-    scenes[8]["direction"] = "Прямой стык на крупные цифры на архивной бумаге. Барабаны прокручивают 1900–1926, на слове «шестом» останавливаются на 1926 и держат значение до конца окна."
+    scenes[8]["direction"] = (
+        "Прямой стык на крупные цифры на архивной бумаге. Барабаны прокручивают 1900–1926, на слове «шестом» останавливаются на 1926 и держат значение до конца окна."
+    )
     write_calendar(folder / "calendar-years.mov", page)
     ReferencePlan.model_validate(plan)
     board["detail_style"] = plan["detail_style"]

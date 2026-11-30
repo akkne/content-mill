@@ -85,11 +85,12 @@ def fit_candidate(edit, plan, scene, data, refs):
         orientation. Use the requested action only when the visible material supports it. For comparison
         verify angle, scale and fixed anchor. For parallax require a registered transparent foreground,
         clean background and overscan. If unsuitable, use still or a simple zoom and state what can
-        actually be seen. For a zoom set pace=fast for a word accent or slow for a requested
+        actually be seen. For the Michelin photo window favor a 948:754 crop that keeps the subject legible. For a zoom set pace=fast for a word accent or slow for a requested
         2–4 second push when the available frame count is 60–120. Never invent a line or a source ID.""",
         {
             "direction": scene.direction,
             "intent": scene.visual.intent,
+            "photo_window": scene.visual.photo_window,
             "available_motion_frames": scene.result_frame
             - scene.start_frame
             - scene.visual.motion_start,
