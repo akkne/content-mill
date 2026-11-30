@@ -247,6 +247,43 @@
       "title": "Face",
       "type": "object"
     },
+    "LibraryGraphic": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "animation",
+          "title": "Kind",
+          "type": "string"
+        },
+        "template_id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Template Id",
+          "type": "string"
+        },
+        "params_json": {
+          "default": "{}",
+          "maxLength": 8000,
+          "title": "Params Json",
+          "type": "string"
+        },
+        "category": {
+          "default": "insert",
+          "enum": [
+            "chart",
+            "insert"
+          ],
+          "title": "Category",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "template_id"
+      ],
+      "title": "LibraryGraphic",
+      "type": "object"
+    },
     "Money": {
       "additionalProperties": false,
       "properties": {
@@ -543,6 +580,7 @@
           "discriminator": {
             "mapping": {
               "age": "#/$defs/Age",
+              "animation": "#/$defs/LibraryGraphic",
               "calendar": "#/$defs/Calendar",
               "face": "#/$defs/Face",
               "money": "#/$defs/Money",
@@ -556,6 +594,9 @@
             "propertyName": "kind"
           },
           "oneOf": [
+            {
+              "$ref": "#/$defs/LibraryGraphic"
+            },
             {
               "$ref": "#/$defs/Face"
             },
