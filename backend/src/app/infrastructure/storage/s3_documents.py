@@ -1,4 +1,5 @@
 import os
+from collections.abc import Iterator
 from functools import cached_property
 from urllib.parse import quote
 
@@ -41,6 +42,15 @@ class S3DocumentStore:
             )
         except (BotoCoreError, ClientError) as error:
             raise DocumentStorageError("Хранилище документов недоступно") from error
+
+    def iter_bytes(self, key: str) -> Iterator[bytes]:
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=key)
+            with response["Body"] as body:
+                while chunk := body.read(256 * 1024):
+                    yield chunk
+        except (BotoCoreError, ClientError) as error:
+            raise DocumentStorageError("Файл недоступен") from error
 
     def get(self, key: str) -> bytes:
         try:

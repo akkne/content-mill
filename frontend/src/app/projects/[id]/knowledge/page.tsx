@@ -43,6 +43,7 @@ export default async function KnowledgePage({ params, searchParams }: { params: 
           initialFolder={folder}
           initialSources={{ ids: context.source_version_ids, revision: context.revision }}
           initial={nodes}
+          projectCode={code}
           projectId={id}
           projectName={project.name}
         />

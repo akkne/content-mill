@@ -4,6 +4,9 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID, uuid4
 
+from zipstream import ZipStream
+
+from app.application.knowledge.folder_zip import folder_zip
 from app.application.knowledge.montage import install_template
 from app.application.knowledge.ports import (
     DocumentStore,
@@ -53,6 +56,15 @@ class KnowledgeService:
         with self.unit_of_work() as work:
             self._owned(work, project_id, owner_id)
             return work.repository.list(project_id)
+
+    def download_folder(
+        self, project_id: UUID, owner_id: UUID, folder_id: UUID | None
+    ) -> tuple[str, ZipStream]:
+        with self.unit_of_work() as work:
+            name = work.repository.owned_project_name(project_id, owner_id)
+            if name is None:
+                raise ProjectNotFound
+            return folder_zip(work.repository, self.store, project_id, name, folder_id)
 
     def get_node(
         self, project_id: UUID, owner_id: UUID, node_id: UUID

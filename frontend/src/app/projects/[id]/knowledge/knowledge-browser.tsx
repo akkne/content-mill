@@ -27,7 +27,7 @@ type ContextSources = { ids: string[]; revision: number };
 const folderButton =
   "flex min-h-[38px] items-center gap-2 truncate rounded-lg pr-3 pl-[calc(12px+var(--folder-depth,0)*16px)] py-[7px] text-left text-muted hover:bg-tint hover:text-accent aria-[current=page]:bg-tint aria-[current=page]:text-accent min-[761px]:shrink-0";
 
-export function KnowledgeBrowser({ initialFolder, initial, initialSources, projectId, projectName, avatarProjects, avatarAssignments, libraryVoices }: { initialFolder?: string; avatarAssignments?: Record<string, string[]>; libraryVoices?: SavedVoice[]; avatarProjects?: Project[]; initialSources: ContextSources; initial: KnowledgeNode[]; projectId: string; projectName: string }) {
+export function KnowledgeBrowser({ initialFolder, initial, initialSources, projectId, projectCode, projectName, avatarProjects, avatarAssignments, libraryVoices }: { initialFolder?: string; avatarAssignments?: Record<string, string[]>; libraryVoices?: SavedVoice[]; avatarProjects?: Project[]; initialSources: ContextSources; initial: KnowledgeNode[]; projectId: string; projectCode: string; projectName: string }) {
   const locale = useInterfaceLanguage();
   const t = useTranslator();
   function displayName(node: KnowledgeNode) {
@@ -267,6 +267,16 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
     });
   }
 
+  function downloadLink(target?: KnowledgeNode) {
+    const name = target ? displayName(target) : projectName;
+    return (
+      <a className={secondaryButton} href={`/knowledge/download/${target?.public_id ?? projectCode}`}
+        aria-label={t(`Скачать «${name}» как ZIP`, `Download “${name}” as ZIP`)}>
+        {t("Скачать ZIP", "Download ZIP")}
+      </a>
+    );
+  }
+
   const labels = { folder: t("Папка", "Folder"), document: t("Документ", "Document"), image: t("Изображение", "Image"), video: t("Видео", "Video"), audio: t("Аудио", "Audio"), file: "PDF" };
   return (
     <section
@@ -359,6 +369,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
                   event.target.value = "";
                 }}
               />
+              {!query && downloadLink(folder)}
               <button className={secondaryButton} disabled={pending || role === "wardrobe"} onClick={() => picker.current?.click()}>
                 {t("Загрузить файл", "Upload file")}
               </button>
@@ -453,6 +464,7 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
             <div className="mt-[22px] flex flex-wrap items-center justify-between gap-3 border-t border-line pt-[18px]">
               <strong>{selected.name}</strong>
               <div className="flex flex-wrap items-center gap-2">
+                {selected.kind === "folder" && downloadLink(selected)}
                 {isPreviewable(selected) && !showPreview && <button className={secondaryButton} type="button" onClick={()=>setShowPreview(true)}>{t("Открыть предпросмотр","Open preview")}</button>}
                 <button className={secondaryButton} onClick={() => open(selected)} type="button">
                   {t("Открыть", "Open")}
