@@ -33,6 +33,7 @@ class Box(Geometry):
 
 
 class DetailStyle(Geometry):
+    layout: Literal["inset", "portrait"] = "inset"
     accent: Color = "#F97449"
     background: Color = "#191C20"
     amplitude: float = Field(default=0.025, gt=0, le=0.1)
@@ -48,6 +49,7 @@ class Still(Geometry):
 
 class Zoom(Geometry):
     kind: Literal["zoom"]
+    pace: Literal["fast", "slow"] | None = None
     start_crop: Box = Field(default_factory=Box)
     end_crop: Box
     region: Box
@@ -88,6 +90,7 @@ class Highlight(RegionView):
 
 
 class Trace(Geometry):
+    ink: Color | None = None
     kind: Literal["trace"]
     crop: Box = Field(default_factory=Box)
     points: list[Point] = Field(min_length=2, max_length=200)

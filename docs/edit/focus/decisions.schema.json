@@ -416,6 +416,15 @@
     "DetailStyle": {
       "additionalProperties": false,
       "properties": {
+        "layout": {
+          "default": "inset",
+          "enum": [
+            "inset",
+            "portrait"
+          ],
+          "title": "Layout",
+          "type": "string"
+        },
         "accent": {
           "default": "#F97449",
           "pattern": "^#[0-9a-fA-F]{6}$",
@@ -1150,6 +1159,19 @@
     "Trace": {
       "additionalProperties": false,
       "properties": {
+        "ink": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ink"
+        },
         "kind": {
           "const": "trace",
           "title": "Kind",
@@ -1253,6 +1275,22 @@
           "const": "zoom",
           "title": "Kind",
           "type": "string"
+        },
+        "pace": {
+          "anyOf": [
+            {
+              "enum": [
+                "fast",
+                "slow"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pace"
         },
         "start_crop": {
           "$ref": "#/$defs/Box"

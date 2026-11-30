@@ -339,6 +339,13 @@ class ReferencePlan(Data):
                     raise ValueError(
                         "Source-space motion requires a still in the Focus style"
                     )
+                motion = scene.visual.motion
+                if motion and motion.kind == "zoom" and motion.pace == "slow":
+                    duration = scene.result_frame - cursor - scene.visual.motion_start
+                    if not 60 <= duration <= 120:
+                        raise ValueError(
+                            "A slow push takes 60–120 frames before the result word"
+                        )
                 if scene.result_frame != floor(
                     self.words[scene.result_word].start_ms * FPS / 1000
                 ):
