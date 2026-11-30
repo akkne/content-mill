@@ -56,6 +56,9 @@ def prepare_photo(work, video):
         document = nodes.get(UUID(source["node_id"]))
         stage = nodes.get(document.parent_id) if document else None
         root = nodes.get(stage.parent_id) if stage else None
+        if stage and (stage.folder_role or "").startswith("style:"):
+            prompt = source
+            break
         if (
             stage
             and stage.name == "Аватар"
@@ -65,6 +68,10 @@ def prepare_photo(work, video):
         ):
             prompt = source
             break
+    if "montage_prompts" in settings:
+        prompt = next(
+            (s for s in settings["montage_prompts"] if s["name"] == LOOK_PROMPT), None
+        )
     if not prompt:
         return {}
     key = f"{original[2].sha256}:{prompt['id']}"

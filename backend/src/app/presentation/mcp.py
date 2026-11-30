@@ -13,7 +13,8 @@ from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
 from app.application.agents.ports import AgentScope
-from app.container import agent_files
+from app.application.knowledge.montage import WORKS_ROLE, style_folders
+from app.container import agent_files, knowledge_service
 from app.infrastructure.starter_prompts import montage_workflow
 
 current_scope: ContextVar[AgentScope] = ContextVar("mcp_project")
@@ -50,9 +51,25 @@ def create_mcp() -> FastMCP:
     )
 
     @server.tool()
-    def get_montage_workflow() -> str:
-        """Get the Content Mill workflow for a local editing agent to make, save and share a video with v2."""
-        return montage_workflow()
+    def get_montage_workflow(template_folder: UUID | None = None) -> str:
+        """Read project editing prompts for a template folder, or the default v2 workflow."""
+        scope = current_scope.get()
+        service = knowledge_service()
+        nodes = service.list_nodes(scope.project_id, scope.owner_id)
+        styles = style_folders(nodes)
+        if not template_folder and not styles:
+            return montage_workflow()
+        if not template_folder and len(styles) == 1:
+            template_folder = styles[0].id
+        if not any(n.id == template_folder for n in styles):
+            raise ValueError("Выберите шаблон монтажа из текущего проекта.")
+        return "\n\n".join(
+            service.document_content(scope.project_id, scope.owner_id, n.id)[2]
+            for n in nodes
+            if n.parent_id == template_folder
+            and n.kind == "document"
+            and n.folder_role != WORKS_ROLE
+        )
 
     @server.tool()
     async def find_assets(

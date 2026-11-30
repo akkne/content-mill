@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID, uuid4
 
+from app.application.knowledge.montage import install_template
 from app.application.knowledge.ports import (
     DocumentStore,
     KnowledgeUnitOfWork,
@@ -37,6 +38,16 @@ class KnowledgeService:
     ) -> None:
         if not work.repository.owns_project(project_id, owner_id):
             raise ProjectNotFound
+
+    def add_montage(self, project_id, owner_id, template):
+        with self.unit_of_work() as work, ExitStack() as cleanup:
+            self._owned(work, project_id, owner_id)
+            folder = install_template(
+                project_id, template, work.repository, self.store, cleanup
+            )
+            work.commit()
+            cleanup.pop_all()
+            return folder
 
     def list_nodes(self, project_id: UUID, owner_id: UUID) -> list[KnowledgeNode]:
         with self.unit_of_work() as work:
@@ -412,7 +423,12 @@ class KnowledgeService:
             return replace(node, revision=node.revision + 1), version
 
     def download(
-        self, project_id: UUID, owner_id: UUID, node_id: UUID, number: int | None
+        self,
+        project_id: UUID,
+        owner_id: UUID,
+        node_id: UUID,
+        number: int | None,
+        attachment: bool = False,
     ) -> tuple[str, DocumentVersion]:
         versions = self.document_versions(project_id, owner_id, node_id)
         version = next(
@@ -420,6 +436,9 @@ class KnowledgeService:
         )
         if version is None:
             raise NodeNotFound
+        if attachment:
+            node = self.get_node(project_id, owner_id, node_id)
+            return self.store.download_url(version.storage_key, node.name), version
         return self.store.download_url(version.storage_key), version
 
     def clean_uploads(self) -> None:

@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.application.expenses.scope import expense_scope
+from app.application.knowledge.montage import record_finished_work
 from app.application.knowledge.ports import DocumentStore
 from app.application.knowledge.seed_documents import create_entry
 from app.application.projects.ports import ProjectUnitOfWorkFactory
@@ -728,6 +729,8 @@ class VideoProduction:
                     cleanup,
                 )
                 version = work.knowledge.versions(node.id)[0]
+                if name == "final.mp4" and video.status == "ready":
+                    record_finished_work(work, video, body, self.store, cleanup)
                 state.setdefault("files", {})[name] = {
                     "node": str(node.id),
                     "version": str(version.id),

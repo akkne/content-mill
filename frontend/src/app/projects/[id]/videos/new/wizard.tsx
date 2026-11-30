@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { optionLabel } from "../video-labels";
 import { useTranslator } from "@/app/interface-language";
 import { MaterialPicker, resolveMaterials } from "./material-picker";
@@ -24,10 +25,11 @@ import { createVideo } from "../actions";
 
 export function Wizard({
   projectId,
-  initialCreationId,
+  initialCreationId, initialMontage,
   data,
 }: {
   initialCreationId: string;
+  initialMontage?: string;
   projectId: string;
   data: VideoOptions;
 }) {
@@ -38,6 +40,7 @@ export function Wizard({
     duration: t("Длительность", "Duration"),
     language: t("Язык", "Language"),
   };
+  const [montage, setMontage] = useState(data.montages.find(m => m.id === initialMontage)?.id ?? data.montages[0]?.id ?? "");
   const [cast,setCast] = useState<CastRow[]>([]);
   const [uploadedSources, setUploadedSources] = useState<VideoOptions["sources"]>([]);
   const savedIds = new Set(data.sources.map(source => source.id));
@@ -167,6 +170,16 @@ export function Wizard({
                     ))}
                   </select>
                 </label>
+              </div>
+              <div className="grid gap-2">
+                {data.montages.length > 0 && <label className={fieldLabel}>
+                  {t("Шаблон монтажа", "Editing template")}
+                  <select name="montage_folder_id" className={field} value={montage} onChange={event => setMontage(event.target.value)}>
+                    {data.montages.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                </label>}
+                {!data.montages.length && <p className="text-sm text-muted">{t("При первом заказе в проект добавится шаблон «Братья Мишлен».", "Your first order adds the Michelin brothers template to this project.")}</p>}
+                <Link className="text-accent underline" href={`/montage?project=${projectId}`}>{t("Добавить шаблон монтажа", "Add an editing template")}</Link>
               </div>
               <label className={fieldLabel}>
                 {t("Название или идея ролика", "Video title or idea")}
@@ -316,6 +329,7 @@ export function Wizard({
             <div className="grid gap-3">
               <h2 className="font-bold">{t("Проверка перед запуском", "Review before launch")}</h2>
               {[
+                ...(montage ? [[t("Шаблон монтажа", "Editing template"), data.montages.find(m => m.id === montage)?.name ?? ""]] : []),
                 [t("Идея", "Idea"), title],
                 [t("Товар", "Product"), review?.get("product") || t("Не выбран", "None selected")],
                 [

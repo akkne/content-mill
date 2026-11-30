@@ -10,6 +10,7 @@ from typing import Protocol
 from uuid import uuid4
 from zipfile import ZipFile
 
+from app.application.knowledge.montage import style_folders
 from app.application.videos.photo_selection import pick_photo
 from app.application.videos.presenter_photo import prepare_photo
 from app.application.videos.production import (
@@ -236,15 +237,28 @@ class ReferenceEdit:
             payload["project_context"] = asdict(
                 work.repository.context(self.video.project_id)
             )
-            prompt_nodes, _ = edit_folders(work.knowledge.list(self.video.project_id))
-        prompt_ids = {str(node) for node in prompt_nodes}
+            directions = self.settings.get("montage_prompts")
+            if directions is None:
+                # Older orders pinned their editing documents among general sources.
+                nodes = work.knowledge.list(self.video.project_id)
+                prompt_nodes, _ = edit_folders(nodes)
+                styles = {n.id for n in style_folders(nodes)}
+                prompt_nodes.update(n.id for n in nodes if n.parent_id in styles)
+                prompt_ids = {str(node) for node in prompt_nodes}
+                directions = [
+                    s
+                    for s in self.settings["sources"]
+                    if s.get("node_id") in prompt_ids
+                    and s["name"]
+                    in {
+                        "Персонажи и сцены.md",
+                        "Подбор кадров.md",
+                        "Задание на движение.md",
+                    }
+                    and s["format"] in {"plain", "markdown"}
+                ]
         payload["project_directions"] = {
-            s["name"]: self.asset(s["id"]).decode()
-            for s in self.settings["sources"]
-            if s.get("node_id") in prompt_ids
-            and s["name"]
-            in {"Персонажи и сцены.md", "Подбор кадров.md", "Задание на движение.md"}
-            and s["format"] in {"plain", "markdown"}
+            s["name"]: self.asset(s["id"]).decode() for s in directions
         }
         for attempt in range(3):
             try:

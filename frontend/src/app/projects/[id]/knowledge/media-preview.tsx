@@ -52,6 +52,9 @@ export function MediaPreview({ project, node, path, onChange, onClose }: {
             <span>
               {preview.version.format} · {Math.ceil(preview.version.size_bytes / 1024)} {t("КиБ", "KiB")}
             </span>
+            <a download={node.name} href={`/projects/${project}/knowledge/files/${node.id}/${preview.version.version}?download`}>
+              {t("Скачать", "Download")}
+            </a>
             <a href={preview.url} target="_blank" rel="noreferrer">
               {t("Открыть оригинал ↗", "Open original ↗")}
             </a>

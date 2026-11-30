@@ -81,9 +81,12 @@ def download(
     user: CurrentUser,
     service: KnowledgeServiceDependency,
     version: Annotated[int | None, Query(ge=1)] = None,
+    attachment: bool = False,
 ):
     try:
-        url, selected = service.download(project_id, user.id, node_id, version)
+        url, selected = service.download(
+            project_id, user.id, node_id, version, attachment
+        )
         return {"url": url, "version": VersionResponse.model_validate(selected)}
     except media_errors as error:
         raise translate(error) from error

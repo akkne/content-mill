@@ -1,10 +1,16 @@
 import json
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID, uuid4
 
 from app.application.agents.ports import AgentScope
 from app.application.expenses.scope import expense_scope
+from app.application.knowledge.montage import (
+    WORKS_ROLE,
+    install_template,
+    style_folders,
+)
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.presenter_photo import approve_photo
@@ -53,6 +59,11 @@ def edit_folders(nodes):
     for node in nodes:
         item = node
         while item:
+            if item.folder_role == "montage" or (item.folder_role or "").startswith(
+                "style:"
+            ):
+                ignored.add(node.id)
+                break
             if (item.description or "").startswith("openmotion:") or (
                 item.parent_id is None and item.name in {"Референсы", "Формулы роликов"}
             ):
@@ -78,6 +89,35 @@ def edit_materials(nodes, library, selected):
     )
 
 
+def pin_montage(settings, nodes, library):
+    folders = style_folders(nodes)
+    selected = settings.get("montage_folder_id")
+    if selected is None and len(folders) == 1:
+        selected = folders[0].id
+    if selected is None:
+        return
+    folder = next((n for n in folders if str(n.id) == str(selected)), None)
+    if not folder:
+        raise InvalidVideo("Выберите шаблон монтажа из текущего проекта.")
+    documents = {
+        n.id
+        for n in nodes
+        if n.parent_id == folder.id
+        and n.kind == "document"
+        and n.folder_role != WORKS_ROLE
+    }
+    latest = {}
+    for version in library:
+        if version.node_id in documents and (
+            version.node_id not in latest
+            or version.version > latest[version.node_id].version
+        ):
+            latest[version.node_id] = version
+    settings["montage_folder_id"] = str(folder.id)
+    settings["montage_title"] = folder.name
+    settings["montage_prompts"] = [source_record(v) for v in latest.values()]
+
+
 def prepare_draft(work, video):
     project = video.project_id
     video.settings.update(
@@ -96,9 +136,10 @@ def prepare_draft(work, video):
     selected = work.videos.sources(
         project, [UUID(s["id"]) for s in video.settings.get("sources", [])]
     )
+    library = work.videos.sources(project)
+    pin_montage(video.settings, nodes, library)
     video.settings["sources"] = [
-        source_record(s)
-        for s in edit_materials(nodes, work.videos.sources(project), selected)
+        source_record(s) for s in edit_materials(nodes, library, selected)
     ]
     if not video.settings.get("speaker_source_id"):
         video.settings["narration_first"] = True
@@ -122,14 +163,35 @@ class VideoService:
         generator: VideoGenerator,
         assembly_error: str = "",
         *,
+        montage_default,
+        store,
         media_error: str = "",
         lipsync_available: bool = False,
     ):
+        self.montage_default = montage_default
+        self.store = store
         self.media_error = media_error
         self.work = work
         self.generator = generator
         self.assembly_error = assembly_error
         self.lipsync_available = lipsync_available
+
+    def ensure_order_template(self, work, project, owner, settings, cleanup):
+        if settings.get("montage_folder_id"):
+            return
+        if not work.knowledge.owns_project(project, owner):
+            raise ProjectNotFound
+        folders = style_folders(work.knowledge.list(project))
+        if len(folders) > 1:
+            raise InvalidVideo("Выберите шаблон монтажа из текущего проекта.")
+        folder = (
+            folders[0]
+            if folders
+            else install_template(
+                project, self.montage_default, work.knowledge, self.store, cleanup
+            )
+        )
+        settings["montage_folder_id"] = str(folder.id)
 
     def check_assembly(self, settings):
         error = self.assembly_error or (
@@ -151,7 +213,7 @@ class VideoService:
         assemble: bool,
         creation_id: UUID | None = None,
     ) -> Video:
-        with self.work() as work:
+        with self.work() as work, ExitStack() as cleanup:
             current = work.repository.get_owned(project, owner)
             if not current:
                 raise ProjectNotFound
@@ -197,9 +259,12 @@ class VideoService:
             materials = work.videos.sources(project, sources)
             if {item.id for item in materials} != set(sources):
                 raise InvalidVideo("Один из источников недоступен в проекте")
-            materials = edit_materials(
-                work.knowledge.list(project), work.videos.sources(project), materials
-            )
+            if assemble:
+                self.ensure_order_template(work, project, owner, settings, cleanup)
+            nodes = work.knowledge.list(project)
+            library = work.videos.sources(project)
+            pin_montage(settings, nodes, library)
+            materials = edit_materials(nodes, library, materials)
             speaker = settings.get("speaker_source_id")
             if speaker:
                 if not (
@@ -332,6 +397,7 @@ class VideoService:
                     )
                 return existing
             work.commit()
+            cleanup.pop_all()
             return video
 
     def workspace(self, owner: UUID, project: UUID, status: str, query: str):
@@ -376,6 +442,9 @@ class VideoService:
             return {
                 "project": current.name,
                 "options": OPTIONS,
+                "montages": [
+                    {"id": n.id, "name": n.name} for n in style_folders(nodes)
+                ],
                 "defaults": {
                     "duration": current.video_duration,
                     "editing_style": REEL_EDIT_STYLE,
@@ -411,7 +480,7 @@ class VideoService:
         action: str = "view",
         value: str = "",
     ) -> Video:
-        with self.work() as work:
+        with self.work() as work, ExitStack() as cleanup:
             if not work.repository.get_owned(project, owner):
                 raise ProjectNotFound
             work.videos.finish_due(project)
@@ -469,6 +538,9 @@ class VideoService:
                     ):
                         raise InvalidVideo("Сначала замените задание на фотографию.")
                     if not video.settings.get("production"):
+                        self.ensure_order_template(
+                            work, project, owner, video.settings, cleanup
+                        )
                         prepare_draft(work, video)
                         if value.startswith("{"):
                             try:
@@ -614,4 +686,5 @@ class VideoService:
                     video.generation_finished_at = None
                 work.videos.save(video)
             work.commit()
+            cleanup.pop_all()
             return video
