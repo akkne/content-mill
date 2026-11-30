@@ -7,6 +7,8 @@ from app.infrastructure.providers.media.polza_media import PolzaMedia, image_inp
 
 
 class PolzaNanoBanana21:
+    model = "google/gemini-nano-banana-2.1"
+
     def __init__(self, api: PolzaMedia):
         self.api = api
 
@@ -19,7 +21,7 @@ class PolzaNanoBanana21:
         }
         if references:
             inputs["images"] = [image_input(ref, "image/jpeg") for ref in references]
-        return self.api.submit("google/gemini-nano-banana-2.1", inputs)
+        return self.api.submit(self.model, inputs)
 
     def collect(self, operation: str) -> bytes | None:
         data = self.api.collect(operation, 8_000_000, "frame_rejected")

@@ -111,3 +111,7 @@ Access действует 15 минут, refresh — 14 дней. Оба зна�
 ## Монтажные шаблоны
 
 `GET /api/v1/montage` возвращает каталог с инструкциями, `GET /api/v1/montage/{slug}/preview` отдаёт немой MP4 и поддерживает запрос диапазона байтов. `GET /api/v1/projects/{id}/montage` перечисляет установленные шаблоны. `POST /api/v1/projects/{id}/montage/{slug}` возвращает идентификатор проектной папки. Передайте его в `montage_folder_id` при создании ролика. Все методы требуют сессии. [Проектная копия и готовые работы](decisions/0068-montage-templates.md).
+
+## Проверка моделей
+
+`GET /api/v1/model-health` доступен по пользовательской сессии, включая администратора. Возвращает `checked_at` в UTC и массив `models` с полями `model`, `purpose` и `status`. Возможные состояния — `available`, `unconfigured`, `unavailable` и `not_cached`. [Правила проверки](decisions/0069-model-health.md).

@@ -39,14 +39,7 @@ const navigation = [
   ["Монтаж", "Editing", "studio", "/montage"],
   ["Ролики", "Videos", "videos", "/videos"],
   ["Расходы", "Expenses", "analytics", "/expenses"],
-  ["План и автопилот", "Plan and autopilot", "plan", null],
-  ["Аналитика", "Analytics", "analytics", null],
-  ["Агент-маркетолог", "Marketing agent", "agent", null],
-  ["Анализ ниши", "Niche analysis", "niche", null],
-  ["Instagram-студия", "Instagram studio", "studio", null],
-  ["Каналы и API", "Channels and API", "channels", null],
-  ["Заявки (команда)", "Team leads", "leads", null],
-  ["Проверка API", "API checks", "checks", null],
+  ["Проверка API", "API checks", "checks", "/api-checks"],
 ] as const;
 
 export function AppShell({
@@ -64,7 +57,6 @@ export function AppShell({
   const english = language === "en";
   const [changingLanguage, startLanguageChange] = useTransition();
   const t = (ru: string, en: string) => (english ? en : ru);
-  const pending = t("Ещё не реализовано", "Not yet implemented");
   const currentSection = navigation.find(([label]) => label === section);
   const projectId = useParams().id;
   const theme = useSyncExternalStore(subscribeToTheme, getTheme, () => "light");
@@ -132,23 +124,7 @@ export function AppShell({
         >
           {navigation.map(([label, en, icon, href]) => {
             if (href === "/admin" && !isAdmin) return null;
-            const content = (
-              <>
-                <WorkspaceIcon
-                  name={icon}
-                  className={`size-[29px] ${section === label ? "rounded-lg bg-white" : ""}`}
-                />
-                <span>
-                  {t(label, en)}
-                  {!href && (
-                    <small className="block text-[10px] font-medium text-muted">
-                      {pending}
-                    </small>
-                  )}
-                </span>
-              </>
-            );
-            return href ? (
+            return (
               <Link
                 aria-current={section === label ? "page" : undefined}
                 className="flex min-h-11 items-center gap-[11px] rounded-[10px] px-[11px] py-2 font-semibold text-muted aria-[current=page]:bg-selected aria-[current=page]:text-selected-ink [&:not([aria-current]):hover]:bg-control [&:not([aria-current]):hover]:text-ink"
@@ -160,27 +136,16 @@ export function AppShell({
                 key={label}
                 onClick={() => setMenuOpen(false)}
               >
-                {content}
+                <WorkspaceIcon
+                  name={icon}
+                  className={`size-[29px] ${section === label ? "rounded-lg bg-white" : ""}`}
+                />
+                <span>{t(label, en)}</span>
               </Link>
-            ) : (
-              <button
-                disabled
-                className="text-left disabled:cursor-default flex min-h-11 items-center gap-[11px] rounded-[10px] px-[11px] py-1 text-xs font-semibold text-muted"
-                key={label}
-              >
-                {content}
-              </button>
             );
           })}
         </nav>
         <div className="mt-auto shrink-0 border-t border-line pt-2 text-[11px] text-muted">
-          <button
-            disabled
-            className="mb-2 flex w-full justify-between gap-2 border-b border-line px-2 pb-2 text-left disabled:cursor-default"
-          >
-            {t("Дизайн-система", "Design system")}
-            <small>{pending}</small>
-          </button>
           <div className="flex items-center gap-2 px-2">
             <span
               aria-hidden="true"

@@ -13,6 +13,7 @@ from app.application.avatars.library import AvatarLibrary
 from app.application.expenses.reports import ExpenseReader
 from app.application.expenses.scope import expense_scope
 from app.application.knowledge.service import KnowledgeService
+from app.application.model_health import ModelHealth, ModelProbe
 from app.application.projects.admin import ClientAdministration
 from app.application.projects.service import ProjectService
 from app.application.scripts.jobs import ScriptModel, ScriptWriter
@@ -42,6 +43,7 @@ from app.infrastructure.providers.media.heygen_lipsync import HeyGenLipSync
 from app.infrastructure.providers.media.heygen_video import HeyGenVideo
 from app.infrastructure.providers.media.polza_media import PolzaMedia
 from app.infrastructure.providers.media.polza_nano_banana import PolzaNanoBanana21
+from app.infrastructure.providers.model_health import active_probes
 from app.infrastructure.providers.speech.lumean import LumeanElevenLabs
 from app.infrastructure.providers.text.astra_script import AstraCli
 from app.infrastructure.providers.text.claude_script import ClaudeCodeCli, ClaudeScript
@@ -104,8 +106,12 @@ def read_style_guide(project: UUID, style: str) -> bytes | None:
     return None
 
 
+def montage_provider() -> str:
+    return os.getenv("CONTENT_MILL_MONTAGE_PROVIDER", "codex").strip().lower()
+
+
 def montage_model(models: dict[str, ScriptModel]) -> tuple[MontageModel | None, str]:
-    provider = os.getenv("CONTENT_MILL_MONTAGE_PROVIDER", "codex").strip().lower()
+    provider = montage_provider()
     if provider == "codex":
         return cast(AstraCli | None, models.get(AstraCli.model)), "codex_unavailable"
     if provider == "polza":
@@ -240,3 +246,13 @@ def reconcile_speech_expense() -> bool:
     with expense_scope("speech", owner=owner):
         voice_catalog().order_receipt(order)
     return True
+
+
+def current_model_probes() -> list[ModelProbe]:
+    models, selected = text_models()
+    return active_probes(models, selected, montage_provider() == "polza")
+
+
+@lru_cache(maxsize=1)
+def model_health() -> ModelHealth:
+    return ModelHealth(current_model_probes)

@@ -1,5 +1,10 @@
-from fastapi import APIRouter
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, Response
+
+from app.application.model_health import HealthReport, ModelHealth
+from app.container import model_health
+from app.presentation.http.dependencies import CurrentUser
 from app.presentation.http.routers.admin import router as admin_router
 from app.presentation.http.routers.agent_tokens import router as agent_tokens_router
 from app.presentation.http.routers.auth import router as auth_router
@@ -35,3 +40,13 @@ router.include_router(search_router)
 @router.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@router.get("/api/v1/model-health")
+def check_models(
+    user: CurrentUser,
+    service: Annotated[ModelHealth, Depends(model_health)],
+    response: Response,
+) -> HealthReport:
+    response.headers["Cache-Control"] = "private, no-store"
+    return service.report()
