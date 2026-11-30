@@ -1,16 +1,18 @@
 import base64
-from pathlib import Path
+import re
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 
 from app.application.knowledge.animations import AnimationLibrary
 from app.application.videos.animation_types import AnimationSource
 from app.container import animation_library
-from app.infrastructure.animations.presets import SPECS, preset_source
+from app.infrastructure.database.repositories.editing_catalog import (
+    animation_preview,
+    catalog_entries,
+)
 from app.presentation.http.dependencies import CurrentUser
 from app.presentation.http.schemas.knowledge import NodeInput
 
@@ -24,14 +26,15 @@ class GenerateInput(BaseModel):
 
 
 class SaveInput(AnimationSource):
+    english: str | None = Field(default=None, min_length=1, max_length=120)
     name: str = Field(min_length=1, max_length=120)
     identifier: UUID | None = None
     versions: dict[str, str] = Field(default_factory=dict, max_length=2)
 
-    @field_validator("name")
+    @field_validator("name", "english")
     @classmethod
     def clean(cls, value):
-        return NodeInput.clean_name(value)
+        return NodeInput.clean_name(value) if value is not None else None
 
 
 class Assignment(BaseModel):
@@ -45,22 +48,37 @@ def data_url(video):
 
 @router.get("/animations")
 def presets(user: CurrentUser):
-    return [
-        {"slug": k, "name": s[0], "english": s[1], **preset_source(k).model_dump()}
-        for k, s in SPECS.items()
-    ]
+    return catalog_entries("animation")
 
 
 @router.get("/animations/{slug}/preview")
-def preset_preview(slug: str, user: CurrentUser):
-    if slug not in SPECS:
+def preset_preview(
+    slug: str,
+    user: CurrentUser,
+    range_: Annotated[str | None, Header(alias="Range")] = None,
+):
+    data = animation_preview(slug)
+    if data is None:
         raise HTTPException(404)
-    from app.infrastructure.animations import presets
-
-    return FileResponse(
-        Path(presets.__file__).with_name("samples") / (slug + ".mp4"),
-        media_type="video/mp4",
-    )
+    size = len(data)
+    headers = {"Accept-Ranges": "bytes"}
+    match = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", range_ or "")
+    if match and any(match.groups()):
+        first, last = match.groups()
+        start = int(first) if first else max(0, size - int(last))
+        end = min(int(last), size - 1) if first and last else size - 1
+        if start > end:
+            return Response(
+                status_code=416, headers={**headers, "Content-Range": f"bytes */{size}"}
+            )
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        return Response(
+            data[start : end + 1],
+            status_code=206,
+            media_type="video/mp4",
+            headers=headers,
+        )
+    return Response(data, media_type="video/mp4", headers=headers)
 
 
 @router.get("/projects/{project}/animations")
@@ -83,7 +101,13 @@ def preview(project: UUID, data: AnimationSource, user: CurrentUser, service: Se
 def save(project: UUID, data: SaveInput, user: CurrentUser, service: Service):
     return {
         "id": service.save(
-            project, user.id, data.name, data, data.identifier, data.versions
+            project,
+            user.id,
+            data.name,
+            data.english,
+            data,
+            data.identifier,
+            data.versions,
         )
     }
 

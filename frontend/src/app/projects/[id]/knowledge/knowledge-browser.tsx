@@ -30,6 +30,8 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
   const locale = useInterfaceLanguage();
   const t = useTranslator();
   function displayName(node: KnowledgeNode) {
+    if (node.english_name) return t(node.name,node.english_name);
+    if (node.folder_role === "animation_library") return t(node.name,"Animations");
     const defaults: Record<string,string> = {
       "Аватары":"Avatars", "Голоса":"Voices", "Одежда":"Wardrobe", "Разрешения":"Permissions",
       "Лицо крупным планом":"Face close-ups", "В полный рост":"Full body", "Дополнительные ракурсы":"Additional angles",

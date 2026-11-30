@@ -688,8 +688,10 @@ class ReferenceMedia:
             return out.getvalue()
 
     def animation_files(self, scene, catalog, accent, language):
-        from app.infrastructure.animations.presets import preset_source
         from app.infrastructure.animations.renderer import WORKER, render_animation
+        from app.infrastructure.database.repositories.editing_catalog import (
+            animation_entry,
+        )
 
         visual = scene.visual
         versions = {}
@@ -699,20 +701,23 @@ class ReferenceMedia:
             params = visual.parameters(selected["config"]["params"])
             versions = selected["versions"]
             title = selected["name"]
+            english = selected.get("english")
         else:
-            builtin = preset_source(visual.kind)
-            code = builtin.code
+            builtin = animation_entry(visual.kind)
+            code = builtin["code"]
             params = {
                 **visual.model_dump(exclude={"kind"}),
                 "accent": accent,
                 "language": language,
             }
-            title = visual.kind
+            title = builtin["name"]
+            english = builtin["english"]
         frames = scene.end_frame - scene.start_frame
         result = scene.result_frame - scene.start_frame
         preview, layer = render_animation(code, params, frames, result, layer=True)
         metadata = {
             "name": title,
+            "english": english,
             "fps": 30,
             "width": 1080,
             "height": 1920,

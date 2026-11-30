@@ -35,6 +35,7 @@ class KnowledgeNode:
     voice_preview_url: str | None = None
     library_voice_id: UUID | None = None
     library_avatar_id: UUID | None = None
+    english_name: str | None = None
 
 
 @dataclass(frozen=True)

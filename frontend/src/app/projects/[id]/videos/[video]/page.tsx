@@ -30,7 +30,7 @@ export default async function VideoPage({
       </div>
       <p className={pageLead}>
         {project.name} · {optionLabel(item.settings.method, t)} · {item.settings.production?.reel_ms ? item.settings.production.reel_ms / 1000 : item.settings.duration} {t("сек ·", "sec ·")}{" "}
-        {optionLabel(item.settings.platform, t)} · {item.motion_title ? t(item.motion_title.ru,item.motion_title.en) : item.settings.montage_title ?? optionLabel(item.settings.editing_style ?? "По сценарию", t)}
+        {optionLabel(item.settings.platform, t)} · {item.motion_title ? t(item.motion_title.ru,item.motion_title.en) : item.settings.montage_title ? t(item.settings.montage_title,item.settings.montage_english_title ?? item.settings.montage_title) : optionLabel(item.settings.editing_style ?? "По сценарию", t)}
       </p>
       <section className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-line bg-surface px-5 py-4">
         <div><h2 className="text-sm text-muted">{t("Стоимость ролика","Video cost")}</h2>
