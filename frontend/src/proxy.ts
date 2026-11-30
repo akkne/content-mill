@@ -27,8 +27,7 @@ export async function proxy(request: NextRequest) {
   if (
     adminHost &&
     !adminRoute &&
-    path !== "/login" &&
-    path !== "/login/callback"
+    path !== "/login"
   )
     return new NextResponse(null, { status: 404 });
   if (

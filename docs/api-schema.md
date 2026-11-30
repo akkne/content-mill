@@ -118,7 +118,7 @@ Access действует 15 минут, refresh — 14 дней. Оба зна�
 
 ## Административная CRM
 
-`POST /api/v1/auth/admin-sso/start` начинает вход через настроенный OpenID Connect. Callback фронтенда сверяет state и передаёт одноразовый код, nonce и PKCE verifier в `POST /api/v1/auth/admin-sso/complete`. После подтверждения email существующего аккаунта из списка бэкенд выдаёт сессию. В `GET /api/v1/me` такая сессия получает `is_admin: true`.
+Администратор использует штатные `POST /api/v1/auth/login` и `POST /api/v1/auth/register`. Если почта аккаунта совпадает с адресом из списка, загруженного при старте процесса, ответ `GET /api/v1/me` содержит `is_admin: true`.
 
 | GET-маршрут под `/api/v1/admin` | Данные |
 | --- | --- |

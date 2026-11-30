@@ -70,8 +70,6 @@ def login(migrated_database, monkeypatch):
             from app import owner
 
             monkeypatch.setattr(owner, "ADMIN_EMAILS", owner.ADMIN_EMAILS | {email})
-            pair = auth_service().login_verified_admin(email, owner.ADMIN_EMAILS)
-            return {"Authorization": f"Bearer {pair.access_token}"}
         with TestClient(app) as client:
             pair = client.post(
                 "/api/v1/auth/login",

@@ -279,133 +279,52 @@ def test_owner_setup_preserves_identity_and_can_only_be_used_once(account, monke
                 session.commit()
 
 
-def test_verified_admin_requires_existing_account_and_startup_allowlist(
+def test_startup_admin_email_applies_on_registration_and_existing_sessions(
     unused_email, monkeypatch
 ):
-    from unittest.mock import AsyncMock
+    from importlib import reload
 
     from app import owner
-    from app.presentation.http.routers import admin_login
 
-    monkeypatch.setattr(owner, "ADMIN_EMAILS", frozenset({unused_email}))
-    monkeypatch.setenv("MILL_ADMIN_EMAILS", "someone-else@example.com")
-    provider = AsyncMock()
-    monkeypatch.setattr(
-        admin_login, "configured_provider", AsyncMock(return_value=provider)
+    original = owner.ADMIN_EMAILS
+    monkeypatch.setenv(
+        "MILL_ADMIN_EMAILS", f" other@example.com, {unused_email.upper()} "
     )
-    claims = {"email": unused_email.upper(), "email_verified": True}
-    provider.parse_id_token.return_value = claims
-    payload = {"code": "sample", "nonce": "n" * 20, "code_verifier": "v" * 48}
-    with TestClient(app, client=(str(uuid4()), 5000)) as client:
-
-        def exchange():
-            return client.post("/api/v1/auth/admin-sso/complete", json=payload)
-
-        def headers(tokens):
-            return {"Authorization": "Bearer " + tokens["access_token"]}
-
-        assert exchange().status_code == 403
-        password_session = client.post(
-            "/api/v1/auth/register",
-            json={
+    reload(owner)
+    try:
+        service = auth_service()
+        with service.unit_of_work() as work:
+            assert work.repository.user_by_email(unused_email) is None
+        with TestClient(app, client=(str(uuid4()), 5000)) as client:
+            payload = {
                 "email": unused_email,
-                "display_name": "Registered",
-                "password": "password-1234",
-            },
-        )
-        assert password_session.status_code == 201
-        directory = "/api/v1/admin/users"
-        assert (
-            client.get(directory, headers=headers(password_session.json())).status_code
-            == 403
-        )
-        for verified in [False, "true", None]:
-            provider.parse_id_token.return_value = {
-                **claims,
-                "email_verified": verified,
+                "display_name": "Admin",
+                "password": "password-12345",
             }
-            assert exchange().status_code == 403
-        provider.parse_id_token.return_value = claims
-        admin_session = exchange()
-        assert admin_session.status_code == 200
-        tokens = admin_session.json()
-        assert client.get(directory, headers=headers(tokens)).status_code == 200
-        tokens = client.post(
-            "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
-        ).json()
-        assert client.get(directory, headers=headers(tokens)).status_code == 200
-        monkeypatch.setattr(owner, "ADMIN_EMAILS", frozenset())
-        assert client.get(directory, headers=headers(tokens)).status_code == 403
-        assert exchange().status_code == 403
+            created = client.post("/api/v1/auth/register", json=payload)
+            assert created.status_code == 201
 
+            def headers(pair):
+                return {"Authorization": "Bearer " + pair["access_token"]}
 
-def test_admin_oidc_binds_signed_identity_to_client_and_challenge(account, monkeypatch):
-    from time import time
-    from unittest.mock import AsyncMock
-    from urllib.parse import parse_qs, urlsplit
-
-    from app import owner
-    from app.infrastructure.security.admin_sso import CALLBACK
-    from app.presentation.http.routers import admin_login
-    from authlib.integrations.starlette_client import OAuth
-    from joserfc import jwt
-    from joserfc.jwk import RSAKey
-
-    email, _ = account
-    issuer = "https://id.example.test"
-    provider = OAuth().register(
-        name="crm",
-        client_id="mill-crm",
-        client_secret="test-secret",
-        authorize_url=issuer + "/authorize",
-        issuer=issuer,
-        client_kwargs={"scope": "openid email", "code_challenge_method": "S256"},
-    )
-    monkeypatch.setattr(admin_login, "provider", lambda: provider)
-    monkeypatch.setenv("MILL_ADMIN_OIDC_ISSUER", issuer)
-    monkeypatch.setattr(owner, "ADMIN_EMAILS", frozenset({email}))
-    key = RSAKey.generate_key(2048, parameters={"kid": "test"})
-    provider.server_metadata["jwks"] = {"keys": [key.as_dict(private=False)]}
-    with TestClient(app) as client:
-        base = "/api/v1/auth/admin-sso/"
-        challenge = client.post(base + "start").json()
-        authorize = parse_qs(urlsplit(challenge["url"]).query)
-        assert authorize["redirect_uri"] == [CALLBACK]
-        assert authorize["code_challenge_method"] == ["S256"]
-        exchange = {
-            "code": "one-time",
-            "code_verifier": challenge["code_verifier"],
-            "nonce": challenge["nonce"],
-        }
-        now = int(time())
-        identity = {
-            "sub": "test",
-            "aud": "mill-crm",
-            "iss": issuer,
-            "email_verified": True,
-            "email": email,
-            "exp": now + 60,
-            "iat": now,
-            "nonce": challenge["nonce"],
-        }
-        for change, expected in [
-            ({}, 200),
-            ({"nonce": "different"}, 403),
-            ({"aud": "other-client"}, 403),
-            ({"iss": "https://other.example.test"}, 403),
-        ]:
-            signed = jwt.encode(
-                {"alg": "RS256", "kid": "test"}, {**identity, **change}, key
+            admin = headers(created.json())
+            assert client.get("/api/v1/me", headers=admin).json()["is_admin"]
+            signed_in = client.post("/api/v1/auth/login", json=payload).json()
+            assert (
+                client.get(
+                    "/api/v1/admin/users", headers=headers(signed_in)
+                ).status_code
+                == 200
             )
-            token_exchange = AsyncMock(
-                return_value={"access_token": "opaque", "id_token": signed}
+            monkeypatch.setenv("MILL_ADMIN_EMAILS", "")
+            assert client.get("/api/v1/admin/users", headers=admin).status_code == 200
+            reload(owner)
+            assert client.get("/api/v1/admin/users", headers=admin).status_code == 403
+            assert (
+                client.get(
+                    "/api/v1/admin/users", headers=headers(signed_in)
+                ).status_code
+                == 403
             )
-            monkeypatch.setattr(provider, "fetch_access_token", token_exchange)
-            result = client.post(base + "complete", json=exchange)
-            assert result.status_code == expected, result.text
-            token_exchange.assert_awaited_once_with(
-                redirect_uri=CALLBACK,
-                grant_type="authorization_code",
-                code="one-time",
-                code_verifier=challenge["code_verifier"],
-            )
+    finally:
+        owner.ADMIN_EMAILS = original
