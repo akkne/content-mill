@@ -1,3 +1,4 @@
+import { openPublicRoute } from "@/lib/public-links";
 import { optionLabel } from "./video-labels";
 import { getTranslator } from "@/lib/server-language";
 import Link from "next/link";
@@ -20,13 +21,14 @@ export default async function Library({
   searchParams: Promise<{ q?: string; status?: string }>;
 }) {
   const t = await getTranslator();
-  const { id } = await params;
+  const { id: code } = await params;
   const query = await searchParams;
+  const { project: id } = await openPublicRoute("/projects/[project]/videos", { project: code }, query);
   const status = Object.hasOwn(statuses(t), query.status ?? "")
     ? query.status!
     : "all";
   const q = (query.q ?? "").slice(0, 180);
-  const base = `/projects/${id}/videos`;
+  const base = `/projects/${code}/videos`;
   const { project, items } = await loadVideos<{
     project: string;
     items: VideoCard[];
@@ -79,7 +81,7 @@ export default async function Library({
       {items.length ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 max-[420px]:grid-cols-1 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((v) => (
-            <Link key={v.id} href={base + "/" + v.id} className="group min-w-0">
+            <Link key={v.id} href={base + "/" + v.public_id} className="group min-w-0">
               <Cover project={project} title={v.title} duration={v.duration} />
               <h2 className="mt-3 truncate font-bold group-hover:text-accent">
                 {v.title}

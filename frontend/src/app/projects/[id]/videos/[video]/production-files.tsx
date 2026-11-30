@@ -8,8 +8,8 @@ import { productionFilePreview } from "../../knowledge/media-actions";
 
 type ProductionFile = { node: string; version: string };
 
-function ProductionFileContents({ project, file, name, retry }: {
-  project: string; file: ProductionFile; name: string; retry: () => void;
+function ProductionFileContents({ project, file, code, name, retry }: {
+  project: string; file: ProductionFile; code: string; name: string; retry: () => void;
 }) {
   const t = useTranslator();
   const [result, setResult] = useState<Awaited<ReturnType<typeof productionFilePreview>>>();
@@ -40,7 +40,7 @@ function ProductionFileContents({ project, file, name, retry }: {
         <DocumentBody content={preview.content} format={version.format} />
       ) : (
         <MediaBody format={version.format}
-          url={preview.url} name={name} onError={() => setFailed(true)} />
+          url={preview.url} openUrl={`/files/${code}/${version.version}`} name={name} onError={() => setFailed(true)} />
       )}
       <footer className={kbDocumentFoot}>
         <span>{t("Версия", "Version")} {version.version}</span>
@@ -50,7 +50,7 @@ function ProductionFileContents({ project, file, name, retry }: {
   );
 }
 
-export function ProductionFiles({ project, files }: { project: string; files: Record<string, ProductionFile> }) {
+export function ProductionFiles({ project, files, codes }: { project: string; codes: Record<string,string>; files: Record<string, ProductionFile> }) {
   const t = useTranslator();
   const [selected, setSelected] = useState<{ name: string; file: ProductionFile }>();
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +64,7 @@ export function ProductionFiles({ project, files }: { project: string; files: Re
       ))}
       {selected && (
         <FileDialog name={selected.name} path={title} onClose={() => setSelected(undefined)}>
-          <ProductionFileContents key={attempt} project={project} file={selected.file} name={selected.name}
+          <ProductionFileContents key={attempt} project={project} file={selected.file} code={codes[selected.file.node]} name={selected.name}
             retry={() => setAttempt(value => value + 1)} />
         </FileDialog>
       )}

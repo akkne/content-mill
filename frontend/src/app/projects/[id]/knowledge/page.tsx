@@ -1,3 +1,4 @@
+import { openPublicRoute } from "@/lib/public-links";
 import { getTranslator } from "@/lib/server-language";
 import { KnowledgeHeader } from "@/app/knowledge/knowledge-header";
 import { backLink, content, pageTitle } from "@/app/ui-styles";
@@ -21,7 +22,8 @@ export default async function KnowledgePage({ params, searchParams }: { params: 
   if (!access) redirect("/login");
   const user = await fetchCurrentUser(access);
   if (!user) redirect("/login");
-  const { id } = await params;
+  const { id: code } = await params;
+  const { project: id, folder } = await openPublicRoute("/projects/[project]/knowledge", { project: code }, await searchParams, ["folder"]);
   let project;
   let nodes;
   let context;
@@ -33,12 +35,12 @@ export default async function KnowledgePage({ params, searchParams }: { params: 
   return (
     <AppShell userName={user.display_name} section="База знаний">
       <main className={content} id="main-content">
-        <Link className={backLink} href={`/projects/${id}`}>
+        <Link className={backLink} href={`/projects/${code}`}>
           {t("← Контекст проекта", "← Project context")}
         </Link>
         <KnowledgeHeader project={project.name} description={t("Материалы бренда, товаров и роликов. Дважды нажмите файл, чтобы открыть его.", "Brand, product and video materials. Double-click a file to open it.")} />
         <KnowledgeBrowser
-          initialFolder={(await searchParams).folder}
+          initialFolder={folder}
           initialSources={{ ids: context.source_version_ids, revision: context.revision }}
           initial={nodes}
           projectId={id}

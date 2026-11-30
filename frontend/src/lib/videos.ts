@@ -35,6 +35,7 @@ export type VideoOptions = {
   };
 };
 export type VideoCard = {
+  public_id: string;
   id: string;
   title: string;
   status: string;

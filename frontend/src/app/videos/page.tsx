@@ -20,7 +20,7 @@ export default async function Videos({
   const projects = await loadProjects();
   const suffix = (await searchParams).create === "1" ? "/new" : "";
   const href = (id: string) => `/projects/${id}/videos${suffix}`;
-  if (projects.length === 1) redirect(href(projects[0].id));
+  if (projects.length === 1) redirect(href(projects[0].public_id));
   return (
     <VideoShell>
       <h1 className={pageTitle}>{suffix ? t("Создать ролик", "Create video") : t("Ролики", "Videos")}</h1>
@@ -32,7 +32,7 @@ export default async function Videos({
       {projects.length ? (
         <div className={projectGrid}>
           {projects.map((p) => (
-            <Link className={projectCard} key={p.id} href={href(p.id)}>
+            <Link className={projectCard} key={p.id} href={href(p.public_id)}>
               <strong>{p.name}</strong>
               <span className="text-accent">
                 {suffix ? t("Создать ролик", "Create video") : t("Открыть ролики", "Open videos")} →

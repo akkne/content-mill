@@ -7,6 +7,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.knowledge import DocumentVersion, KnowledgeNode, MediaUpload
+from app.domain.public_links import public_id
 from app.infrastructure.database.models import (
     DocumentVersionModel,
     EditingCatalogModel,
@@ -38,6 +39,7 @@ def as_node(model: KnowledgeNodeModel) -> KnowledgeNode:
         model.library_voice_id,
         model.library_avatar_id,
         model.english_name,
+        public_id("node", model.public_number),
     )
 
 

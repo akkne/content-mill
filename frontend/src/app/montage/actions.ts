@@ -12,7 +12,7 @@ export async function installMontage(project: string, slug: string) {
     const result = await response.json();
     if (!response.ok) return apiError(t, result.error?.message, t("Не удалось добавить монтаж.", "Could not add the template."));
     revalidatePath("/montage");
-    revalidatePath(`/projects/${project}/knowledge`);
+    revalidatePath("/projects/[id]/knowledge", "page");
     return "";
   } catch {
     return t("Сервер недоступен. Попробуйте ещё раз.", "Server unavailable. Try again.");

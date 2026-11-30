@@ -7,8 +7,11 @@ from uuid import UUID
 from app.application.agents.ports import AgentRepository
 from app.application.knowledge.ports import KnowledgeRepository
 from app.domain.project import Project, ProjectContext
+from app.domain.public_links import ObjectKind
 from app.domain.video import Video, VideoSource
 from app.domain.voice import VoiceDelivery
+
+PublicLinkReader = Callable[[dict[ObjectKind, list[str]], UUID | None], dict]
 
 
 class ProjectRepository(Protocol):

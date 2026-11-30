@@ -12,10 +12,10 @@ export type Template = {
   description: string; english_description: string;
   documents: { name: string; text: string }[];
 };
-type Installed = { id: string; slug: string };
+type Installed = { public_id: string; id: string; slug: string };
 
-export function Catalog({ templates, projects, selected, installed }: {
-  templates: Template[]; projects: { id: string; name: string }[]; selected: string; installed: Installed[];
+export function Catalog({ projectCode, templates, projects, selected, installed }: {
+  projectCode: string; templates: Template[]; projects: { public_id: string; id: string; name: string }[]; selected: string; installed: Installed[];
 }) {
   const t = useTranslator();
   const router = useRouter();
@@ -25,13 +25,13 @@ export function Catalog({ templates, projects, selected, installed }: {
     <div className="grid gap-5">
       {projects.length > 0 && <label className={fieldLabel + " max-w-sm"}>
         {t("Проект", "Project")}
-        <select className={field} value={selected} disabled={pending}
+        <select className={field} value={projectCode} disabled={pending}
           onChange={event => {
             const id = event.target.value;
             setError("");
             start(() => router.replace("/montage?project=" + encodeURIComponent(id)));
           }}>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {projects.map(p => <option key={p.id} value={p.public_id}>{p.name}</option>)}
         </select>
       </label>}
       {templates.map(template => {
@@ -46,8 +46,8 @@ export function Catalog({ templates, projects, selected, installed }: {
             <p className="text-muted">{t(template.description, template.english_description)}</p>
             <div className="flex flex-wrap items-center gap-3">
               {folder ? <>
-                <Link className={primaryButton} href={`/projects/${selected}/videos/new?montage=${folder.id}`}>{t("Создать ролик", "Create video")}</Link>
-                <Link className={secondaryButton} href={`/projects/${selected}/knowledge?folder=${folder.id}`}>{t("Открыть папку монтажа", "Open project folder")}</Link>
+                <Link className={primaryButton} href={`/projects/${projectCode}/videos/new?montage=${folder.public_id}`}>{t("Создать ролик", "Create video")}</Link>
+                <Link className={secondaryButton} href={`/projects/${projectCode}/knowledge?folder=${folder.public_id}`}>{t("Открыть папку монтажа", "Open project folder")}</Link>
               </> : selected ? <button className={primaryButton} disabled={pending}
                 onClick={() => start(async () => setError(await installMontage(selected, template.slug)))}>
                 {pending ? t("Добавляем…", "Adding…") : t("Добавить в проект", "Add to project")}

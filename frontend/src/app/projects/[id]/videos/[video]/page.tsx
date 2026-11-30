@@ -1,3 +1,4 @@
+import { openPublicRoute, publicLinks } from "@/lib/public-links";
 import { amounts, timestamp } from "@/app/expenses/format";
 import { optionLabel } from "../video-labels";
 import { getTranslator } from "@/lib/server-language";
@@ -8,23 +9,30 @@ import { pageLead, pageTitle, secondaryButton } from "@/app/ui-styles";
 import { VideoEditor } from "./video-editor";
 
 export default async function VideoPage({
-  params,
+  params, searchParams,
 }: {
+  searchParams: Promise<Record<string,string | string[]>>;
   params: Promise<{ id: string; video: string }>;
 }) {
   const t = await getTranslator();
-  const { id, video } = await params;
+  const { id: projectCode, video: videoCode } = await params;
+  const { project: id, video } = await openPublicRoute("/projects/[project]/videos/[video]", { project: projectCode, video: videoCode }, await searchParams);
   const [item, project] = await Promise.all([
     loadVideos<ProjectVideo>(id, "/" + encodeURIComponent(video)),
     loadProject(id),
   ]);
+  const { node: fileLinks } = await publicLinks({ node: [
+    ...Object.values(item.settings.production?.files ?? {}).map(file => file.node),
+    ...item.settings.sources.map(source => source.node_id).filter(Boolean),
+  ] });
+  const fileCodes = Object.fromEntries(Object.values(fileLinks).map(file => [file.id, file.code]));
   const needsInputs = item.status === "draft" && !item.settings.speaker_source_id && (!item.settings.narrator || ((item.settings.edit_profile === "edit" || !item.settings.production) && !item.settings.presenter_photo_id));
   const options = needsInputs ? await loadVideos<VideoOptions>(id, "/options") : undefined;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={pageTitle}>{item.title}</h1>
-        <Link className={secondaryButton} href={`/projects/${id}/videos`}>
+        <Link className={secondaryButton} href={`/projects/${projectCode}/videos`}>
           {t("← Все ролики", "← All videos")}
         </Link>
       </div>
@@ -40,7 +48,7 @@ export default async function VideoPage({
         </div>
         {item.generation_started_at && <div><p className="text-sm text-muted">{t("Начало генерации · МСК","Generation started · MSK")}</p><time dateTime={item.generation_started_at}>{timestamp(item.generation_started_at,t)}</time></div>}
         {item.generation_finished_at && <div><p className="text-sm text-muted">{t("Конец генерации · МСК","Generation ended · MSK")}</p><time dateTime={item.generation_finished_at}>{timestamp(item.generation_finished_at,t)}</time></div>}
-        <Link className="ml-auto font-bold text-accent" href={`/expenses?project=${id}&video=${video}`}>{t("Детализация расходов","Expense details")}</Link>
+        <Link className="ml-auto font-bold text-accent" href={`/expenses?project=${projectCode}&video=${videoCode}`}>{t("Детализация расходов","Expense details")}</Link>
       </section>
       {item.settings.production?.motion_export && (
         <a className={secondaryButton+" mb-4"} target="_blank" rel="noreferrer"
@@ -48,7 +56,7 @@ export default async function VideoPage({
           {t("Открыть монтаж в Studio","Open edit in Studio")} ↗
         </a>
       )}
-      <VideoEditor key={item.id + (item.settings.production?.stage === "script" ? "-pending-script" : "")} voices={options?.cast_voices ?? []} photos={(options?.sources ?? []).filter(s => s.format?.startsWith("image/"))} item={item} project={project.name} projectId={id} />
+      <VideoEditor fileCodes={fileCodes} projectCode={projectCode} videoCode={videoCode} key={item.id + (item.settings.production?.stage === "script" ? "-pending-script" : "")} voices={options?.cast_voices ?? []} photos={(options?.sources ?? []).filter(s => s.format?.startsWith("image/"))} item={item} project={project.name} projectId={id} />
     </>
   );
 }

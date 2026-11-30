@@ -50,7 +50,7 @@ export async function saveDocument(projectId: string, nodeId: string, revision: 
     });
     if (response.status === 409) return { error: t("Документ изменился в другой вкладке. Закройте и откройте его снова.", "The document changed in another tab. Close and reopen it."), conflict: true };
     if (!response.ok) return { error: response.status === 413 || response.status === 422 ? t("Документ слишком большой или имеет неверный формат.", "The document is too large or has an invalid format.") : t("Не удалось сохранить документ.", "Could not save the document.") };
-    revalidatePath(`/projects/${projectId}/knowledge`);
+    revalidatePath("/projects/[id]/knowledge", "page");
     return { document: await response.json() as DocumentContent };
   } catch {
     return { error: t("Сервер недоступен. Повторите сохранение позже.", "Server unavailable. Try saving later.") };
@@ -76,7 +76,7 @@ export async function changeKnowledgeNode(
     });
     if (response.status === 409) return { error: t("Данные изменились или имя уже занято. Обновите страницу.", "The data changed or the name is already in use. Refresh the page."), conflict: true };
     if (!response.ok) return { error: response.status === 422 ? t("Проверьте имя и папку назначения.", "Check the name and destination folder.") : t("Не удалось сохранить изменение.", "Could not save the change.") };
-    revalidatePath(`/projects/${projectId}/knowledge`);
+    revalidatePath("/projects/[id]/knowledge", "page");
     if (action === "archive") return { items: await loadKnowledge(projectId) };
     const node = await response.json() as KnowledgeNode;
     if (action === "create" && node.folder_role === "avatar") return { node, items: await loadKnowledge(projectId) };

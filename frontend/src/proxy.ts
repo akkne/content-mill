@@ -37,7 +37,7 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(null, { status: 404 });
   if (
     !adminRoute &&
-    !/^\/(api-checks|expenses|projects|knowledge|contents|videos)(\/|$)/.test(
+    !/^\/(api-checks|expenses|files|projects|knowledge|contents|videos)(\/|$)/.test(
       path,
     ) &&
     path !== "/"

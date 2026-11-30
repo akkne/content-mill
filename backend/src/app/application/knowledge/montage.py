@@ -5,6 +5,7 @@ from hashlib import sha256
 from uuid import UUID
 
 from app.application.knowledge.seed_documents import append_version, create_entry
+from app.application.videos.output_names import video_output_name
 from app.domain.knowledge import ExampleEntry, NodeConflict
 from app.domain.project import RevisionConflict
 
@@ -111,13 +112,19 @@ def record_finished_work(work, video, film, store, cleanup):
     folder = repo.get(project, UUID(folder_id))
     if not folder:
         return  # The owner archived the style while the reel was rendering.
-    children = [n for n in repo.list(project) if n.parent_id == folder.id]
+    nodes = repo.list(project)
+    children = [n for n in nodes if n.parent_id == folder.id]
     output = next((n for n in children if n.folder_role == OUTPUT_ROLE), None)
     if not output:
         output = repo.create(
             project, folder.id, "folder", "Готовые работы", OUTPUT_ROLE
         )
-    name = f"{video.title[:110]} · {video.id}.mp4"
+    name = video_output_name(
+        video.title,
+        video.created_at,
+        (n.name for n in nodes if n.parent_id == output.id),
+        ".mp4",
+    )
     media = create_entry(
         project,
         output.id,
@@ -133,7 +140,8 @@ def record_finished_work(work, video, film, store, cleanup):
     body = store.get(latest.storage_key)
     if sha256(body).hexdigest() != latest.sha256:
         raise ValueError("Повреждён указатель готовых работ")
-    url = f"/projects/{project}/knowledge/files/{media.id}/1"
+    video.settings["production"]["montage_output_node"] = str(media.id)
+    url = f"/files/{media.public_id}/1"
     title = (
         video.title.replace("\\", "\\\\")
         .replace("[", "\\[")

@@ -81,6 +81,7 @@ export function QuickLook({
           key={media.url}
           format={media.version.format}
           url={media.url}
+          openUrl={`/files/${node.public_id}/${media.version.version}`}
           name={node.name}
           onError={() => setFailed(true)}
         />

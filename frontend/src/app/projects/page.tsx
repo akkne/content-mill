@@ -44,7 +44,7 @@ export default async function ProjectsPage() {
         ) : (
           <div className={projectGrid}>
             {projects.map((project) => (
-              <Link className={projectCard} href={`/projects/${project.id}`} key={project.id}>
+              <Link className={projectCard} href={`/projects/${project.public_id}`} key={project.id}>
                 <span
                   className="grid size-10 place-items-center rounded-[11px] bg-tint text-[19px] font-extrabold text-accent"
                   aria-hidden="true"

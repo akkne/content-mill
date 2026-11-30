@@ -1,3 +1,4 @@
+import { openPublicRoute, publicLinks } from "@/lib/public-links";
 import Link from "next/link";
 import { adminData } from "@/lib/admin";
 import { getTranslator } from "@/lib/server-language";
@@ -13,7 +14,8 @@ export default async function UserProjects({
   params: Promise<{ owner: string }>;
   searchParams: Promise<{ page?: string; q?: string; mode?: string }>;
 }) {
-  const { owner } = await params;
+  const { owner: ownerCode } = await params;
+  const { owner } = await openPublicRoute("/admin/users/[owner]", { owner: ownerCode }, await searchParams);
   const t = await getTranslator();
   const labels = modeLabels(t);
   const filter = await searchParams;
@@ -36,7 +38,8 @@ export default async function UserProjects({
   const count = mode
     ? (data.totals[mode] ?? 0)
     : Object.values(data.totals).reduce((sum, n) => sum + n, 0);
-  const path = "/admin/users/" + data.user.id;
+  const links = await publicLinks({ project: data.items.map(p => p.id) });
+  const path = "/admin/users/" + ownerCode;
   return (
     <>
       <div>
@@ -46,7 +49,7 @@ export default async function UserProjects({
         <h1 className="mt-2 text-2xl font-bold">{data.user.display_name}</h1>
         <p>{data.user.email}</p>
       </div>
-      <Link className={crmLink} href={"/admin/expenses?owner=" + owner}>
+      <Link className={crmLink} href={"/admin/expenses?owner=" + ownerCode}>
         {t("Расходы пользователя", "User expenses")}
       </Link>
       <h2 className="text-xl font-semibold">
@@ -84,7 +87,7 @@ export default async function UserProjects({
         {data.items.map((p) => (
           <section key={p.id} className="p-4">
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-              <Link className={crmLink + " text-lg"} href={path + "/" + p.id}>
+              <Link className={crmLink + " text-lg"} href={path + "/" + links.project[p.id].code}>
                 {p.name}
               </Link>
               <span>{labels[p.sales_mode]}</span>
@@ -95,7 +98,7 @@ export default async function UserProjects({
                 className={crmLink}
                 href={
                   "/admin/expenses?" +
-                  new URLSearchParams({ owner, project: p.id })
+                  new URLSearchParams({ owner: ownerCode, project: links.project[p.id].code })
                 }
               >
                 {t("Расходы проекта", "Project expenses")}

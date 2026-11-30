@@ -17,6 +17,7 @@ class ProjectInput(BaseModel):
 
 
 class ProjectResponse(BaseModel):
+    public_id: str
     id: UUID
     name: str
     owner_id: UUID

@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from app.application.knowledge.seed_documents import create_entry
+from app.application.videos.output_names import video_output_name
 from app.domain.knowledge import GENERATED_PHOTOS, ExampleEntry, NodeNotFound
 from app.domain.project import RevisionConflict
 
@@ -104,18 +105,26 @@ def prepare_photo(work, video):
     return result
 
 
-def save_photo(work, store, cleanup, project, avatar_id, key, name, data):
+def save_photo(work, store, cleanup, video, avatar_id, key, data):
+    project = video.project_id
     scope = work.agent.scope(project)
     if not scope or not work.knowledge.owns_project(project, scope.owner_id):
         raise NodeNotFound
     avatar = work.knowledge.get(project, avatar_id)
     if not avatar or avatar.folder_role != "avatar":
         raise NodeNotFound
-    folder = office_folder(work.knowledge.list(project), avatar_id)
+    nodes = work.knowledge.list(project)
+    folder = office_folder(nodes, avatar_id)
     if not folder:
         folder = work.knowledge.create(
             project, avatar_id, "folder", GENERATED_PHOTOS, "photos"
         )
+    name = video_output_name(
+        f"Кабинет – {video.title}",
+        video.created_at,
+        (n.name for n in nodes if n.parent_id == folder.id),
+        ".png",
+    )
     photo = create_entry(
         project,
         folder.id,

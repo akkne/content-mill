@@ -2206,9 +2206,20 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             final = next(
                 n
                 for n in tree
-                if n["parent_id"] == outputs["id"] and str(video_id) in n["name"]
+                if n["parent_id"] == outputs["id"]
+                and n["id"] == state["montage_output_node"]
             )
-            assert final["kind"] == "video" and index_text.count(final["id"]) == 1
+            from zoneinfo import ZoneInfo
+
+            date = (
+                datetime.fromisoformat(item["created_at"])
+                .astimezone(ZoneInfo("Europe/Moscow"))
+                .strftime("%d%m%y")
+            )
+            name = f"Пилот {date}" + (" (2)" if reused else "")
+            assert next(n["name"] for n in tree if n["id"] == state["folder"]) == name
+            assert final["kind"] == "video" and final["name"] == name + ".mp4"
+            assert index_text.count(f"/files/{final['public_id']}/1)") == 1
             versions_url = f"/api/v1/projects/{project}/nodes/{{}}/versions"
             original = client.get(
                 versions_url.format(state["files"]["final.mp4"]["node"])
@@ -2219,7 +2230,7 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
                 ]
                 == original["sha256"]
             )
-            assert index_text.count("/knowledge/files/") == (2 if reused else 1)
+            assert index_text.count("/files/") == (2 if reused else 1)
             assert {
                 "edit-plan.json",
                 "edit-assets.zip",
@@ -2623,3 +2634,56 @@ def test_animation_reference_analysis_and_preset_context(login, monkeypatch):
             assert calls[-1][2] == []
     finally:
         app.dependency_overrides.pop(animation_library, None)
+
+
+def test_public_link_lookup_is_typed_and_owner_scoped(login):
+    import re
+
+    owner, stranger, admin = login(), login(), login(admin=True)
+    with TestClient(app, headers=owner) as client:
+        project = client.post("/api/v1/projects", json={"name": "Links"}).json()
+        path = f"/api/v1/projects/{project['id']}/nodes"
+        node = client.post(path, json={"name": "Folder", "kind": "folder"}).json()
+        endpoint = "/api/v1/public-links"
+        groups = {
+            "project": [project["id"], project["public_id"]],
+            "node": [node["id"]],
+        }
+        expected = {
+            "project": [{"id": project["id"], "code": project["public_id"]}],
+            "node": [
+                {"id": node["id"], "code": node["public_id"], "project": project["id"]}
+            ],
+        }
+        assert re.fullmatch(r"p-[0-9]{6,10}", project["public_id"])
+        assert re.fullmatch(r"n-[0-9]{6,10}", node["public_id"])
+        assert client.post(endpoint, json=groups).json() == expected
+        assert client.post(endpoint, json=groups, headers=admin).json() == expected
+        assert client.post(endpoint, json=groups, headers=stranger).json() == {
+            "project": [],
+            "node": [],
+        }
+        assert client.post(endpoint, json={"project": [node["public_id"]]}).json() == {
+            "project": []
+        }
+        client.delete(
+            path + "/" + node["id"], headers={"If-Match": "1"}
+        ).raise_for_status()
+        assert client.post(endpoint, json={"node": [node["public_id"]]}).json() == {
+            "node": []
+        }
+
+
+def test_video_output_name_uses_moscow_date_and_fits_knowledge_node():
+    from app.application.videos.output_names import video_output_name
+
+    time = datetime(2026, 11, 29, 21, 30, tzinfo=UTC)
+    assert video_output_name(" / ", time, []) == "Ролик 301126"
+    assert (
+        video_output_name("Обзор / камеры", time, ["обзор камеры 301126.mp4"], ".mp4")
+        == "Обзор камеры 301126 (2).mp4"
+    )
+    first = video_output_name("Я" * 180, time, [], ".mp4")
+    second = video_output_name("Я" * 180, time, [first], ".mp4")
+    assert len(first) == len(second) == 160
+    assert second.endswith(" 301126 (2).mp4")

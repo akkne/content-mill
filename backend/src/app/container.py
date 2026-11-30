@@ -15,6 +15,7 @@ from app.application.expenses.scope import expense_scope
 from app.application.knowledge.service import KnowledgeService
 from app.application.model_health import ModelHealth, ModelProbe
 from app.application.projects.admin import ClientAdministration
+from app.application.projects.ports import PublicLinkReader
 from app.application.projects.service import ProjectService
 from app.application.scripts.jobs import ScriptModel, ScriptWriter
 from app.application.videos.production import MontageModel, VideoProduction
@@ -28,6 +29,7 @@ from app.infrastructure.database.repositories.expenses import (
     claim_speech_receipt,
     fill_lumcoin_rates,
 )
+from app.infrastructure.database.repositories.public_links import resolve_links
 from app.infrastructure.database.repositories.script_jobs import SqlScriptJobs
 from app.infrastructure.database.repositories.speech import SqlSpeechRepository
 from app.infrastructure.database.repositories.voice_library import SqlVoiceLibrary
@@ -69,6 +71,10 @@ tokens = SecureTokens()
 
 def auth_service() -> AuthService:
     return AuthService(SqlAlchemyAuthUnitOfWork, passwords, tokens)
+
+
+def public_link_reader() -> PublicLinkReader:
+    return resolve_links
 
 
 def client_administration() -> ClientAdministration:

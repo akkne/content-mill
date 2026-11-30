@@ -3,8 +3,10 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    BigInteger,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     LargeBinary,
     Numeric,
@@ -21,7 +23,13 @@ class Base(DeclarativeBase):
     pass
 
 
-class UserModel(Base):
+class PublicObject:
+    public_number: Mapped[int] = mapped_column(
+        BigInteger, Identity(always=True, maxvalue=9_999_999_999), unique=True
+    )
+
+
+class UserModel(PublicObject, Base):
     __tablename__ = "users"
 
     id: Mapped[UUID] = mapped_column(
@@ -87,7 +95,7 @@ class LoginAttemptModel(Base):
     )
 
 
-class ProjectModel(Base):
+class ProjectModel(PublicObject, Base):
     __tablename__ = "projects"
     __table_args__ = (
         Index("projects_owner_created_idx", "owner_id", "created_at", "id"),
@@ -160,7 +168,7 @@ class EditingCatalogModel(Base):
     preview: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
 
 
-class KnowledgeNodeModel(Base):
+class KnowledgeNodeModel(PublicObject, Base):
     english_name: Mapped[str | None] = mapped_column(String(160))
 
     __tablename__ = "knowledge_nodes"
@@ -245,7 +253,7 @@ class MediaUploadModel(Base):
     completed_version: Mapped[int | None]
 
 
-class VideoModel(Base):
+class VideoModel(PublicObject, Base):
     __tablename__ = "videos"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
