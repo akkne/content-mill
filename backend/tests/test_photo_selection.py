@@ -261,3 +261,50 @@ def test_commons_api_offers_reusable_footage_with_source_evidence():
         candidate.source.author == "Edison"
         and "Paris, 1900." in candidate.source.evidence
     )
+
+
+@pytest.mark.parametrize(
+    "quote,accepted", [("Aligned print", True), ("Wrong edition", False)]
+)
+def test_comparison_checks_the_second_source(monkeypatch, quote, accepted):
+    from app.application.videos import photo_selection
+    from app.application.videos.detail_motion import Box, Compare
+
+    edit, plan, _, _, _ = setup_edit()
+    visual = plan.scenes[0].visual
+    visual.references = ["second"]
+    visual.intent = "compare"
+    edit.asset = lambda _: b"second original"
+    edit.settings["sources"] = [
+        {"id": "second", "name": "Aligned print", "format": "image/png"}
+    ]
+    motion = Compare(
+        kind="compare",
+        region=Box(),
+        second_asset="second",
+        anchor=(0.5, 0.5),
+        second_anchor=(0.5, 0.5),
+        transition="cut",
+    )
+    trial = edit.job.reference_renderer.photo_trial()
+    monkeypatch.setattr(
+        photo_selection,
+        "fit_candidate",
+        lambda *args: (motion, "Crosses coincide.", trial),
+    )
+    review = edit.job.model.generate
+
+    def review_both(instruction, payload, images):
+        assert json.loads(payload)["second_source"]["evidence"] == "Aligned print"
+        return json.dumps(
+            {
+                **json.loads(review(instruction, payload, images)),
+                "second_evidence_quote": quote,
+            }
+        )
+
+    edit.job.model.generate = review_both
+    files, _ = pick_photo(edit, plan)
+    assert bool(files) == accepted
+    if accepted:
+        assert json.loads(files[-1][-1])["second_source"]["credit"] == "Aligned print"
