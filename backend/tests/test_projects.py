@@ -6,6 +6,7 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from uuid import UUID, uuid4
+from zipfile import ZipFile
 
 import pytest
 from alembic import command
@@ -55,6 +56,9 @@ def login(migrated_database, monkeypatch):
         lambda self, key, body, mime: objects.update({key: body}),
     )
     monkeypatch.setattr(S3DocumentStore, "get", lambda self, key: objects[key])
+    monkeypatch.setattr(
+        S3DocumentStore, "iter_bytes", lambda self, key: iter((objects[key],))
+    )
     monkeypatch.setattr(
         S3DocumentStore, "delete", lambda self, key: objects.pop(key, None)
     )
@@ -221,6 +225,88 @@ def test_projects_context_owner_and_revisions(login):
             ).status_code
             == 409
         )
+
+
+def test_folder_zip_contains_current_subtree(login):
+    owner, stranger = login(), login()
+    with TestClient(app) as client:
+        project = client.post(
+            "/api/v1/projects", json={"name": "База/знаний"}, headers=owner
+        ).json()["id"]
+        base = f"/api/v1/projects/{project}/nodes"
+        sample = client.post(
+            f"/api/v1/projects/{project}/files/examples", headers=owner
+        ).json()["items"]
+        image = next(n for n in sample if n["kind"] == "image")
+        folder = next(n for n in sample if n["id"] == image["parent_id"])
+        prefix = folder["name"] + "/"
+
+        def create(name, kind):
+            response = client.post(
+                base,
+                headers=owner,
+                json={"parent_id": folder["id"], "kind": kind, "name": name},
+            )
+            assert response.status_code == 201
+            return response.json()["id"]
+
+        empty = create("Пусто", "folder")
+        doc = create("Текст.md", "document")
+        create("Вопрос?.txt", "document")
+        create("Вопрос*.txt", "document")
+        removed = create("Убран", "folder")
+        assert (
+            client.delete(
+                f"{base}/{removed}", headers={**owner, "If-Match": "1"}
+            ).status_code
+            == 204
+        )
+        for revision, content in enumerate(["старая", "новая"], 1):
+            assert (
+                client.put(
+                    f"{base}/{doc}/content",
+                    headers={**owner, "If-Match": str(revision)},
+                    json={"content": content, "format": "markdown"},
+                ).status_code
+                == 200
+            )
+
+        url = f"{base}/download-zip"
+        params = {"folder_id": folder["id"]}
+        assert client.get(url, params=params, headers=stranger).status_code == 404
+        assert (
+            client.get(url, params={"folder_id": doc}, headers=owner).status_code == 404
+        )
+        assert (
+            client.get(url, params={"folder_id": removed}, headers=owner).status_code
+            == 404
+        )
+        response = client.get(url, params=params, headers=owner)
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "application/zip"
+        assert len(response.content) == int(response.headers["content-length"])
+        with ZipFile(BytesIO(response.content)) as archive:
+            assert archive.testzip() is None
+            assert all(name.startswith(prefix) for name in archive.namelist())
+            assert archive.read(prefix + "Текст.md").decode() == "новая"
+            assert archive.read(prefix + image["name"]) == next(
+                entry.content
+                for entry in example_entries()
+                if entry.name == image["name"]
+            )
+            assert archive.getinfo(prefix + "Пусто/").is_dir()
+            assert archive.read(prefix + "Вопрос_.txt") == b""
+            assert archive.read(prefix + "Вопрос_ (2).txt") == b""
+            assert prefix + "Убран/" not in archive.namelist()
+
+        response = client.get(url, params={"folder_id": empty}, headers=owner)
+        with ZipFile(BytesIO(response.content)) as archive:
+            assert archive.namelist() == ["Пусто/"]
+        response = client.get(url, headers=owner)
+        with ZipFile(BytesIO(response.content)) as archive:
+            assert archive.testzip() is None
+            assert all(name.startswith("База_знаний/") for name in archive.namelist())
+            assert any(name.endswith("/Текст.md") for name in archive.namelist())
 
 
 def test_knowledge_tree_owner_moves_and_archive(login):

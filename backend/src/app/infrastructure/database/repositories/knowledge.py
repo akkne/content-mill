@@ -77,13 +77,13 @@ class SqlAlchemyKnowledgeRepository:
         )
 
     def owns_project(self, project_id: UUID, owner_id: UUID) -> bool:
-        return (
-            self.session.scalar(
-                select(ProjectModel.id)
-                .where(ProjectModel.id == project_id, ProjectModel.owner_id == owner_id)
-                .with_for_update()
-            )
-            is not None
+        return self.owned_project_name(project_id, owner_id) is not None
+
+    def owned_project_name(self, project_id: UUID, owner_id: UUID) -> str | None:
+        return self.session.scalar(
+            select(ProjectModel.name)
+            .where(ProjectModel.id == project_id, ProjectModel.owner_id == owner_id)
+            .with_for_update()
         )
 
     def get(self, project_id: UUID, node_id: UUID) -> KnowledgeNode | None:
@@ -175,6 +175,28 @@ class SqlAlchemyKnowledgeRepository:
                 .values(archived_at=datetime.now(UTC))
             )
         return True
+
+    def latest_file_objects(self, node_ids: list[UUID]) -> dict[UUID, tuple[str, int]]:
+        version = DocumentVersionModel
+        objects = {}
+        for offset in range(0, len(node_ids), 1000):
+            latest = (
+                select(version.node_id, func.max(version.version).label("number"))
+                .where(version.node_id.in_(node_ids[offset : offset + 1000]))
+                .group_by(version.node_id)
+                .subquery()
+            )
+            rows = self.session.execute(
+                select(version.node_id, version.storage_key, version.size_bytes).join(
+                    latest,
+                    and_(
+                        version.node_id == latest.c.node_id,
+                        version.version == latest.c.number,
+                    ),
+                )
+            )
+            objects.update({node: (key, size) for node, key, size in rows})
+        return objects
 
     def versions(self, node_id: UUID) -> list[DocumentVersion]:
         models = self.session.scalars(

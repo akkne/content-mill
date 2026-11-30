@@ -1,7 +1,7 @@
 import { getTranslator } from "@/lib/server-language";
 import { LibraryIllustration } from "../library-illustration";
 import { listSaved } from "../voices/actions";
-import { loadProjects, projectRequest } from "@/lib/projects";
+import { loadProject, loadProjects, projectRequest } from "@/lib/projects";
 import { loadKnowledge } from "@/lib/knowledge";
 import { KnowledgeBrowser } from "@/app/projects/[id]/knowledge/knowledge-browser";
 import Link from "next/link";
@@ -26,10 +26,11 @@ export default async function AvatarsPage() {
       t("Не удалось открыть библиотеку.", "Could not open library."),
     );
   const { project_id, assignments } = await response.json();
-  const [nodes, projects, voices] = await Promise.all([
+  const [nodes, projects, voices, workspace] = await Promise.all([
     loadKnowledge(project_id),
     loadProjects(),
     listSaved(),
+    loadProject(project_id),
   ]);
   return (
     <AppShell userName={user.display_name} section="База знаний">
@@ -54,6 +55,7 @@ export default async function AvatarsPage() {
         <KnowledgeBrowser
           initial={nodes}
           projectId={project_id}
+          projectCode={workspace.public_id}
           projectName={t("Моя библиотека", "My library")}
           initialSources={{ ids: [], revision: 1 }}
           avatarProjects={projects}

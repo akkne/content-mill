@@ -1,7 +1,9 @@
 from typing import Annotated
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi.responses import StreamingResponse
 
 from app.domain.knowledge import (
     DocumentStorageError,
@@ -153,6 +155,29 @@ def create_node(
         )
     except (ProjectNotFound, InvalidNodeOperation, NodeConflict) as error:
         raise translate(error) from error
+
+
+@router.get("/download-zip", response_class=StreamingResponse)
+def download_folder(
+    project_id: UUID,
+    user: CurrentUser,
+    service: KnowledgeServiceDependency,
+    folder_id: UUID | None = None,
+) -> StreamingResponse:
+    try:
+        filename, archive = service.download_folder(project_id, user.id, folder_id)
+    except (ProjectNotFound, NodeNotFound, DocumentStorageError) as error:
+        raise translate(error) from error
+    return StreamingResponse(
+        iter(archive),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''"
+            + quote(filename, safe=""),
+            "Content-Length": str(len(archive)),
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/{node_id}")
