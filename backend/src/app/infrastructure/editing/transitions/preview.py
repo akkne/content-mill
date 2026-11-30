@@ -1,14 +1,22 @@
-"""Render the published motion presets on real photos at 30 fps."""
+"""Build the 9:16 gallery examples from moving footage, at native edit speed."""
 
 import argparse
 import json
 import subprocess
 from pathlib import Path
 
-from PIL import Image, ImageOps
+import av
 
 from app.application.videos.reference_plan import Transition
 from app.infrastructure.editing.transitions import compose
+
+FPS = 30
+
+
+def frames(path):
+    with av.open(str(path)) as clip:
+        for frame in clip.decode(video=0):
+            yield frame.to_image().convert("RGB")
 
 
 def main():
@@ -17,15 +25,11 @@ def main():
     posters = parser.parse_args().posters
     if posters:
         posters.mkdir(parents=True, exist_ok=True)
-    folder = Path(__file__).parent
-    size = (540, 960)
-    photos = []
-    for filename in ("rocket.jpg", "hubble.jpg"):
-        with Image.open(folder / filename) as source:
-            photos.append(ImageOps.fit(source.convert("RGB"), size))
-    release = folder / "v2"
+    release = Path(__file__).parent / "v3"
     for entry in json.loads((release / "catalog.json").read_text()):
-        transition = Transition(kind=entry["slug"], version=2, frames=entry["frames"])
+        slug = entry["slug"]
+        transition = Transition(kind=slug, version=3, frames=entry["frames"])
+        target = release / (slug + ".mp4")
         args = [
             "ffmpeg",
             "-v",
@@ -38,36 +42,39 @@ def main():
             "-s",
             "540x960",
             "-r",
-            "30",
+            str(FPS),
             "-i",
             "-",
             "-an",
             "-c:v",
             "libx264",
             "-crf",
-            "18",
+            "17",
             "-pix_fmt",
             "yuv420p",
+            "-metadata",
+            "comment=Tears of Steel (CC) Blender Foundation | mango.blender.org | CC BY 3.0; cropped and edited",
             "-movflags",
             "+faststart",
-            str(release / (transition.kind + ".mp4")),
+            str(target),
         ]
-        with subprocess.Popen(args, stdin=subprocess.PIPE) as process:
-            for first, second in (photos, photos[::-1]):
-                for _ in range(15):
-                    process.stdin.write(first.tobytes())
-                for frame in range(transition.frames):
-                    image = compose(first, second, transition, frame)
-                    process.stdin.write(image.tobytes())
-                    if (
-                        posters
-                        and first is photos[0]
-                        and frame == transition.frames // 2
-                    ):
-                        image.save(posters / f"{transition.kind}-v2.webp", quality=88)
-            process.stdin.close()
-            if process.wait():
-                raise RuntimeError(f"Could not render {transition.kind}")
+        first = frames(release / "footage/bridge.mp4")
+        second = frames(release / "footage/reaction.mp4")
+        with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder:
+            for _ in range(FPS):
+                encoder.stdin.write(next(first).tobytes())
+            for frame in range(transition.frames):
+                image = compose(next(first), next(second), transition, frame)
+                encoder.stdin.write(image.tobytes())
+                if posters and frame == transition.frames // 2:
+                    image.save(posters / f"{slug}-v3.webp", quality=88)
+            for _ in range(FPS):
+                encoder.stdin.write(next(second).tobytes())
+            encoder.stdin.close()
+            if encoder.wait():
+                raise RuntimeError(f"Could not encode {target}")
+        first.close()
+        second.close()
 
 
 if __name__ == "__main__":

@@ -61,9 +61,15 @@ class PhotoSource(Data):
 
 
 class Transition(Data):
-    version: Literal[1, 2] = 1
+    version: Literal[1, 2, 3] = 1
     kind: Literal["swipe", "zoom_in", "zoom_out", "wipe", "dissolve"]
     frames: int = Field(default=10, ge=2, le=30)
+
+    @model_validator(mode="after")
+    def fast_duration(self):
+        if self.version == 3 and self.frames > 10:
+            raise ValueError("Use 2–10 frames for a fast transition")
+        return self
 
 
 class Card(Data):
@@ -201,9 +207,18 @@ class Scene(Decision):
     source_word_ids: list[Index]
 
 
+def transition_handle(scenes: list[Scene], index: int) -> int:
+    """Extra outgoing video frames available while the next cutaway is opening."""
+    if index + 1 < len(scenes):
+        incoming = scenes[index + 1].visual
+        if isinstance(incoming, Card) and incoming.transition:
+            return min(incoming.transition.frames, 10)
+    return 0
+
+
 class ReferencePlan(Data):
     schema_version: Literal[1] = 1
-    template_version: Literal[1, 2, 3] = 1
+    template_version: Literal[1, 2, 3, 4] = 1
     detail_style: DetailStyle | None = None
     profile: Profile
     fps: Literal[30] = 30
@@ -224,6 +239,8 @@ class ReferencePlan(Data):
 
     @model_validator(mode="after")
     def validate_edit(self):
+        if self.template_version == 4 and self.detail_style is None:
+            raise ValueError("A fast Focus edit requires its detail style")
         previous = 0
         for word in self.words:
             if (
@@ -276,7 +293,7 @@ class ReferencePlan(Data):
             raise ValueError("Choose an edit template that illustrates the script")
         for index, scene in enumerate(self.scenes):
             if isinstance(scene.visual, Card) and scene.visual.transition:
-                if self.template_version != 3:
+                if self.template_version < 3:
                     raise ValueError(
                         "Choose photographic transitions within the Focus style"
                     )
@@ -430,7 +447,7 @@ def build_plan(
             )
         )
     return ReferencePlan(
-        template_version=3 if detail_style else 2,
+        template_version=4 if detail_style else 2,
         detail_style=detail_style,
         accent=detail_style.accent if detail_style else "#E5FF51",
         profile=profile,

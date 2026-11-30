@@ -9,13 +9,14 @@ import wave
 from contextlib import ExitStack
 from functools import lru_cache
 from io import BytesIO
+from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import av
 from PIL import Image, ImageDraw, ImageOps
 
-from app.application.videos.reference_plan import FPS, ReferencePlan
+from app.application.videos.reference_plan import FPS, ReferencePlan, transition_handle
 from app.infrastructure.editing.transitions import compose as compose_transition
 from app.infrastructure.video import reference_graphics as g
 from app.infrastructure.video.asset_preview import check_size
@@ -104,7 +105,20 @@ def card_frame(canvas, pic, p, local, reveal, framing="whole"):
     )
 
 
-def caption_image(plan, group, active, portrait, light):
+def shot_picture(canvas, picture, framing):
+    """Use the frame as the stage. Preserve the whole subject on a wide source."""
+    if framing == "detail":
+        picture = ImageOps.fit(picture, canvas.size, Image.Resampling.BICUBIC)
+    else:
+        picture = ImageOps.contain(picture, canvas.size, Image.Resampling.BICUBIC)
+    canvas.paste(
+        picture,
+        ((canvas.width - picture.width) // 2, (canvas.height - picture.height) // 2),
+        picture,
+    )
+
+
+def caption_image(plan, group, active, portrait, light, accent_rise=0):
     style = getattr(plan, "detail_style", None)
     parts = []
     numbers = {n.first: n for n in plan.numbers if group.first <= n.first <= group.last}
@@ -147,12 +161,14 @@ def caption_image(plan, group, active, portrait, light):
                     else (g.INK if light else "#FFFFFF")
                 )
                 draw.text(
-                    (x, 8 + row * (size + 14)),
+                    (x, 8 + row * (size + 14) + (accent_rise if accent else 0)),
                     word,
                     font=face,
                     fill=fill,
                     anchor="lt",
-                    stroke_width=3 if portrait else 0,
+                    stroke_width=3
+                    if portrait or getattr(plan, "template_version", 1) == 4
+                    else 0,
                     stroke_fill="#181818",
                 )
             x += w + space
@@ -180,6 +196,7 @@ def render_files(
         ):
             raise ValueError("Photograph differs from approved source")
     width = 360 if draft else 1080
+    fast_edit = plan.template_version == 4
     materials = []
     stats = loudness(audio)
     with TemporaryDirectory(dir=target.parent) as tmp:
@@ -232,6 +249,8 @@ def render_files(
         ]
         group_index = 0
         previous_picture = None
+        outgoing_handle = iter(())
+        outgoing_framing = "whole"
         last_key = None
         with subprocess.Popen(args, stdin=subprocess.PIPE) as writer:
             try:
@@ -285,7 +304,9 @@ def render_files(
                         }
                     )
                     detail_layout = plan.detail_style and (
-                        directed or plan.template_version == 2
+                        directed
+                        or plan.template_version == 2
+                        or (fast_edit and kind in {"photo", "reveal"})
                     )
                     transition = (
                         visual.transition if kind in {"photo", "reveal"} else None
@@ -423,6 +444,10 @@ def render_files(
                             elif directed:
                                 start = visual.motion_start
                                 pivot = scene.result_frame - scene.start_frame
+                                if fast_edit and (
+                                    directed.motion.kind == "zoom" or directed.fallback
+                                ):
+                                    start = max(start, pivot - 8)
                                 fraction = (
                                     1
                                     if local >= pivot
@@ -439,14 +464,17 @@ def render_files(
                                             "Cutaway ends before its scene"
                                         )
                                     picture = sample.to_image().convert("RGBA")
-                                card_frame(
-                                    frame,
-                                    picture,
-                                    progress,
-                                    arrival,
-                                    kind == "reveal",
-                                    visual.framing,
-                                )
+                                if fast_edit:
+                                    shot_picture(frame, picture, visual.framing)
+                                else:
+                                    card_frame(
+                                        frame,
+                                        picture,
+                                        progress,
+                                        arrival,
+                                        kind == "reveal",
+                                        visual.framing,
+                                    )
                                 if plan.template_version == 1 and visual.provenance:
                                     photo_credit(frame, visual.provenance.credit, light)
                             elif kind == "statement":
@@ -488,11 +516,22 @@ def render_files(
                                     )
                                 curves[kind](frame, draw, timing, params)
                             if transition and local < transition.frames:
+                                extra = next(outgoing_handle, None)
+                                if extra is not None:
+                                    previous_picture = Image.new(
+                                        "RGB", SIZE, plan.detail_style.background
+                                    )
+                                    shot_picture(
+                                        previous_picture,
+                                        extra.to_image().convert("RGBA"),
+                                        outgoing_framing,
+                                    )
                                 frame = compose_transition(
                                     previous_picture, frame, transition, local
                                 )
                             elif (
-                                not transition
+                                not fast_edit
+                                and not transition
                                 and (
                                     plan.profile == "story"
                                     or (
@@ -529,10 +568,16 @@ def render_files(
                                     for i in range(group.first, group.last + 1)
                                     if plan.words[i].start_ms <= ms
                                 )
-                                key = (group_index, active, kind == "face", light)
+                                rise = 0
+                                if fast_edit and group.accent_word == active:
+                                    age = int(
+                                        (ms - plan.words[active].start_ms) * FPS / 1000
+                                    )
+                                    rise = (8, 3, 1)[age] if 0 <= age < 3 else 0
+                                key = (group_index, active, kind == "face", light, rise)
                                 if key != last_key:
                                     layer = caption_image(
-                                        plan, group, active, kind == "face", light
+                                        plan, group, active, kind == "face", light, rise
                                     )
                                     last_key = key
                                 frame.paste(
@@ -548,6 +593,12 @@ def render_files(
                                     layer,
                                 )
                             writer.stdin.write(frame.tobytes())
+                        if fast_edit and moving is not None:
+                            count_after = transition_handle(plan.scenes, idx)
+                            outgoing_handle = iter(list(islice(moving, count_after)))
+                            outgoing_framing = visual.framing
+                        else:
+                            outgoing_handle = iter(())
                         if decoder and decoder.wait():
                             raise ValueError("Cannot decode presenter")
             finally:
@@ -681,7 +732,7 @@ def photo_credit(frame, credit, light):
 
 class ReferenceMedia:
     def prepare_cutaway(
-        self, data: bytes, mime: str, frames: int
+        self, data: bytes, mime: str, frames: int, handle: int = 0
     ) -> tuple[bytes, bytes]:
         """Pin a silent, frame-counted excerpt and a representative frame for review."""
         from app.infrastructure.video.video_edit import ffmpeg
@@ -706,7 +757,7 @@ class ReferenceMedia:
                         "-vf",
                         "fps=30,scale=952:1100:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
                         "-frames:v",
-                        str(frames),
+                        str(frames + handle),
                         "-c:v",
                         "libx264",
                         "-preset",
@@ -721,7 +772,7 @@ class ReferenceMedia:
                     ],
                 )
                 with av.open(str(folder / "cutaway.mp4"), format="mov") as clip:
-                    if clip.streams.video[0].frames != frames:
+                    if clip.streams.video[0].frames < frames:
                         raise ValueError("Cutaway does not cover the scene")
                 sample = ffmpeg(
                     folder,
@@ -760,7 +811,8 @@ class ReferenceMedia:
             # Use the real caption group for an audible word inside the scene.
             word = scene.result_word
             group = next(c for c in plan.captions if c.first <= word <= c.last)
-            light = scene.visual.kind == "reveal"
+            fast_edit = plan.template_version == 4
+            light = scene.visual.kind == "reveal" and not fast_edit
             layer = caption_image(plan, group, group.last, False, light)
             layouts = {}
             if scene.visual.motion:
@@ -783,9 +835,13 @@ class ReferenceMedia:
                     )
                 return fmt, original, layouts
             for framing in ("whole", "detail"):
-                frame = Image.new("RGB", SIZE, g.PAPER if light else "#070808")
-                card_frame(frame, photo(path), 0.5, 1, light, framing)
-                frame.paste(layer, (0, 1320), layer)
+                if fast_edit:
+                    frame = Image.new("RGB", SIZE, plan.detail_style.background)
+                    shot_picture(frame, photo(path), framing)
+                else:
+                    frame = Image.new("RGB", SIZE, g.PAPER if light else "#070808")
+                    card_frame(frame, photo(path), 0.5, 1, light, framing)
+                frame.paste(layer, (0, FOCUS_CAPTION_Y if fast_edit else 1320), layer)
                 if plan.template_version == 1:
                     photo_credit(frame, credit, light)
                 layouts[framing] = preview_jpeg(frame)

@@ -3,7 +3,7 @@
 from app.infrastructure.editing.transitions import (
     dissolve,
     swipe,
-    v2,
+    v3,
     wipe,
     zoom_in,
     zoom_out,
@@ -17,20 +17,16 @@ EFFECTS = {
     "dissolve": dissolve.draw_frame,
 }
 
-MOTION_EFFECTS = {
-    "swipe": v2.swipe.draw_frame,
-    "zoom_in": v2.zoom_in.draw_frame,
-    "zoom_out": v2.zoom_out.draw_frame,
-    "wipe": v2.wipe.draw_frame,
-    "dissolve": v2.dissolve.draw_frame,
-}
-
 
 def compose(previous, current, transition, frame):
+    # Retired decorative presets resolve to a quick cut even in a saved v2 plan.
+    frames = (
+        transition.frames if transition.version == 1 else min(transition.frames, 10)
+    )
     if frame == 0:
         return previous.copy()
-    if frame >= transition.frames - 1:
+    if frame >= frames - 1:
         return current
-    t = frame / (transition.frames - 1)
-    effects = MOTION_EFFECTS if transition.version == 2 else EFFECTS
+    t = frame / (frames - 1)
+    effects = EFFECTS if transition.version == 1 else v3.EFFECTS
     return effects[transition.kind](previous, current, t * t * (3 - 2 * t))

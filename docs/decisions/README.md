@@ -84,3 +84,4 @@
 - [0078. Формат ведущего в стиле «В фокусе»](0078-focus-presenter.md)
 - [0079. Склейки фото и видео](0079-photographic-transitions.md)
 - [0080. Вторая версия склеек в монтажном каталоге](0080-motion-transitions.md)
+- [0081. Быстрые склейки на живом видео](0081-fast-footage-transitions.md)
