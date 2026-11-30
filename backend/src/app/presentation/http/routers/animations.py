@@ -1,17 +1,19 @@
 import base64
 import re
+from importlib.resources import files
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app.application.knowledge.animations import AnimationLibrary
 from app.application.videos.animation_types import AnimationSource
 from app.container import animation_library
 from app.infrastructure.database.repositories.editing_catalog import (
-    animation_preview,
     catalog_entries,
+    catalog_preview,
 )
 from app.presentation.http.dependencies import CurrentUser
 from app.presentation.http.schemas.knowledge import NodeInput
@@ -58,13 +60,37 @@ def presets(user: CurrentUser):
     return catalog_entries("animation")
 
 
+@router.get("/transitions")
+def transitions(user: CurrentUser):
+    return catalog_entries("transition")
+
+
+@router.get("/transitions/photos/{name}")
+def transition_photo(name: Literal["rocket", "hubble"], user: CurrentUser):
+    photo = files("app.infrastructure.editing.transitions").joinpath(name + ".jpg")
+    return FileResponse(str(photo), media_type="image/jpeg")
+
+
+@router.get("/transitions/{slug}/preview")
+def transition_preview(
+    slug: str,
+    user: CurrentUser,
+    range_: Annotated[str | None, Header(alias="Range")] = None,
+):
+    return preview_response("transition", slug, range_)
+
+
 @router.get("/animations/{slug}/preview")
 def preset_preview(
     slug: str,
     user: CurrentUser,
     range_: Annotated[str | None, Header(alias="Range")] = None,
 ):
-    data = animation_preview(slug)
+    return preview_response("animation", slug, range_)
+
+
+def preview_response(kind, slug, range_):
+    data = catalog_preview(kind, slug)
     if data is None:
         raise HTTPException(404)
     size = len(data)

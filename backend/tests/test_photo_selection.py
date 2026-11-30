@@ -308,3 +308,20 @@ def test_comparison_checks_the_second_source(monkeypatch, quote, accepted):
     assert bool(files) == accepted
     if accepted:
         assert json.loads(files[-1][-1])["second_source"]["credit"] == "Aligned print"
+
+
+def test_focus_reopens_photo_search_when_a_title_would_displace_photo_time():
+    edit, plan, _, candidate, _ = setup_edit()
+    candidate.source.evidence = "Different subject"
+    plan.template_version = 3
+    plan.frames = 300
+    edit.read = lambda _: json.dumps(
+        {
+            "target_percent": {"presenter": 30, "photo": 64, "chart": 0, "insert": 6},
+            "format_frames": {"presenter": 90, "photo": 192, "chart": 0, "insert": 18},
+            "scenes": [{"format": "photo", "start_frame": 30, "end_frame": 60}],
+        }
+    )
+    assert pick_photo(edit, plan)[0] == []
+    assert edit.state["stage"] == "reference_photo_replace"
+    assert edit.state["photo_fallbacks"] == {}

@@ -28,4 +28,4 @@
 
 [Подбор фотографий для рилсов и формат карточки своей коллекции](decisions/0059-photo-selection.md)
 
-[Библиотека анимаций и контракт кадра](edit/animation-library.md).
+[Библиотека анимаций и контракт кадра](edit/animation-library.md). [Склейки фото и видео](edit/transitions.md).

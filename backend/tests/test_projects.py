@@ -2798,3 +2798,24 @@ def test_focus_catalog_and_separate_project_copies(login):
             ).json()
             assert ("visual.reuse_scene" in prompt["content"]) == (slug == "focus")
             assert ("Параллакс фотографии.mp4" in children) == (slug == "focus")
+
+
+def test_transition_library_serves_python_photos_and_seekable_previews(login):
+    from app.infrastructure.editing.transitions import EFFECTS
+
+    with TestClient(app, headers=login()) as client:
+        rows = client.get("/api/v1/transitions").json()
+        assert {row["slug"] for row in rows} == set(EFFECTS)
+        for row in rows:
+            slug = row["slug"]
+            response = client.get(
+                f"/api/v1/transitions/{slug}/preview", headers={"Range": "bytes=0-15"}
+            )
+            assert response.status_code == 206 and b"ftyp" in response.content
+            assert row["version"] == 1 and "def draw_frame" in row["code"]
+        for name in ("rocket", "hubble"):
+            assert (
+                client.get("/api/v1/transitions/photos/" + name).headers["content-type"]
+                == "image/jpeg"
+            )
+        assert client.get("/api/v1/transitions/nonexistent/preview").status_code == 404

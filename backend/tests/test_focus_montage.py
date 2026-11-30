@@ -3,44 +3,97 @@
 import pytest
 from app.application.videos.detail_motion import DetailStyle, Motion
 from app.application.videos.reel_media import Word
-from app.application.videos.reference_plan import build_plan
+from app.application.videos.reference_plan import ReferencePlan, build_plan
 from app.application.videos.storyboard import FocusDecisions
+from app.infrastructure.starter_prompts.templates import TEMPLATES
 from app.infrastructure.video.detail_motion import DetailPicture
 from PIL import Image, ImageDraw
 from pydantic import TypeAdapter
 
 
-def test_focus_arrives_on_frame_containing_word_and_requires_hold():
-    words = [
-        Word(text="Найдите", start_ms=0, end_ms=340),
-        Word(text="метку", start_ms=355, end_ms=550),
+def test_focus_preserves_every_michelin_document_in_full():
+    base = TEMPLATES["michelin"].documents()
+    focus = TEMPLATES["focus"].documents()
+    assert [(doc.name, doc.parent) for doc in focus] == [
+        (doc.name, doc.parent) for doc in base
     ]
-    choice = FocusDecisions.model_validate(
+    for doc, original in zip(focus, base, strict=True):
+        assert doc.content.startswith(original.content)
+
+
+def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold():
+    times = [0, 1000, 1355, 4000, 4500, 7000, 7500, 9000]
+    words = [Word(text="слово", start_ms=t, end_ms=t + 100) for t in times]
+    face = {"kind": "face"}
+    card = {"kind": "photo", "asset": "a"}
+    scenes = [
         {
-            "target_percent": {"presenter": 0, "photo": 100, "chart": 0, "insert": 0},
-            "mix_reason": "The original contains the answer",
-            "detail_style": {},
-            "captions": [{"first": 0, "last": 1}],
-            "scenes": [
-                {
-                    "start_word": 0,
-                    "result_word": 1,
-                    "visual": {"kind": "photo", "asset": "a", "intent": "highlight"},
-                    "source": "Original print",
-                    "direction": "Hold the registration mark",
-                }
-            ],
+            "start_word": i,
+            "result_word": 2 if i == 1 else i,
+            "visual": visual,
+            "source": "Снимок",
+            "direction": "Удержать метку",
         }
-    )
+        for i, visual in [
+            (0, face),
+            (1, {**card, "intent": "highlight"}),
+            (3, face),
+            (4, card),
+            (5, face),
+            (6, card),
+            (7, face),
+        ]
+    ]
+    params = {
+        "target_percent": {"presenter": 30, "photo": 64, "chart": 0, "insert": 6},
+        "mix_reason": "Хронометраж Мишлен",
+        "detail_style": {},
+        "scenes": scenes,
+        "captions": [{"first": 0, "last": 3}, {"first": 4, "last": 7}],
+    }
+    choice = FocusDecisions.model_validate(params)
 
-    def build(samples, style):
-        return build_plan(choice, words, samples, 1000, "edit", "ru", {"a"}, style)
+    def build(style):
+        return build_plan(choice, words, 10000, 1000, "edit", "ru", {"a"}, style)
 
-    assert build(1000, choice.detail_style).scenes[0].result_frame == 10
-    with pytest.raises(ValueError, match="12 frames"):
-        build(600, choice.detail_style)
+    assert build(choice.detail_style).scenes[1].result_frame == 40
     with pytest.raises(ValueError, match="Focus style"):
-        build(1000, None)
+        build(None)
+    choice.scenes[1].result_word = 3
+    words[3].start_ms = 3990
+    choice.scenes[2].offset_frames = 3
+    with pytest.raises(ValueError, match="12 frames"):
+        build(choice.detail_style)
+    choice.scenes[1].result_word = 2
+    for scene in choice.scenes:
+        if scene.visual.kind == "face":
+            scene.visual = choice.scenes[3].visual
+    with pytest.raises(ValueError, match="four presenter"):
+        build(choice.detail_style)
+    with pytest.raises(ValueError):
+        FocusDecisions.model_validate(
+            {
+                **params,
+                "target_percent": {
+                    "presenter": 0,
+                    "photo": 100,
+                    "chart": 0,
+                    "insert": 0,
+                },
+            }
+        )
+
+
+def test_archived_voiceover_plan_remains_renderable():
+    from pathlib import Path
+    from zipfile import ZipFile
+
+    path = Path(__file__).resolve().parents[2] / "docs/edit/focus/print-register.zip"
+    with ZipFile(path) as archive:
+        plan = ReferencePlan.model_validate_json(archive.read("edit-plan.json"))
+    assert plan.template_version == 2 and all(
+        s.visual.kind != "face" for s in plan.scenes
+    )
 
 
 def test_registered_cut_and_wipe_hold_the_fixed_mark(tmp_path):

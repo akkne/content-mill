@@ -202,6 +202,13 @@ def pick_photo(edit, plan):
     for index, scene in enumerate(plan.scenes):
         if not isinstance(scene.visual, Card):
             continue
+        if (
+            scene.visual.transition
+            and index
+            and not isinstance(plan.scenes[index - 1].visual, Card)
+        ):
+            # A missing preceding photo may have become a statement during selection.
+            scene.visual.transition = None
         key = str(index)
         if key in state.get("photo_replacements", {}):
             scene.visual.brief = PhotoBrief.model_validate(
@@ -407,6 +414,13 @@ def choose_for_scene(edit, plan, scene, index):
                 continue
             try:
                 video = candidate.mime in {"video/mp4", "video/webm", "video/ogg"}
+                if (
+                    video
+                    and getattr(plan, "template_version", 1) == 3
+                    and scene.visual.intent
+                ):
+                    # Directed stills need the actual photograph for source-space fitting.
+                    continue
                 sample = data
                 if video:
                     data, sample = edit.job.reference_renderer.prepare_cutaway(
@@ -547,7 +561,25 @@ def choose_for_scene(edit, plan, scene, index):
         for i, item in enumerate(plan.scenes)
         if isinstance(item.visual, Card) and str(i) not in fallbacks
     ]
-    if fallbacks and not edit.state["selected_photos"] and pending_media == [index]:
+    violates_mix = False
+    if getattr(plan, "template_version", 1) == 3:
+        board = json.loads(edit.read("storyboard-draft.json"))
+        # Project all missing photographic windows onto the existing draft clock.
+        lost = sum(
+            task["end_frame"] - task["start_frame"]
+            for i, task in enumerate(board["scenes"])
+            if task["format"] == "photo" and (str(i) in fallbacks or i == index)
+        )
+        target = board["target_percent"]
+        frames = board["format_frames"]
+        violates_mix = lost > 0 and (
+            100 * (frames["photo"] - lost) / plan.frames < target["photo"] - 5
+            or 100 * (frames["insert"] + lost) / plan.frames > target["insert"] + 5
+            or not target["insert"]
+        )
+    if violates_mix or (
+        fallbacks and not edit.state["selected_photos"] and pending_media == [index]
+    ):
         edit.state["photo_issue"] = {
             "id": str(uuid4()),
             "scene": index,
@@ -555,9 +587,17 @@ def choose_for_scene(edit, plan, scene, index):
             "end_frame": scene.end_frame,
             "brief": brief.model_dump(),
             "reasons": [
-                "Для перебивок не найдено подходящих материалов."
-                if plan.language == "ru"
-                else "No suitable footage or photos were found for the cutaways."
+                (
+                    "Уточните поиск фотографии: текстовая замена нарушит хронометраж перебивок."
+                    if plan.language == "ru"
+                    else "Refine the photo search to preserve the cutaway time budget."
+                )
+                if violates_mix
+                else (
+                    "Для перебивок не найдено подходящих материалов."
+                    if plan.language == "ru"
+                    else "No suitable footage or photos were found for the cutaways."
+                )
             ],
         }
         edit.state["stage"] = "reference_photo_replace"

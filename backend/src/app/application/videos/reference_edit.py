@@ -62,7 +62,7 @@ class ReferenceRenderer(Protocol):
 DIRECTION = """Edit the approved recording using the indexed words as the clock, first word index 0.
 For profile edit use one workflow: select numerical graphics for verified quantities, and a photo card or reveal for an object or place. Use actual word indices. The source photograph is chosen on the approved timeline. For a graphic first check animation_catalog. If an attached template illustrates the beat, select kind animation, use its exact template_id and category, and put grounded parameter overrides in params_json as a JSON object string. The result_word anchors the motion. Use the native visual formats when appropriate. For a comparison use real values, clearly labelled axes and time periods.
 Return a single JSON object matching schema. For every scene write a self-contained direction for its executor: subject and framing, first visible state, movement or crop, cue and final hold. State what the viewer learns. Use actual parameters in visual. A scene starts on start_word plus offset_frames (30 fps), ends on the next scene.
-Choose four separate presenter windows: opening action, two turns, last words. Budget the entire recording in frames using editorial_context. Start from 25/50/10/15, adapt to the niche and evidence, and explain your choice in mix_reason. target_percent must total 100. Match each target within five percentage points. Count each reveal only as photo. The first cut usually falls
+Choose four separate presenter windows: opening action, two turns, last words. Budget the entire recording in frames using editorial_context. Start from editorial_context.default_screen_time_percent, adapt to the niche and evidence, and explain your choice in mix_reason. target_percent must total 100. Match each target within five percentage points. Count a photographic reveal within the photo window. The first cut usually falls
 within 1–1.5 seconds. Let evidence develop over successive scenes. Allow one long stretch off face.
 Numbers: dark full-screen graphic, hard cuts, result visible ON its result_word and held for at least
 12 frames after the end of that word. Pick only supported facts or explicitly hypothetical arithmetic. Use rate
@@ -282,10 +282,28 @@ class ReferenceEdit:
         focus = self.settings.get("montage_slug") == "focus"
         instruction = DIRECTION
         if focus:
-            instruction += """ For this style, a narrated sequence may have zero presenter windows.
-Choose detail_style from project directions. Use intent on stills and give exact additional image
+            payload["editorial_context"] = {
+                **EDITORIAL_CONTEXT,
+                "default_screen_time_percent": {
+                    "presenter": 30,
+                    "photo": 64,
+                    "chart": 0,
+                    "insert": 6,
+                },
+                "reference_examples": [
+                    "Michelin, 757 frames at 30 fps: four presenter windows (227 frames), seven photographic/cutaway windows (481 frames), calendar (49 frames)."
+                ],
+                "editorial_rule": "Keep the measured Michelin mix. Split the six graphic percentage points between chart and insert according to the evidence.",
+            }
+            instruction += """ Build the same presenter-led reel as Michelin: preserve the approved
+character, four face windows, photographic evidence, and project photo search. Budget standalone
+artwork under insert. First plan the cuts and source photos, then direct movement inside these windows.
+Choose detail_style from project directions, using caption_face=project for Michelin typography. Use intent on stills and give exact additional image
 IDs in references for a second state or registered foreground and clean plate. The photo editor
 sets motion geometry after opening the originals. For diagrams supplied as artwork set artwork=true.
+On an incoming photo/video after another cutaway you may set visual.transition with kind
+swipe (left to right), zoom_in, zoom_out, wipe (bottom to top), or dissolve, and frames (2–30,
+typically 10). Finish before or on its result word. Keep a straight cut when it reads better.
 Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""
         for attempt in range(3):
             try:
