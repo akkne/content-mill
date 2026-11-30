@@ -1,5 +1,6 @@
-"""Build the five catalog previews from replaceable photographs at 30 fps."""
+"""Render the published motion presets on real photos at 30 fps."""
 
+import argparse
 import json
 import subprocess
 from pathlib import Path
@@ -11,18 +12,20 @@ from app.infrastructure.editing.transitions import compose
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--posters", type=Path, help="Write gallery WebP covers here")
+    posters = parser.parse_args().posters
+    if posters:
+        posters.mkdir(parents=True, exist_ok=True)
     folder = Path(__file__).parent
+    size = (540, 960)
     photos = []
     for filename in ("rocket.jpg", "hubble.jpg"):
         with Image.open(folder / filename) as source:
-            canvas = Image.new("RGB", (360, 640), "#111315")
-            picture = ImageOps.fit(
-                source.convert("RGB"), (324, 400), centering=(0.53, 0.5)
-            )
-            canvas.paste(picture, (18, 120))
-            photos.append(canvas)
-    for entry in json.loads((folder / "catalog.json").read_text()):
-        transition = Transition(kind=entry["slug"], frames=entry["frames"])
+            photos.append(ImageOps.fit(source.convert("RGB"), size))
+    release = folder / "v2"
+    for entry in json.loads((release / "catalog.json").read_text()):
+        transition = Transition(kind=entry["slug"], version=2, frames=entry["frames"])
         args = [
             "ffmpeg",
             "-v",
@@ -33,7 +36,7 @@ def main():
             "-pix_fmt",
             "rgb24",
             "-s",
-            "360x640",
+            "540x960",
             "-r",
             "30",
             "-i",
@@ -47,12 +50,21 @@ def main():
             "yuv420p",
             "-movflags",
             "+faststart",
-            str(folder / (transition.kind + ".mp4")),
+            str(release / (transition.kind + ".mp4")),
         ]
         with subprocess.Popen(args, stdin=subprocess.PIPE) as process:
-            for i in range(22 + transition.frames + 30):
-                local = max(0, i - 22)
-                process.stdin.write(compose(*photos, transition, local).tobytes())
+            for first, second in (photos, photos[::-1]):
+                for _ in range(15):
+                    process.stdin.write(first.tobytes())
+                for frame in range(transition.frames):
+                    image = compose(first, second, transition, frame)
+                    process.stdin.write(image.tobytes())
+                    if (
+                        posters
+                        and first is photos[0]
+                        and frame == transition.frames // 2
+                    ):
+                        image.save(posters / f"{transition.kind}-v2.webp", quality=88)
             process.stdin.close()
             if process.wait():
                 raise RuntimeError(f"Could not render {transition.kind}")

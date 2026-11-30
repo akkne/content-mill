@@ -6,12 +6,13 @@ from app.infrastructure.editing.transitions import EFFECTS, compose
 from PIL import Image, ImageDraw
 
 
+@pytest.mark.parametrize("version", [1, 2])
 @pytest.mark.parametrize("kind", EFFECTS)
-def test_transition_substitutes_real_frames_and_keeps_endpoints(kind):
+def test_transition_substitutes_real_frames_and_keeps_endpoints(kind, version):
     before = Image.new("RGB", (72, 128), "red")
     after = Image.new("RGB", before.size, "blue")
     ImageDraw.Draw(after).rectangle((10, 20, 40, 50), fill="yellow")
-    transition = Transition(kind=kind, frames=11)
+    transition = Transition(kind=kind, frames=11, version=version)
     assert compose(before, after, transition, 0).tobytes() == before.tobytes()
     assert compose(before, after, transition, 10).tobytes() == after.tobytes()
     middle = compose(before, after, transition, 5)
