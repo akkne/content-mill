@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.domain.knowledge import DocumentVersion, KnowledgeNode, MediaUpload
 from app.infrastructure.database.models import (
     DocumentVersionModel,
+    EditingCatalogModel,
     KnowledgeNodeModel,
     MediaUploadModel,
     ProjectModel,
@@ -36,6 +37,7 @@ def as_node(model: KnowledgeNodeModel) -> KnowledgeNode:
         model.voice_preview_url,
         model.library_voice_id,
         model.library_avatar_id,
+        model.english_name,
     )
 
 
@@ -55,6 +57,22 @@ def as_version(model: DocumentVersionModel) -> DocumentVersion:
 class SqlAlchemyKnowledgeRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def montage_titles(self, slug: str) -> tuple[str, str]:
+        row = self.session.execute(
+            select(EditingCatalogModel.name, EditingCatalogModel.english).where(
+                EditingCatalogModel.kind == "montage", EditingCatalogModel.slug == slug
+            )
+        ).one()
+        return row.name, row.english
+
+    def preset_english(self, code: str) -> str | None:
+        return self.session.scalar(
+            select(EditingCatalogModel.english).where(
+                EditingCatalogModel.kind == "animation",
+                EditingCatalogModel.source["code"].astext == code,
+            )
+        )
 
     def owns_project(self, project_id: UUID, owner_id: UUID) -> bool:
         return (
@@ -94,6 +112,7 @@ class SqlAlchemyKnowledgeRepository:
         kind: str,
         name: str,
         folder_role: str | None = None,
+        english_name: str | None = None,
     ) -> KnowledgeNode:
         model = KnowledgeNodeModel(
             project_id=project_id,
@@ -101,6 +120,7 @@ class SqlAlchemyKnowledgeRepository:
             kind=kind,
             name=name,
             folder_role=folder_role,
+            english_name=english_name,
         )
         self.session.add(model)
         self.session.flush()
@@ -230,6 +250,7 @@ class SqlAlchemyKnowledgeRepository:
                 KnowledgeNodeModel.archived_at.is_(None),
                 or_(
                     KnowledgeNodeModel.name.icontains(query, autoescape=True),
+                    KnowledgeNodeModel.english_name.icontains(query, autoescape=True),
                     DocumentVersionModel.search_text.icontains(query, autoescape=True),
                 ),
             )

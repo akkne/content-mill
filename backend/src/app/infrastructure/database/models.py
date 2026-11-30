@@ -2,7 +2,16 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, Text, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    Numeric,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -140,7 +149,20 @@ class LibraryVoiceModel(Base):
     voice_preview_url: Mapped[str | None] = mapped_column(Text)
 
 
+class EditingCatalogModel(Base):
+    __tablename__ = "editing_catalog"
+
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    slug: Mapped[str] = mapped_column(String(80), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160))
+    english: Mapped[str] = mapped_column(String(160))
+    source: Mapped[dict | None] = mapped_column(JSONB)
+    preview: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+
+
 class KnowledgeNodeModel(Base):
+    english_name: Mapped[str | None] = mapped_column(String(160))
+
     __tablename__ = "knowledge_nodes"
     __table_args__ = (
         Index("knowledge_nodes_project_parent_idx", "project_id", "parent_id"),

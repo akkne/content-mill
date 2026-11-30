@@ -2493,3 +2493,71 @@ def test_animation_library_versions_and_order_scope(login, video_model, monkeypa
             path + "/style", json={"style": style, "enabled": False}
         ).raise_for_status()
         assert client.get(base + "/animations").json()["items"][0]["styles"] == []
+
+
+def test_generated_animation_titles_and_per_attempt_expenses(login, monkeypatch):
+    from app.container import animation_library
+    from app.infrastructure.database.models import ExpenseModel
+    from app.infrastructure.providers.text.astra_script import AstraCli
+
+    service = animation_library()
+    service.model = AstraCli("test")
+    monkeypatch.setattr(service, "render", lambda *args: (b"preview", None))
+    app.dependency_overrides[animation_library] = lambda: service
+    try:
+        owner, other = login(), login()
+        with TestClient(app, headers=owner) as client:
+            who = UUID(client.get("/api/v1/me").json()["id"])
+            project = client.post(
+                "/api/v1/projects", json={"name": "Templates"}
+            ).json()["id"]
+            base = f"/api/v1/projects/{project}/animations"
+            sample = client.get("/api/v1/animations").json()[0]
+            sample.update(name="Кольцо прогресса", english="Progress Ring")
+            replies = iter([{**sample, "english": ""}, sample])
+
+            def generate(command, payload, folder, env, **kwargs):
+                (folder / "result.txt").write_text(json.dumps(next(replies)))
+                return json.dumps(
+                    {
+                        "type": "turn.completed",
+                        "usage": {"input_tokens": 1000, "output_tokens": 200},
+                    }
+                )
+
+            monkeypatch.setattr(
+                "app.infrastructure.providers.text.codex_script.run_cli", generate
+            )
+            brief = {"prompt": "Плавно заполни кольцо и покажи долю выполненного плана"}
+            assert (
+                client.post(base + "/generate", json=brief, headers=other).status_code
+                == 404
+            )
+            draft = client.post(base + "/generate", json=brief)
+            draft.raise_for_status()
+            generated = draft.json()
+            assert (generated["name"], generated["english"]) == (
+                "Кольцо прогресса",
+                "Progress Ring",
+            )
+            saved = client.post(base, json=generated)
+            saved.raise_for_status()
+            detail = client.get(base + "/" + saved.json()["id"]).json()
+            assert (
+                detail["english"] == generated["english"]
+                and detail["name"] == generated["name"]
+            )
+            with session_factory()() as session:
+                charges = session.scalars(
+                    select(ExpenseModel).where(ExpenseModel.project_id == UUID(project))
+                ).all()
+                assert len(charges) == 2
+                assert all(
+                    c.owner_id == who
+                    and c.activity == "animation"
+                    and c.amount > 0
+                    and c.usage["output_tokens"] == 200
+                    for c in charges
+                )
+    finally:
+        app.dependency_overrides.pop(animation_library, None)

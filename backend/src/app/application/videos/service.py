@@ -117,6 +117,7 @@ def pin_montage(settings, nodes, library, repo, store):
     settings["montage_folder_id"] = str(folder.id)
     settings["animation_catalog"] = snapshot_animations(repo, store, nodes, folder.id)
     settings["montage_title"] = folder.name
+    settings["montage_english_title"] = folder.english_name
     settings["montage_prompts"] = [source_record(v) for v in latest.values()]
 
 
@@ -445,7 +446,8 @@ class VideoService:
                 "project": current.name,
                 "options": OPTIONS,
                 "montages": [
-                    {"id": n.id, "name": n.name} for n in style_folders(nodes)
+                    {"id": n.id, "name": n.name, "english": n.english_name}
+                    for n in style_folders(nodes)
                 ],
                 "defaults": {
                     "duration": current.video_duration,

@@ -13,6 +13,7 @@ export type KnowledgeNode = {
   catalog_languages: string[] | null;
   voice_preview_url: string | null;
   voice_language: string | null;
+  english_name?: string | null;
   folder_role: string | null;
   description: string | null;
   elevenlabs_voice_id: string | null;

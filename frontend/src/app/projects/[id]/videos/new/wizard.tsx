@@ -41,6 +41,7 @@ export function Wizard({
     language: t("Язык", "Language"),
   };
   const [montage, setMontage] = useState(data.montages.find(m => m.id === initialMontage)?.id ?? data.montages[0]?.id ?? "");
+  const selectedStyle = data.montages.find(m => m.id === montage);
   const [cast,setCast] = useState<CastRow[]>([]);
   const [uploadedSources, setUploadedSources] = useState<VideoOptions["sources"]>([]);
   const savedIds = new Set(data.sources.map(source => source.id));
@@ -175,7 +176,7 @@ export function Wizard({
                 {data.montages.length > 0 && <label className={fieldLabel}>
                   {t("Шаблон монтажа", "Editing template")}
                   <select name="montage_folder_id" className={field} value={montage} onChange={event => setMontage(event.target.value)}>
-                    {data.montages.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    {data.montages.map(m => <option key={m.id} value={m.id}>{t(m.name,m.english ?? m.name)}</option>)}
                   </select>
                 </label>}
                 {!data.montages.length && <p className="text-sm text-muted">{t("При первом заказе в проект добавится шаблон «Братья Мишлен».", "Your first order adds the Michelin brothers template to this project.")}</p>}
@@ -329,7 +330,7 @@ export function Wizard({
             <div className="grid gap-3">
               <h2 className="font-bold">{t("Проверка перед запуском", "Review before launch")}</h2>
               {[
-                ...(montage ? [[t("Шаблон монтажа", "Editing template"), data.montages.find(m => m.id === montage)?.name ?? ""]] : []),
+                ...(montage ? [[t("Шаблон монтажа", "Editing template"), selectedStyle ? t(selectedStyle.name, selectedStyle.english ?? selectedStyle.name) : ""]] : []),
                 [t("Идея", "Idea"), title],
                 [t("Товар", "Product"), review?.get("product") || t("Не выбран", "None selected")],
                 [

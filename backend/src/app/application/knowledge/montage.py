@@ -42,9 +42,17 @@ def install_template(project, template, repo, store, cleanup):
         raise NodeConflict
     if not root:
         root = repo.create(project, None, "folder", "Монтаж", "montage")
-    if (root.id, template.title.casefold()) in children:
+    title, english = repo.montage_titles(template.slug)
+    if (root.id, title.casefold()) in children:
         raise NodeConflict
-    folder = repo.create(project, root.id, "folder", template.title, role)
+    folder = repo.create(
+        project,
+        root.id,
+        "folder",
+        title,
+        role,
+        english_name=english,
+    )
     legacy = children.get((None, "промпты"))
     moved = set()
     old_stages = {}

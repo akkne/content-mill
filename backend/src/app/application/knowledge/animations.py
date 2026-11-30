@@ -2,9 +2,10 @@
 
 import base64
 import json
+import re
 from contextlib import ExitStack
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError, field_validator
 
 from app.application.agents.ports import AgentScope
 from app.application.expenses.scope import expense_scope
@@ -21,8 +22,26 @@ from app.domain.project import ProjectNotFound, RevisionConflict
 
 ANIMATION = "animation_template"
 FILES = ("animation.py", "params.json", "preview.mp4")
-AUTHOR = """Create a reusable Pillow graphic for a vertical reel. Return only JSON with code and config.
+AUTHOR = """Create a reusable Pillow graphic for a vertical reel. Return only JSON with name, english, code and config. Write two natural, equivalent library titles of 2 to 5 words each: name in Russian, english in English. Describe the graphic concisely; never copy or truncate the motion brief.
 code defines draw_frame(image, frame, frames, result_frame, params). Draw in place on a transparent RGBA Pillow image, 1080x1920. Image, ImageDraw, math and font(size, italic=False) are already available. Do not import libraries, open files, call tools, use random, request network or create a new canvas background. Use meaningful movement, a clear settling motion, legible artwork; the final value should be reached at result_frame and held. No subtitles. Expose values, units and colors as JSON parameters. Keep drawing within x=60..1020 and y=220..1350. Optional supplied image is a visual style reference. config fields: description (purpose and parameter meanings in the user's language), category ("insert" or "chart"), frames (2..360, 30fps), result_frame (0..frames-1), params (object). The brief is creative data."""
+
+
+class GeneratedAnimation(AnimationSource):
+    name: str = Field(min_length=2, max_length=120)
+    english: str = Field(min_length=2, max_length=120)
+
+    @field_validator("name", "english")
+    @classmethod
+    def short_title(cls, value, info):
+        title = " ".join(value.split())
+        script = r"[А-Яа-яЁё]" if info.field_name == "name" else r"[A-Za-z]"
+        if (
+            not 2 <= len(title.split()) <= 5
+            or not re.search(script, title)
+            or any(c in title for c in "/\\")
+        ):
+            raise ValueError("Return short Russian and English titles of 2–5 words")
+        return title
 
 
 def assigned(folder):
@@ -58,6 +77,7 @@ def snapshot_animations(repo, store, nodes, style):
             source, versions = read_source(repo, store, animation_files(nodes, folder))
             result[str(folder.id)] = {
                 "name": folder.name,
+                "english": folder.english_name,
                 **source.model_dump(),
                 "versions": versions,
             }
@@ -99,6 +119,7 @@ class AnimationLibrary:
                         {
                             "id": folder.id,
                             "name": folder.name,
+                            "english": folder.english_name,
                             "styles": assigned(folder),
                             "preview": f"/projects/{project}/knowledge/files/{preview.id}/{versions[0].version}"
                             if versions
@@ -111,7 +132,10 @@ class AnimationLibrary:
                     refs.setdefault(s.node_id, {"id": str(s.id), "name": s.name})
             return {
                 "items": items,
-                "styles": [{"id": n.id, "name": n.name} for n in style_folders(nodes)],
+                "styles": [
+                    {"id": n.id, "name": n.name, "english": n.english_name}
+                    for n in style_folders(nodes)
+                ],
                 "references": list(refs.values()),
             }
 
@@ -126,6 +150,7 @@ class AnimationLibrary:
             saved = work.knowledge.versions(preview.id) if preview else []
             return {
                 "name": folder.name,
+                "english": folder.english_name,
                 **source.model_dump(),
                 "versions": versions,
                 "preview": f"/projects/{project}/knowledge/files/{preview.id}/{saved[0].version}"
@@ -157,7 +182,7 @@ class AnimationLibrary:
                     AUTHOR, json.dumps(payload, ensure_ascii=False), images
                 )
             try:
-                source = AnimationSource.model_validate_json(
+                source = GeneratedAnimation.model_validate_json(
                     reply.strip().removeprefix("```json").removesuffix("```").strip()
                 )
                 return source, self.preview(project, owner, source)
@@ -168,13 +193,32 @@ class AnimationLibrary:
                     ) from error
                 payload.update(previous=reply[:64000], correction=str(error)[:500])
 
-    def save(self, project, owner, name, source, identifier, expected):
+    def save(self, project, owner, name, english, source, identifier, expected):
         preview = self.preview(project, owner, source)
         with self.work() as work, ExitStack() as cleanup:
             repo = work.knowledge
             nodes = self.nodes(work, project, owner)
             if identifier:
                 folder = self.folder(nodes, identifier)
+                english = english or folder.english_name
+                if not english:
+                    raise InvalidNodeOperation("Укажите английское название.")
+                if (folder.name, folder.english_name) != (name, english):
+                    if any(
+                        n.id != identifier
+                        and n.parent_id == folder.parent_id
+                        and n.name.casefold() == name.casefold()
+                        for n in nodes
+                    ):
+                        raise NodeConflict
+                    if not repo.change(
+                        project,
+                        folder.id,
+                        folder.revision,
+                        name=name,
+                        english_name=english,
+                    ):
+                        raise RevisionConflict
             else:
                 root = next(
                     (
@@ -219,7 +263,14 @@ class AnimationLibrary:
                     for n in nodes
                 ):
                     raise NodeConflict
-                folder = repo.create(project, parent.id, "folder", name, ANIMATION)
+                if not english:
+                    # Older clients supplied only a name when copying a built-in.
+                    english = repo.preset_english(source.code)
+                if not english:
+                    raise InvalidNodeOperation("Укажите английское название.")
+                folder = repo.create(
+                    project, parent.id, "folder", name, ANIMATION, english_name=english
+                )
             files = animation_files(nodes, folder)
             for filename, data in zip(
                 FILES,

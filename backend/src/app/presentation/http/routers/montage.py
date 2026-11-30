@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from app.application.knowledge.montage import style_folders
 from app.domain.knowledge import DocumentStorageError, NodeConflict
 from app.domain.project import RevisionConflict
+from app.infrastructure.database.repositories.editing_catalog import catalog_entries
 from app.infrastructure.starter_prompts.templates import TEMPLATES
 from app.presentation.http.dependencies import CurrentUser, KnowledgeServiceDependency
 from app.presentation.http.errors import translate
@@ -25,15 +26,16 @@ def catalog(user: CurrentUser):
     return [
         {
             "slug": t.slug,
-            "title": t.title,
-            "english_title": t.english_title,
+            "title": row["name"],
+            "english_title": row["english"],
             "description": t.description,
             "english_description": t.english_description,
             "documents": [
                 {"name": e.name, "text": e.content.decode()} for e in t.documents()
             ],
         }
-        for t in TEMPLATES.values()
+        for row in catalog_entries("montage")
+        for t in [get_template(row["slug"])]
     ]
 
 
@@ -58,6 +60,11 @@ def install(
 @router.get("/projects/{project_id}/montage")
 def installed(project_id: UUID, user: CurrentUser, service: KnowledgeServiceDependency):
     return [
-        {"id": n.id, "slug": n.folder_role.removeprefix("style:")}
+        {
+            "id": n.id,
+            "name": n.name,
+            "english": n.english_name,
+            "slug": n.folder_role.removeprefix("style:"),
+        }
         for n in style_folders(service.list_nodes(project_id, user.id))
     ]
