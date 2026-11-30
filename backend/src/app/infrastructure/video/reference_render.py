@@ -228,9 +228,15 @@ def render_files(
                     count = scene.end_frame - scene.start_frame
                     visual = scene.visual
                     kind = visual.kind
-                    light = kind in ("age", "reveal")
+                    layer_file = images.get(f"animation-layer-{idx}")
+                    light = kind == "reveal" or (kind == "age" and not layer_file)
                     params = {**visual.model_dump(), "accent": plan.accent}
                     with ExitStack() as stack:
+                        graphic = None
+                        if layer_file:
+                            graphic = stack.enter_context(
+                                av.open(str(layer_file), format="mov")
+                            ).decode(video=0)
                         moving = None
                         if kind in {"photo", "reveal"} and visual.media_type == "video":
                             container = stack.enter_context(
@@ -316,7 +322,23 @@ def render_files(
                                 "RGB", SIZE, g.PAPER if light else "#070808"
                             )
                             draw = ImageDraw.Draw(frame)
-                            if decoder:
+                            if graphic is not None:
+                                sample = next(graphic, None)
+                                if sample is None:
+                                    raise ValueError("Animation ends before its scene")
+                                pix = sample.reformat(format="rgba")
+                                plane = pix.planes[0]
+                                rgba = Image.frombytes(
+                                    "RGBA",
+                                    (pix.width, pix.height),
+                                    bytes(plane),
+                                    "raw",
+                                    "RGBA",
+                                    plane.line_size,
+                                    1,
+                                )
+                                frame.paste(rgba, mask=rgba.getchannel("A"))
+                            elif decoder:
                                 raw = decoder.stdout.read(1080 * 1920 * 3)
                                 if len(raw) != 1080 * 1920 * 3:
                                     raise ValueError("Presenter ends before its window")
@@ -664,6 +686,56 @@ class ReferenceMedia:
             out = BytesIO()
             im.save(out, format="PNG")
             return out.getvalue()
+
+    def animation_files(self, scene, catalog, accent, language):
+        from app.infrastructure.animations.presets import preset_source
+        from app.infrastructure.animations.renderer import WORKER, render_animation
+
+        visual = scene.visual
+        versions = {}
+        if visual.kind == "animation":
+            selected = catalog[visual.template_id]
+            code = selected["code"]
+            params = visual.parameters(selected["config"]["params"])
+            versions = selected["versions"]
+            title = selected["name"]
+        else:
+            builtin = preset_source(visual.kind)
+            code = builtin.code
+            params = {
+                **visual.model_dump(exclude={"kind"}),
+                "accent": accent,
+                "language": language,
+            }
+            title = visual.kind
+        frames = scene.end_frame - scene.start_frame
+        result = scene.result_frame - scene.start_frame
+        preview, layer = render_animation(code, params, frames, result, layer=True)
+        metadata = {
+            "name": title,
+            "fps": 30,
+            "width": 1080,
+            "height": 1920,
+            "start_frame": scene.start_frame,
+            "end_frame": scene.end_frame,
+            "frames": frames,
+            "result_frame": result,
+            "params": params,
+            "versions": versions,
+            "source_sha256": hashlib.sha256(code.encode()).hexdigest(),
+        }
+        return [
+            ("animation.py", "document", "plain", code.encode()),
+            (
+                "params.json",
+                "document",
+                "plain",
+                json.dumps(metadata, ensure_ascii=False, indent=2).encode(),
+            ),
+            ("frame_worker.py", "document", "plain", WORKER.read_bytes()),
+            ("preview.mp4", "video", "video/mp4", preview),
+            ("layer.mov", "file", "video/quicktime", layer),
+        ]
 
     def render(self, plan, audio, images, faces, draft):
         with TemporaryDirectory(prefix="cm-reference-") as tmp:

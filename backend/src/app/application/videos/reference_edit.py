@@ -22,6 +22,7 @@ from app.application.videos.production import (
 from app.application.videos.reel_media import Word
 from app.application.videos.reference_plan import (
     Card,
+    LibraryGraphic,
     ReferencePlan,
     build_plan,
 )
@@ -51,11 +52,12 @@ class ReferenceRenderer(Protocol):
         faces: dict[str, tuple[bytes, int]],
         draft: bool,
     ) -> tuple[bytes, dict]: ...
+    def animation_files(self, scene, catalog, accent, language): ...
     def preview(self, film: bytes) -> bytes: ...
 
 
 DIRECTION = """Edit the approved recording using the indexed words as the clock, first word index 0.
-For profile edit use one workflow: select numerical graphics for verified quantities, and a photo card or reveal for an object or place. Use actual word indices. The source photograph is chosen on the approved timeline. No external animation or style references. For a comparison use real values, clearly labelled axes and time periods.
+For profile edit use one workflow: select numerical graphics for verified quantities, and a photo card or reveal for an object or place. Use actual word indices. The source photograph is chosen on the approved timeline. For a graphic first check animation_catalog. If an attached template illustrates the beat, select kind animation, use its exact template_id and category, and put grounded parameter overrides in params_json as a JSON object string. The result_word anchors the motion. Use the native visual formats when appropriate. For a comparison use real values, clearly labelled axes and time periods.
 Return a single JSON object matching schema. For every scene write a self-contained direction for its executor: subject and framing, first visible state, movement or crop, cue and final hold. State what the viewer learns. Use actual parameters in visual. A scene starts on start_word plus offset_frames (30 fps), ends on the next scene.
 Choose four separate presenter windows: opening action, two turns, last words. Budget the entire recording in frames using editorial_context. Start from 25/50/10/15, adapt to the niche and evidence, and explain your choice in mix_reason. target_percent must total 100. Match each target within five percentage points. Count each reveal only as photo. The first cut usually falls
 within 1–1.5 seconds. Let evidence develop over successive scenes. Allow one long stretch off face.
@@ -257,6 +259,11 @@ class ReferenceEdit:
                     }
                     and s["format"] in {"plain", "markdown"}
                 ]
+        catalog = self.settings.get("animation_catalog", {})
+        payload["animation_catalog"] = [
+            {"template_id": key, "name": item["name"], **item["config"]}
+            for key, item in catalog.items()
+        ]
         payload["project_directions"] = {
             s["name"]: self.asset(s["id"]).decode() for s in directions
         }
@@ -276,6 +283,14 @@ class ReferenceEdit:
                 )
                 for scene in plan.scenes:
                     visual = scene.visual
+                    if isinstance(visual, LibraryGraphic):
+                        if visual.template_id not in catalog:
+                            raise ValueError(
+                                "Choose an animation from animation_catalog"
+                            )
+                        config = catalog[visual.template_id]["config"]
+                        visual.category = config["category"]
+                        visual.parameters(config["params"])
                     if isinstance(visual, Card):
                         spoken = " ".join(
                             words[i].text for i in scene.source_word_ids
@@ -467,6 +482,22 @@ class ReferenceEdit:
             for s in plan.scenes
             if s.visual.kind in {"photo", "reveal"}
         }
+        for index, scene in enumerate(plan.scenes):
+            if scene.visual.kind in {"face", "photo", "reveal"}:
+                continue
+            prefix = f"Анимации/{index + 1:02d}-{scene.visual.kind}/"
+            layer = prefix + "layer.mov"
+            if layer not in self.state.get("files", {}):
+                files = self.job.reference_renderer.animation_files(
+                    scene,
+                    self.settings.get("animation_catalog", {}),
+                    plan.accent,
+                    plan.language,
+                )
+                return [
+                    (prefix + name, kind, fmt, body) for name, kind, fmt, body in files
+                ], 0
+            images[f"animation-layer-{index}"] = self.read(layer)
         if photo := self.state.get("office", {}).get("photo"):
             images["presenter-office"] = self.asset(photo)
         faces = {}
@@ -546,6 +577,10 @@ class ReferenceEdit:
                         for name in self.state["files"]
                         if name in {"photo-credits.txt", "storyboard.json"}
                         or name.endswith((".photo.json", "-trial.jpg"))
+                        or (
+                            name.startswith("Анимации/")
+                            and not name.endswith("/layer.mov")
+                        )
                     },
                 ),
             ),

@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from app.application.agents.ports import AgentScope
 from app.application.expenses.scope import expense_scope
+from app.application.knowledge.animations import snapshot_animations
 from app.application.knowledge.montage import (
     WORKS_ROLE,
     install_template,
@@ -89,7 +90,7 @@ def edit_materials(nodes, library, selected):
     )
 
 
-def pin_montage(settings, nodes, library):
+def pin_montage(settings, nodes, library, repo, store):
     folders = style_folders(nodes)
     selected = settings.get("montage_folder_id")
     if selected is None and len(folders) == 1:
@@ -114,11 +115,12 @@ def pin_montage(settings, nodes, library):
         ):
             latest[version.node_id] = version
     settings["montage_folder_id"] = str(folder.id)
+    settings["animation_catalog"] = snapshot_animations(repo, store, nodes, folder.id)
     settings["montage_title"] = folder.name
     settings["montage_prompts"] = [source_record(v) for v in latest.values()]
 
 
-def prepare_draft(work, video):
+def prepare_draft(work, video, store):
     project = video.project_id
     video.settings.update(
         edit_profile="edit", post_lipsync=True, editing_style=REEL_EDIT_STYLE
@@ -137,7 +139,7 @@ def prepare_draft(work, video):
         project, [UUID(s["id"]) for s in video.settings.get("sources", [])]
     )
     library = work.videos.sources(project)
-    pin_montage(video.settings, nodes, library)
+    pin_montage(video.settings, nodes, library, work.knowledge, store)
     video.settings["sources"] = [
         source_record(s) for s in edit_materials(nodes, library, selected)
     ]
@@ -263,7 +265,7 @@ class VideoService:
                 self.ensure_order_template(work, project, owner, settings, cleanup)
             nodes = work.knowledge.list(project)
             library = work.videos.sources(project)
-            pin_montage(settings, nodes, library)
+            pin_montage(settings, nodes, library, work.knowledge, self.store)
             materials = edit_materials(nodes, library, materials)
             speaker = settings.get("speaker_source_id")
             if speaker:
@@ -541,7 +543,7 @@ class VideoService:
                         self.ensure_order_template(
                             work, project, owner, video.settings, cleanup
                         )
-                        prepare_draft(work, video)
+                        prepare_draft(work, video, self.store)
                         if value.startswith("{"):
                             try:
                                 selection = json.loads(value)
@@ -659,7 +661,7 @@ class VideoService:
                     video.status = "draft"
                     video.settings.pop("production", None)
                     video.settings.pop("publication", None)
-                    prepare_draft(work, video)
+                    prepare_draft(work, video, self.store)
                 elif action in ("publish", "schedule") and video.status in (
                     "ready",
                     "planned",

@@ -7,6 +7,7 @@ from app.container import model_health
 from app.presentation.http.dependencies import CurrentUser
 from app.presentation.http.routers.admin import router as admin_router
 from app.presentation.http.routers.agent_tokens import router as agent_tokens_router
+from app.presentation.http.routers.animations import router as animations_router
 from app.presentation.http.routers.auth import router as auth_router
 from app.presentation.http.routers.avatars import router as avatars_router
 from app.presentation.http.routers.expenses import router as expenses_router
@@ -21,6 +22,7 @@ from app.presentation.http.routers.videos import router as videos_router
 from app.presentation.http.routers.voices import router as voices_router
 
 router = APIRouter()
+router.include_router(animations_router)
 router.include_router(montage_router)
 router.include_router(motion_router)
 router.include_router(admin_router)

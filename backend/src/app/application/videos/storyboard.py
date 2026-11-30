@@ -75,7 +75,11 @@ def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
     frames = dict.fromkeys(DEFAULT_MIX, 0)
     tasks = []
     for i, scene in enumerate(plan.scenes):
-        category = FORMAT[scene.visual.kind]
+        category = (
+            scene.visual.category
+            if scene.visual.kind == "animation"
+            else FORMAT[scene.visual.kind]
+        )
         frames[category] += scene.end_frame - scene.start_frame
         tasks.append(
             {

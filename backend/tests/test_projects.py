@@ -2012,6 +2012,9 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
     worker.speech = Mock()
     worker.lipsync = Mock()
     worker.reference_renderer = Mock()
+    worker.reference_renderer.animation_files.return_value = [
+        ("layer.mov", "file", "video/quicktime", b"layer")
+    ]
     worker.reference_renderer.portrait.return_value = b"normalized image"
     worker.reference_renderer.render.return_value = (b"rendered", {})
     worker.reference_renderer.preview.return_value = b"preview"
@@ -2441,3 +2444,52 @@ def test_crm_user_project_library_boundaries(login):
             ).status_code
             == 404
         )
+
+
+def test_animation_library_versions_and_order_scope(login, video_model, monkeypatch):
+    from app.infrastructure.animations.presets import preset_source
+
+    monkeypatch.setattr(
+        "app.infrastructure.animations.renderer.render_animation",
+        lambda *args, **kwargs: (b"sample", b"layer"),
+    )
+    with TestClient(app, headers=login()) as client:
+        project = client.post("/api/v1/projects", json={"name": "Анимации"}).json()[
+            "id"
+        ]
+        base = f"/api/v1/projects/{project}"
+        second = client.post("/api/v1/projects", json={"name": "Другой проект"}).json()[
+            "id"
+        ]
+        style = client.post(base + "/montage/michelin").json()["id"]
+        source = {"name": "Календарь", **preset_source("calendar").model_dump()}
+        saved = client.post(base + "/animations", json=source)
+        saved.raise_for_status()
+        identifier = saved.json()["id"]
+        path = base + "/animations/" + identifier
+        before = client.get(path).json()
+        assert before["code"] == source["code"]
+        assert (
+            client.get(f"/api/v1/projects/{second}/animations/{identifier}").status_code
+            == 404
+        )
+        client.put(
+            path + "/style", json={"style": style, "enabled": True}
+        ).raise_for_status()
+        video = client.post(
+            base + "/videos",
+            json={"title": "Первый выпуск", "montage_folder_id": style},
+        )
+        video.raise_for_status()
+        snapshot = video.json()["settings"]["animation_catalog"][identifier]
+        assert snapshot["versions"] == before["versions"]
+        source["config"]["params"]["last"] = 13
+        edited = {**source, "identifier": identifier, "versions": before["versions"]}
+        client.post(base + "/animations", json=edited).raise_for_status()
+        assert client.post(base + "/animations", json=edited).status_code == 409
+        assert client.get(path).json()["config"]["params"]["last"] == 13
+        assert snapshot["config"]["params"]["last"] == 27
+        client.put(
+            path + "/style", json={"style": style, "enabled": False}
+        ).raise_for_status()
+        assert client.get(base + "/animations").json()["items"][0]["styles"] == []
