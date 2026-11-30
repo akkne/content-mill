@@ -158,6 +158,17 @@
     "Card": {
       "additionalProperties": false,
       "properties": {
+        "transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "kind": {
           "enum": [
             "photo",
@@ -427,6 +438,7 @@
         "caption_face": {
           "default": "sans",
           "enum": [
+            "project",
             "sans",
             "serif_italic"
           ],
@@ -640,14 +652,12 @@
       "additionalProperties": false,
       "properties": {
         "presenter": {
-          "maximum": 30,
-          "minimum": 0,
+          "const": 30,
           "title": "Presenter",
           "type": "integer"
         },
         "photo": {
-          "maximum": 100,
-          "minimum": 0,
+          "const": 64,
           "title": "Photo",
           "type": "integer"
         },
@@ -1198,6 +1208,40 @@
       "title": "Trace",
       "type": "object"
     },
+    "Transition": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "swipe",
+            "zoom_in",
+            "zoom_out",
+            "wipe",
+            "dissolve"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "frames": {
+          "default": 10,
+          "maximum": 30,
+          "minimum": 2,
+          "title": "Frames",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Transition",
+      "type": "object"
+    },
     "Zoom": {
       "additionalProperties": false,
       "properties": {
@@ -1232,7 +1276,7 @@
         "$ref": "#/$defs/DirectedScene"
       },
       "maxItems": 80,
-      "minItems": 1,
+      "minItems": 7,
       "title": "Scenes",
       "type": "array"
     },

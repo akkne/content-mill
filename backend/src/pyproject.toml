@@ -45,3 +45,5 @@ line-length = 88
 "app.infrastructure.video" = ["reference_fonts/*"]
 
 "app.infrastructure.animations" = ["samples/*.mp4"]
+
+"app.infrastructure.editing.transitions" = ["*.json", "*.jpg", "*.mp4"]

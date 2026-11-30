@@ -60,7 +60,14 @@ class PhotoSource(Data):
     evidence: str = Field(min_length=1, max_length=12000)
 
 
+class Transition(Data):
+    version: Literal[1] = 1
+    kind: Literal["swipe", "zoom_in", "zoom_out", "wipe", "dissolve"]
+    frames: int = Field(default=10, ge=2, le=30)
+
+
 class Card(Data):
+    transition: Transition | None = None
     kind: Literal["photo", "reveal"]
     asset: str = ""
     media_type: Literal["image", "video"] = "image"
@@ -196,7 +203,7 @@ class Scene(Decision):
 
 class ReferencePlan(Data):
     schema_version: Literal[1] = 1
-    template_version: Literal[1, 2] = 1
+    template_version: Literal[1, 2, 3] = 1
     detail_style: DetailStyle | None = None
     profile: Profile
     fps: Literal[30] = 30
@@ -267,7 +274,21 @@ class ReferencePlan(Data):
             for s in self.scenes
         ):
             raise ValueError("Choose an edit template that illustrates the script")
-        for scene in self.scenes:
+        for index, scene in enumerate(self.scenes):
+            if isinstance(scene.visual, Card) and scene.visual.transition:
+                if self.template_version != 3:
+                    raise ValueError(
+                        "Choose photographic transitions within the Focus style"
+                    )
+                end = scene.start_frame + scene.visual.transition.frames - 1
+                if not index or not isinstance(self.scenes[index - 1].visual, Card):
+                    raise ValueError(
+                        "A transition joins two adjacent photo or video cutaways"
+                    )
+                if end > scene.result_frame:
+                    raise ValueError(
+                        "Finish the transition by the incoming result word"
+                    )
             if not cursor == scene.start_frame <= scene.result_frame < scene.end_frame:
                 raise ValueError(
                     "Scenes must cover the timeline in whole consecutive frames"
@@ -323,7 +344,8 @@ class ReferencePlan(Data):
             cursor = scene.end_frame
         if cursor != self.frames or not self.scenes:
             raise ValueError("Cover the entire master")
-        if self.detail_style and not face_count:
+        if self.template_version == 2 and self.detail_style and not face_count:
+            # Archived voice-only effect studies predate presenter-led Focus orders.
             return self
         if face_count != 4 or not 0.18 <= face_frames / self.frames <= 0.30:
             raise ValueError(
@@ -408,7 +430,7 @@ def build_plan(
             )
         )
     return ReferencePlan(
-        template_version=2,
+        template_version=3 if detail_style else 2,
         detail_style=detail_style,
         accent=detail_style.accent if detail_style else "#E5FF51",
         profile=profile,

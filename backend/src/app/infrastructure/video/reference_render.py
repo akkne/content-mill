@@ -16,6 +16,7 @@ import av
 from PIL import Image, ImageDraw, ImageOps
 
 from app.application.videos.reference_plan import FPS, ReferencePlan
+from app.infrastructure.editing.transitions import compose as compose_transition
 from app.infrastructure.video import reference_graphics as g
 from app.infrastructure.video.asset_preview import check_size
 from app.infrastructure.video.detail_motion import DetailPicture
@@ -122,7 +123,7 @@ def caption_image(plan, group, active, portrait, light):
             face = g.font(
                 size,
                 style.caption_face == "serif_italic"
-                if style
+                if style and style.caption_face != "project"
                 else accent and plan.profile in {"numbers", "edit"},
             )
             w = math.ceil(face.getlength(word))
@@ -265,6 +266,11 @@ def render_files(
                     materials.append(
                         {
                             "scene": idx + 1,
+                            **(
+                                {"transition": visual.transition.model_dump()}
+                                if kind in {"photo", "reveal"} and visual.transition
+                                else {}
+                            ),
                             "material": material,
                             "frames": count,
                             **(
@@ -278,7 +284,13 @@ def render_files(
                             ),
                         }
                     )
-                    if plan.detail_style:
+                    detail_layout = plan.detail_style and (
+                        directed or plan.template_version == 2
+                    )
+                    transition = (
+                        visual.transition if kind in {"photo", "reveal"} else None
+                    )
+                    if detail_layout:
                         light = False
                     with ExitStack() as stack:
                         graphic = None
@@ -371,7 +383,7 @@ def render_files(
                                 "RGB",
                                 SIZE,
                                 plan.detail_style.background
-                                if plan.detail_style
+                                if detail_layout
                                 else g.PAPER
                                 if light
                                 else "#070808",
@@ -475,15 +487,20 @@ def render_files(
                                         / max(1, count - pivot - 1)
                                     )
                                 curves[kind](frame, draw, timing, params)
-                            if (
-                                (
+                            if transition and local < transition.frames:
+                                frame = compose_transition(
+                                    previous_picture, frame, transition, local
+                                )
+                            elif (
+                                not transition
+                                and (
                                     plan.profile == "story"
                                     or (
                                         plan.profile == "edit"
                                         and kind in {"photo", "reveal"}
                                     )
                                 )
-                                and not plan.detail_style
+                                and not detail_layout
                                 and previous_picture is not None
                                 and local < 6
                             ):
@@ -525,7 +542,7 @@ def render_files(
                                         round(visual.caption_height * 1920)
                                         if kind == "face"
                                         else FOCUS_CAPTION_Y
-                                        if plan.detail_style
+                                        if detail_layout
                                         else 1320,
                                     ),
                                     layer,

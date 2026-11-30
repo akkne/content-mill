@@ -30,8 +30,8 @@ def animation_entry(slug: str) -> dict:
         return {"name": row.name, "english": row.english, **row.source}
 
 
-def animation_preview(slug: str) -> bytes | None:
+def catalog_preview(kind: str, slug: str) -> bytes | None:
     with session_factory()() as session:
         return session.scalar(
-            select(Entry.preview).where(Entry.kind == "animation", Entry.slug == slug)
+            select(Entry.preview).where(Entry.kind == kind, Entry.slug == slug)
         )

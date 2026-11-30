@@ -52,6 +52,15 @@ class MontageTemplate:
         return path.read_bytes() if path.is_file() else None
 
 
+FOCUS_OVERLAYS = {
+    "05-scenes.md": "focus-scenes.md",
+    "06-assets.md": "focus-assets.md",
+    "07-motion.md": "focus-motion.md",
+    "08-edit.md": "focus-edit.md",
+    "09-review.md": "focus-review.md",
+}
+
+
 TEMPLATES = {
     template.slug: template
     for template in (
@@ -68,18 +77,12 @@ TEMPLATES = {
             "focus",
             "В фокусе",
             "In Focus",
-            "История через деталь. На примере печатной афиши камера находит улику на полях и показывает исправленный оттиск на слове рассказчика.",
-            "A story told through a detail. Find the registration marks on a poster proof and see the corrected print on the narrator’s cue.",
+            "Четыре выхода ИИ-ведущего, документальные фото и короткая графика в ритме «Братьев Мишлен». Камера ведёт взгляд к детали на слове ведущего.",
+            "Four AI presenter appearances, documentary photos and brief graphics follow the Michelin brothers edit. The camera lands on each detail as the presenter names it.",
             "focus.mp4",
-            (
-                ("Монтаж и субтитры", "Рабочая папка v2.md", "00-v2-workspace.md"),
-                ("Аватар", "Образ персонажа и одежда.md", "10-character-look.md"),
-                ("Раскадровка", "Персонажи и сцены.md", "focus-scenes.md"),
-                ("Медиаматериалы", "Подбор кадров.md", "focus-assets.md"),
-                ("Анимации", "Задание на движение.md", "focus-motion.md"),
-                ("Монтаж и субтитры", "Монтажный лист.md", "focus-edit.md"),
-                ("Рендер и проверка", "Проверка рендера.md", "focus-review.md"),
-                ("Рендер и проверка", "Сохранение и ссылка.md", "11-v2-delivery.md"),
+            tuple(
+                (stage, name, FOCUS_OVERLAYS.get(filename, filename))
+                for stage, name, filename in MICHELIN
             ),
             (
                 ("Приближение к детали", "zoom.mp4"),

@@ -36,7 +36,7 @@ class DetailStyle(Geometry):
     accent: Color = "#F97449"
     background: Color = "#191C20"
     amplitude: float = Field(default=0.025, gt=0, le=0.1)
-    caption_face: Literal["sans", "serif_italic"] = "sans"
+    caption_face: Literal["project", "sans", "serif_italic"] = "sans"
     line_width: int = Field(default=6, ge=2, le=32)
     easing: Literal["smooth", "linear", "ease_out"] = "smooth"
 

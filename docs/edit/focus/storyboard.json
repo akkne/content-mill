@@ -4,117 +4,129 @@
   "width": 1080,
   "height": 1920,
   "language": "ru",
-  "duration_frames": 555,
+  "duration_frames": 757,
   "detail_style": {
-    "accent": "#F67D4E",
-    "background": "#19201E",
+    "accent": "#E5FF51",
+    "background": "#101112",
     "amplitude": 0.025,
-    "caption_face": "sans",
-    "line_width": 6,
+    "caption_face": "project",
+    "line_width": 5,
     "easing": "smooth"
   },
   "target_percent": {
-    "presenter": 0,
-    "photo": 100,
+    "presenter": 30,
+    "photo": 64,
     "chart": 0,
-    "insert": 0
+    "insert": 6
   },
   "actual_percent": {
-    "presenter": 0.0,
-    "photo": 100.0,
+    "presenter": 29.99,
+    "photo": 63.54,
     "chart": 0.0,
-    "insert": 0.0
+    "insert": 6.47
   },
   "format_frames": {
-    "presenter": 0,
-    "photo": 555,
+    "presenter": 227,
+    "photo": 481,
     "chart": 0,
-    "insert": 0
+    "insert": 49
   },
-  "mix_reason": "История опирается на два собственных оттиска одной афиши. Все сцены используют эти растровые карточки.",
+  "mix_reason": "Сохранены все 12 окон и длительности исходного выпуска Мишлен. Шесть фотокомпозиций и хроника Парижа составляют семь предметных перебивок.",
   "scenes": [
     {
       "scene": 1,
-      "format": "photo",
-      "executor": "photo_editor",
-      "speech": "Почему на этой афише двоится солнце?",
-      "result_cue": "солнце?",
-      "sequence": "Вопрос → улика → ответ",
+      "format": "presenter",
+      "executor": "presenter_editor",
+      "speech": "Два брата продавали шины,",
+      "result_cue": "шины,",
       "start_word": 0,
       "offset_frames": 0,
-      "result_word": 5,
+      "result_word": 3,
       "visual": {
-        "kind": "photo",
-        "asset": "proof",
-        "media_type": "image",
-        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
-        "intent": "still",
-        "motion": {
-          "kind": "still",
-          "crop": {
-            "left": 0.2125,
-            "top": 0.37681159420289856,
-            "right": 0.8216666666666667,
-            "bottom": 0.8115942028985508
-          }
-        },
-        "references": [],
-        "motion_start": 0,
-        "artwork": true,
-        "framing": "whole"
+        "kind": "face",
+        "caption_height": 0.58,
+        "crop": "medium"
       },
-      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
-      "direction": "Крупно солнце над крышами. Между чёрным кругом и оранжевым диском виден просвет. Держать на вопросе.",
+      "source": "Бриф, ревизия 1. Братья продавали шины и хотели увеличить продажи.",
+      "direction": "Илья в кабинете, средний план из утверждённой записи. В первом кадре он смотрит в объектив, ладонь лежит у края стола. Титр проходит на уровне груди. На «шины» Илья слегка приподнимает ладонь. Оставить жест в кадре до конца слова и на кадре 39 перейти к книге. Зритель узнаёт, чем торговали братья.",
       "start_frame": 0,
-      "end_frame": 80,
-      "result_frame": 49,
+      "end_frame": 39,
+      "result_frame": 28,
       "source_word_ids": [
         0,
         1,
         2,
-        3,
-        4,
-        5
+        3
       ]
     },
     {
       "scene": 2,
       "format": "photo",
       "executor": "photo_editor",
-      "speech": "Посмотрим на пробный оттиск целиком.",
-      "result_cue": "целиком.",
-      "sequence": "Вопрос → улика → ответ",
-      "return_reveal": "Это фрагмент печатной афиши с метками на полях.",
-      "start_word": 6,
-      "offset_frames": 0,
-      "result_word": 10,
+      "speech": "а водителям бесплатно раздавали маленькую красную книжку.",
+      "result_cue": "бесплатно",
+      "sequence": "Подарок водителю и дорога",
+      "start_word": 4,
+      "offset_frames": -11,
+      "result_word": 6,
       "visual": {
         "kind": "photo",
-        "asset": "proof",
+        "asset": "guide-1900",
         "media_type": "image",
-        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
-        "intent": "still",
+        "brief": {
+          "subject": "Дарственная надпись внутри контура шины на красной обложке первого гида",
+          "era": "1900 год",
+          "place": "Франция",
+          "cue": "бесплатно",
+          "duration_seconds": 3.466666666666667,
+          "image_type": "documentary",
+          "query": "original 1900 Michelin Guide France first edition red front cover spine page edges photograph"
+        },
+        "provenance": {
+          "title": "Фрагмент красной обложки первого путеводителя",
+          "page": "https://commons.wikimedia.org/wiki/File:Guidem_michelin_1900.jpg",
+          "author": "Michelin, 1900",
+          "terms": "Public domain",
+          "license_url": "",
+          "credit": "Фрагмент красной обложки первого путеводителя",
+          "evidence": "Фрагмент красной обложки первого путеводителя"
+        },
+        "sha256": "b86d71e1d05a429465abfd59f39b7d74ffc62bbc8c67edc1c6a8f6d5c138e13c",
+        "intent": "zoom",
         "motion": {
-          "kind": "still",
-          "crop": {
-            "left": 0.0,
-            "top": 0.0,
-            "right": 1.0,
-            "bottom": 1.0
+          "kind": "zoom",
+          "start_crop": {
+            "left": 0.1,
+            "top": 0.23,
+            "right": 0.91,
+            "bottom": 0.91
+          },
+          "end_crop": {
+            "left": 0.218,
+            "top": 0.278,
+            "right": 0.77,
+            "bottom": 0.565
+          },
+          "region": {
+            "left": 0.28,
+            "top": 0.318,
+            "right": 0.737,
+            "bottom": 0.53
           }
         },
         "references": [],
-        "reuse_scene": 1,
         "motion_start": 0,
-        "artwork": true,
+        "artwork": false,
         "framing": "whole"
       },
-      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
-      "direction": "Афиша целиком. Зритель находит тот же диск в рисунке и видит поля листа.",
-      "start_frame": 80,
-      "end_frame": 163,
-      "result_frame": 135,
+      "source": "Бриф, ревизия 1. Маленькую красную книжку бесплатно раздавали водителям.",
+      "direction": "Красная обложка крупно. На «бесплатно» в центре видна надпись «Offert gracieusement aux Chauffeurs». Удержать её до смены на Париж.",
+      "start_frame": 39,
+      "end_frame": 143,
+      "result_frame": 65,
       "source_word_ids": [
+        4,
+        5,
         6,
         7,
         8,
@@ -126,321 +138,577 @@
       "scene": 3,
       "format": "photo",
       "executor": "photo_editor",
-      "speech": "Ответ спрятан на полях.",
-      "result_cue": "полях.",
-      "sequence": "Вопрос → улика → ответ",
-      "return_reveal": "Правая метка раздваивается так же, как солнце.",
-      "start_word": 11,
-      "offset_frames": 0,
-      "result_word": 14,
+      "speech": "Франция, тысяча девятисотый год. Где",
+      "result_cue": "девятисотый",
+      "sequence": "Подарок водителю и дорога",
+      "start_word": 10,
+      "offset_frames": 24,
+      "result_word": 13,
       "visual": {
-        "kind": "photo",
-        "asset": "proof",
-        "media_type": "image",
-        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
-        "intent": "zoom",
-        "motion": {
-          "kind": "zoom",
-          "start_crop": {
-            "left": 0.0,
-            "top": 0.0,
-            "right": 1.0,
-            "bottom": 1.0
-          },
-          "end_crop": {
-            "left": 0.745,
-            "top": 0.112,
-            "right": 0.961,
-            "bottom": 0.328
-          },
-          "region": {
-            "left": 0.805,
-            "top": 0.198,
-            "right": 0.902,
-            "bottom": 0.243
-          }
+        "transition": {
+          "version": 1,
+          "kind": "dissolve",
+          "frames": 8
         },
+        "kind": "photo",
+        "asset": "cutaway-03.mp4",
+        "media_type": "video",
+        "brief": {
+          "subject": "Водитель раннего открытого автомобиля на французской просёлочной дороге",
+          "era": "Около 1900 года",
+          "place": "Франция",
+          "cue": "Франция, тысяча девятисотый год.",
+          "duration_seconds": 2.7666666666666666,
+          "image_type": "illustrative",
+          "query": "France circa 1900 early open automobile driver rural road archival photograph"
+        },
+        "provenance": {
+          "title": "Париж, 1900. Движение по Елисейским Полям",
+          "page": "https://commons.wikimedia.org/wiki/File:Panoramic_View_of_the_Champs_Elysees_(1900).webm",
+          "author": "Edison Manufacturing Co.",
+          "terms": "Public domain",
+          "license_url": "",
+          "credit": "Париж, 1900. Движение по Елисейским Полям",
+          "evidence": "Париж, 1900. Движение по Елисейским Полям"
+        },
+        "sha256": "3e74c841c4f578ae4ffa5be2b9af54508a0590cb3fab2f9142c28d79b73ef867",
         "references": [],
-        "reuse_scene": 1,
         "motion_start": 0,
-        "artwork": true,
+        "artwork": false,
         "framing": "whole"
       },
-      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
-      "direction": "С общего плана подойти к правому полю. К слову «полях» обе метки помещаются в кадр. Дать рассмотреть до следующей реплики.",
-      "start_frame": 163,
-      "end_frame": 219,
-      "result_frame": 196,
+      "source": "Бриф, ревизия 1. Путеводитель вышел во Франции в 1900 году. Автомобиль иллюстрирует эпоху.",
+      "direction": "Париж, 1900. Движение по Елисейским Полям",
+      "start_frame": 143,
+      "end_frame": 226,
+      "result_frame": 180,
       "source_word_ids": [
         11,
         12,
         13,
-        14
+        14,
+        15
       ]
     },
     {
       "scene": 4,
-      "format": "photo",
-      "executor": "photo_editor",
-      "speech": "Видите два креста?",
-      "result_cue": "креста?",
-      "sequence": "Причина → действие → следствие",
-      "return_reveal": "Можно пересчитать два отдельных креста.",
+      "format": "presenter",
+      "executor": "presenter_editor",
+      "speech": "Где заправиться?",
+      "result_cue": "заправиться?",
+      "sequence": "Вопрос водителя и запись в справочнике",
       "start_word": 15,
       "offset_frames": 0,
-      "result_word": 17,
+      "result_word": 16,
       "visual": {
-        "kind": "photo",
-        "asset": "proof",
-        "media_type": "image",
-        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
-        "intent": "highlight",
-        "motion": {
-          "crop": {
-            "left": 0.745,
-            "top": 0.112,
-            "right": 0.961,
-            "bottom": 0.328
-          },
-          "region": {
-            "left": 0.795,
-            "top": 0.19202898550724637,
-            "right": 0.91,
-            "bottom": 0.25
-          },
-          "kind": "highlight",
-          "mode": "dim"
-        },
-        "references": [],
-        "reuse_scene": 1,
-        "motion_start": 0,
-        "artwork": true,
-        "framing": "whole"
+        "kind": "face",
+        "caption_height": 0.62,
+        "crop": "close"
       },
-      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
-      "direction": "Сохранить крупность правого поля. К слову «креста» окружение приглушено, два соседних креста остаются резкими.",
-      "start_frame": 219,
-      "end_frame": 268,
-      "result_frame": 241,
+      "source": "Бриф, ревизия 1. В дороге водителю требовались сведения о заправке.",
+      "direction": "На первое «Где» вернуться к Илье в кабинете. Крупный план, внизу виден край раскрытой книги, титр на уровне груди. Сначала взгляд опущен к странице. На «заправиться?» Илья поднимает глаза к зрителю. Удержать взгляд в записанной паузе между вопросами. Так возникает первая конкретная задача водителя — найти топливо.",
+      "start_frame": 226,
+      "end_frame": 250,
+      "result_frame": 230,
       "source_word_ids": [
         15,
-        16,
-        17
+        16
       ]
     },
     {
       "scene": 5,
       "format": "photo",
       "executor": "photo_editor",
-      "speech": "Красная краска легла правее чёрной.",
-      "result_cue": "правее",
-      "sequence": "Причина → действие → следствие",
-      "return_reveal": "Смещена красная краска, направление сдвига — вправо.",
-      "start_word": 18,
-      "offset_frames": 0,
-      "result_word": 21,
+      "speech": "Где пообедать? В книжке были адреса. Братья",
+      "result_cue": "адреса.",
+      "sequence": "Вопрос водителя и запись в справочнике",
+      "start_word": 17,
+      "offset_frames": -1,
+      "result_word": 22,
       "visual": {
         "kind": "photo",
-        "asset": "proof",
+        "asset": "page-106",
         "media_type": "image",
-        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
-        "intent": "highlight",
+        "brief": {
+          "subject": "Разворот автомобильного справочника с названием города и адресной строкой на дорожной карте",
+          "era": "Около 1900 года",
+          "place": "Франция",
+          "cue": "В книжке были адреса.",
+          "duration_seconds": 2.6,
+          "image_type": "illustrative",
+          "query": "1900 Michelin guide France original town directory petrol dining addresses page period road map"
+        },
+        "provenance": {
+          "title": "Адреса и дорожные расстояния. Издание 1900 года, страница 106",
+          "page": "https://commons.wikimedia.org/wiki/File:Guide_Michelin_(IA_b21539595).pdf",
+          "author": "Michelin, 1900",
+          "terms": "Public domain",
+          "license_url": "",
+          "credit": "Адреса и дорожные расстояния. Издание 1900 года, страница 106",
+          "evidence": "Адреса и дорожные расстояния. Издание 1900 года, страница 106"
+        },
+        "sha256": "df8347bb749f8416b46e855b6820d204360ad3f2a42bedab64bfd62d2643d1c2",
+        "intent": "zoom",
         "motion": {
-          "crop": {
-            "left": 0.745,
-            "top": 0.112,
-            "right": 0.961,
-            "bottom": 0.328
+          "kind": "zoom",
+          "start_crop": {
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
+          },
+          "end_crop": {
+            "left": 0.102,
+            "top": 0.439,
+            "right": 0.525,
+            "bottom": 0.645
           },
           "region": {
-            "left": 0.8483333333333334,
-            "top": 0.19202898550724637,
-            "right": 0.91,
-            "bottom": 0.25
-          },
-          "kind": "highlight",
-          "mode": "outline"
+            "left": 0.14,
+            "top": 0.46,
+            "right": 0.46,
+            "bottom": 0.5
+          }
         },
         "references": [],
-        "reuse_scene": 1,
         "motion_start": 0,
-        "artwork": true,
+        "artwork": false,
         "framing": "whole"
       },
-      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
-      "direction": "На «правее» тонкий контур выделяет правый красный крест. По чёрному кресту слева виден сдвиг краски.",
-      "start_frame": 268,
-      "end_frame": 348,
-      "result_frame": 307,
+      "source": "Бриф, ревизия 1. В книжке были адреса мест, где водитель мог заправиться и пообедать.",
+      "direction": "Вся адресная колонка. На «адреса» приблизить запись Chambly (Oise) с дорожными расстояниями. После остановки удержать строку 27 кадров.",
+      "start_frame": 250,
+      "end_frame": 328,
+      "result_frame": 301,
       "source_word_ids": [
+        17,
         18,
         19,
         20,
         21,
-        22
+        22,
+        23
       ]
     },
     {
       "scene": 6,
-      "format": "photo",
-      "executor": "photo_editor",
-      "speech": "Совместим метки. Теперь крест один.",
-      "result_cue": "метки.",
-      "sequence": "Причина → действие → следствие",
-      "return_reveal": "Две метки совпали. Центр чёрного креста сохранил положение.",
+      "format": "presenter",
+      "executor": "presenter_editor",
+      "speech": "Братья рассчитывали,",
+      "result_cue": "рассчитывали,",
       "start_word": 23,
       "offset_frames": 0,
       "result_word": 24,
       "visual": {
-        "kind": "photo",
-        "asset": "proof",
-        "media_type": "image",
-        "sha256": "cadcedf957c74f824dabfbca235b9a10d12a8333a2ccc692ac01d285fdf98556",
-        "intent": "compare",
-        "motion": {
-          "crop": {
-            "left": 0.745,
-            "top": 0.112,
-            "right": 0.961,
-            "bottom": 0.328
-          },
-          "region": {
-            "left": 0.795,
-            "top": 0.19202898550724637,
-            "right": 0.91,
-            "bottom": 0.25
-          },
-          "kind": "compare",
-          "second_asset": "print",
-          "anchor": [
-            0.83,
-            0.22028985507246376
-          ],
-          "second_anchor": [
-            0.83,
-            0.22028985507246376
-          ],
-          "second_scale": 1.0,
-          "transition": "cut"
-        },
-        "references": [],
-        "reuse_scene": 1,
-        "motion_start": 0,
-        "artwork": true,
-        "framing": "whole"
+        "kind": "face",
+        "caption_height": 0.56,
+        "crop": "medium"
       },
-      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
-      "direction": "Оставить тот же ракурс поля и ту же чёрную метку. На слове «метки» заменить оттиск. Весь следующий такт держать один крест.",
-      "start_frame": 348,
-      "end_frame": 438,
-      "result_frame": 369,
+      "source": "Бриф, ревизия 1. Связь между поездками и продажей шин была расчётом братьев.",
+      "direction": "На «Братья» вернуть средний план Ильи в том же кабинете. Книга раскрыта на столе, рука лежит на обложке, титр у груди. Илья закрывает книгу и на «рассчитывали» переводит взгляд в объектив. Оставить руку на закрытой книге до склейки. Ударение даёт зрителю понять, что дальше речь пойдёт о замысле братьев.",
+      "start_frame": 328,
+      "end_frame": 354,
+      "result_frame": 336,
       "source_word_ids": [
         23,
-        24,
-        25,
-        26,
-        27
+        24
       ]
     },
     {
       "scene": 7,
       "format": "photo",
       "executor": "photo_editor",
-      "speech": "И на самой афише солнце вернулось точно в круг.",
-      "result_cue": "круг.",
-      "sequence": "Развязка",
-      "return_reveal": "Исправление на полях устранило двоение в самом рисунке.",
-      "start_word": 28,
-      "offset_frames": 0,
-      "result_word": 36,
+      "speech": "что люди станут больше ездить",
+      "result_cue": "ездить",
+      "sequence": "Поездки и износ шины",
+      "start_word": 25,
+      "offset_frames": -2,
+      "result_word": 29,
       "visual": {
         "kind": "photo",
-        "asset": "print",
+        "asset": "angouleme",
         "media_type": "image",
-        "sha256": "21d8f561e486915b3591bf9b15e61e0cfb5e4c963ca252670a368c5d30fc9db6",
+        "brief": {
+          "subject": "Участок старой дорожной карты Франции с дорогой между населёнными пунктами",
+          "era": "Около 1900 года",
+          "place": "Франция",
+          "cue": "что люди станут больше ездить",
+          "duration_seconds": 1.7,
+          "image_type": "illustrative",
+          "query": "France circa 1900 road map country road connecting towns original printed carte routiere detail"
+        },
+        "provenance": {
+          "title": "План Ангулема. Издание 1900 года, страница 69",
+          "page": "https://commons.wikimedia.org/wiki/File:Guide_Michelin_(IA_b21539595).pdf",
+          "author": "Michelin, 1900",
+          "terms": "Public domain",
+          "license_url": "",
+          "credit": "План Ангулема. Издание 1900 года, страница 69",
+          "evidence": "План Ангулема. Издание 1900 года, страница 69"
+        },
+        "sha256": "9e573179b2fcfc544f2a7a1b00e57d87ba593e12e7f864ceb485b7349bc9b40c",
         "intent": "zoom",
         "motion": {
           "kind": "zoom",
           "start_crop": {
-            "left": 0.2125,
-            "top": 0.37681159420289856,
-            "right": 0.8216666666666667,
-            "bottom": 0.8115942028985508
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
           },
           "end_crop": {
+            "left": 0.18,
+            "top": 0.27,
+            "right": 0.91,
+            "bottom": 0.83
+          },
+          "region": {
+            "left": 0.32,
+            "top": 0.34,
+            "right": 0.74,
+            "bottom": 0.7
+          }
+        },
+        "references": [],
+        "motion_start": 0,
+        "artwork": false,
+        "framing": "whole"
+      },
+      "source": "Бриф, ревизия 1. Братья рассчитывали, что полезный справочник побудит людей больше ездить.",
+      "direction": "План Ангулема целиком. На «ездить» приблизить дороги через реку и дать рассмотреть их пересечение.",
+      "start_frame": 354,
+      "end_frame": 405,
+      "result_frame": 382,
+      "source_word_ids": [
+        25,
+        26,
+        27,
+        28,
+        29
+      ]
+    },
+    {
+      "scene": 8,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "и быстрее сотрут шины.",
+      "result_cue": "шины.",
+      "sequence": "Поездки и износ шины",
+      "start_word": 30,
+      "offset_frames": 0,
+      "result_word": 33,
+      "visual": {
+        "transition": {
+          "version": 1,
+          "kind": "swipe",
+          "frames": 10
+        },
+        "kind": "photo",
+        "asset": "tyre-section",
+        "media_type": "image",
+        "brief": {
+          "subject": "Колесо раннего автомобиля с различимой потёртостью на резиновой шине",
+          "era": "Начало XX века",
+          "place": "Франция",
+          "cue": "и быстрее сотрут шины.",
+          "duration_seconds": 1.5333333333333334,
+          "image_type": "illustrative",
+          "query": "early French motorcar pneumatic tyre worn rubber tread vintage wheel close up"
+        },
+        "provenance": {
+          "title": "Устройство шины. Рисунок из путеводителя 1900 года",
+          "page": "https://commons.wikimedia.org/wiki/File:Guide_Michelin_(IA_b21539595).pdf",
+          "author": "Michelin, 1900",
+          "terms": "Public domain",
+          "license_url": "",
+          "credit": "Устройство шины. Рисунок из путеводителя 1900 года",
+          "evidence": "Устройство шины. Рисунок из путеводителя 1900 года"
+        },
+        "sha256": "49f7f635f055acbc08b8a9ffa7e5f378b027b08049d53cfc116d4571f50cd510",
+        "intent": "highlight",
+        "motion": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 1,
+            "bottom": 1
+          },
+          "region": {
+            "left": 0.2,
+            "top": 0.005,
+            "right": 0.81,
+            "bottom": 0.45
+          },
+          "kind": "highlight",
+          "mode": "dim"
+        },
+        "references": [],
+        "motion_start": 0,
+        "artwork": false,
+        "framing": "whole"
+      },
+      "source": "Бриф, ревизия 1. По расчёту братьев, при более частых поездках шины быстрее изнашивались.",
+      "direction": "Разрез колеса. На «шины» окружение приглушается, наружная дуга покрышки остаётся резкой. Удержать рисунок 27 кадров.",
+      "start_frame": 405,
+      "end_frame": 451,
+      "result_frame": 424,
+      "source_word_ids": [
+        30,
+        31,
+        32,
+        33
+      ]
+    },
+    {
+      "scene": 9,
+      "format": "insert",
+      "executor": "motion_agent",
+      "speech": "В тысяча девятьсот двадцать шестом году рядом",
+      "result_cue": "шестом",
+      "start_word": 34,
+      "offset_frames": 0,
+      "result_word": 38,
+      "visual": {
+        "kind": "calendar",
+        "header": "Год издания",
+        "first": 1,
+        "last": 27
+      },
+      "source": "Бриф, ревизия 1. Первое издание вышло в 1900 году, первая ресторанная звезда появилась в 1926-м.",
+      "direction": "Жёсткая склейка на полноэкранный календарь на тёмном фоне. В центре один лист с заголовком «Год издания» и крупным «1900». Листы пронумерованы в шаблоне от 1 до 27. На лицевой стороне каждого печатать год по формуле 1899 + номер листа. Ускорить перелистывание и на первом кадре слова «шестом» (кадр 479) полностью открыть «1926». Удержать число неподвижно по кадр 499 включительно. В этой сцене календарь сам показывает произнесённую дату. Зритель видит, сколько времени прошло до появления звезды.",
+      "start_frame": 451,
+      "end_frame": 500,
+      "result_frame": 479,
+      "source_word_ids": [
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ]
+    },
+    {
+      "scene": 10,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "рядом с рестораном появилась звезда.",
+      "result_cue": "звезда.",
+      "sequence": "Знак и имя издателя",
+      "start_word": 40,
+      "offset_frames": 2,
+      "result_word": 44,
+      "visual": {
+        "kind": "photo",
+        "asset": "star-key-before",
+        "media_type": "image",
+        "brief": {
+          "subject": "Скан адресной колонки и отдельная редакционная плашка с одной звездой",
+          "era": "1926 год",
+          "place": "Франция",
+          "cue": "появилась звезда.",
+          "duration_seconds": 2.4,
+          "image_type": "illustrative",
+          "query": "1926 Michelin Guide France original restaurant listing single star high resolution scanned page"
+        },
+        "provenance": {
+          "title": "Скан справочника и редакционная легенда о 1926 годе",
+          "page": "https://guide.michelin.com/en/about-us",
+          "author": "Michelin и Content Mill",
+          "terms": "Public domain (скан); редакционная иллюстрация (легенда)",
+          "license_url": "",
+          "credit": "Первая ресторанная звезда, 1926. Редакционная анимация",
+          "evidence": "Первая ресторанная звезда, 1926. Редакционная анимация"
+        },
+        "sha256": "488d515348e1e90e86d845cd678acc623615842801c7ef9a764f74b80d49bfd1",
+        "intent": "compare",
+        "motion": {
+          "crop": {
             "left": 0.0,
             "top": 0.0,
             "right": 1.0,
             "bottom": 1.0
           },
           "region": {
-            "left": 0.30416666666666664,
-            "top": 0.41304347826086957,
-            "right": 0.6916666666666667,
-            "bottom": 0.7536231884057971
+            "left": 0.7,
+            "top": 0.625,
+            "right": 0.94,
+            "bottom": 0.968
+          },
+          "kind": "compare",
+          "second_asset": "star-key-after",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "second_anchor": [
+            0.5,
+            0.5
+          ],
+          "second_scale": 1.0,
+          "transition": "cut"
+        },
+        "references": [
+          "star-key-after"
+        ],
+        "motion_start": 0,
+        "artwork": false,
+        "framing": "whole"
+      },
+      "source": "Скан с. 106 издания 1900 года и знак из редакционной вставки об одной звезде в 1926 году.",
+      "direction": "На фото виден фрагмент старой адресной колонки. Под ним отдельная редакционная плашка «1926». На слове «звезда» на плашке появляется один знак. Сам скан остаётся неподвижным.",
+      "start_frame": 500,
+      "end_frame": 572,
+      "result_frame": 542,
+      "source_word_ids": [
+        40,
+        41,
+        42,
+        43,
+        44
+      ]
+    },
+    {
+      "scene": 11,
+      "format": "photo",
+      "executor": "photo_editor",
+      "speech": "Братьев звали Мишлен. А",
+      "result_cue": "Мишлен.",
+      "sequence": "Знак и имя издателя",
+      "return_reveal": "Название GUIDE MICHELIN и Édition 1900 над и под знаком, который зритель видел в начале.",
+      "start_word": 45,
+      "offset_frames": 0,
+      "result_word": 47,
+      "visual": {
+        "kind": "photo",
+        "asset": "guide-1900",
+        "media_type": "image",
+        "brief": {
+          "subject": "Передняя обложка первого французского путеводителя целиком, с читаемой фамилией Michelin",
+          "era": "1900 год",
+          "place": "Франция",
+          "cue": "Братьев звали Мишлен.",
+          "duration_seconds": 1.5666666666666667,
+          "image_type": "documentary",
+          "query": "original 1900 Michelin Guide France first edition complete red front cover Michelin lettering"
+        },
+        "provenance": {
+          "title": "Обложка Guide Michelin. Édition 1900",
+          "page": "https://commons.wikimedia.org/wiki/File:Guidem_michelin_1900.jpg",
+          "author": "Michelin, 1900",
+          "terms": "Public domain",
+          "license_url": "",
+          "credit": "Обложка Guide Michelin. Édition 1900",
+          "evidence": "Обложка Guide Michelin. Édition 1900"
+        },
+        "sha256": "b86d71e1d05a429465abfd59f39b7d74ffc62bbc8c67edc1c6a8f6d5c138e13c",
+        "intent": "still",
+        "motion": {
+          "kind": "still",
+          "crop": {
+            "left": 0.0,
+            "top": 0.0,
+            "right": 1.0,
+            "bottom": 1.0
           }
         },
         "references": [],
+        "reuse_scene": 2,
         "motion_start": 0,
-        "artwork": true,
+        "artwork": false,
         "framing": "whole"
       },
-      "source": "Авторский макет афиши «Зенит», учебная двухкрасочная проба.",
-      "direction": "Вернуться к солнцу крупно, плавно открыть весь исправленный оттиск. На слове «круг» зритель видит совпадение красок на рисунке. Удерживать до конца.",
-      "start_frame": 438,
-      "end_frame": 555,
-      "result_frame": 516,
+      "source": "Бриф, ревизия 1. Братьев звали Мишлен, их фамилия стоит на обложке путеводителя.",
+      "direction": "Та же красная книга теперь целиком, название GUIDE MICHELIN и год издания читаются одновременно. Удержать обложку после фамилии братьев.",
+      "start_frame": 572,
+      "end_frame": 619,
+      "result_frame": 592,
       "source_word_ids": [
-        28,
-        29,
-        30,
-        31,
-        32,
-        33,
-        34,
-        35,
-        36
+        45,
+        46,
+        47,
+        48
+      ]
+    },
+    {
+      "scene": 12,
+      "format": "presenter",
+      "executor": "presenter_editor",
+      "speech": "А книжку, которая должна была продавать шины, сегодня открывают, чтобы выбрать ресторан.",
+      "result_cue": "ресторан.",
+      "start_word": 48,
+      "offset_frames": 0,
+      "result_word": 59,
+      "visual": {
+        "kind": "face",
+        "caption_height": 0.55,
+        "crop": "medium"
+      },
+      "source": "Бриф, ревизия 1. Сегодня путеводитель, задуманный для продажи шин, открывают для выбора ресторана.",
+      "direction": "На «А книжку» вернуть Илью в кабинете. Средний план включает лицо, руки и закрытую книгу на столе. Субтитры у груди оставляют руки видимыми. Пока звучит первоначальная цель книги, Илья держит руку на обложке. На «открывают» раскрывает книгу, затем поднимает взгляд. Слова «выбрать ресторан» произносит в объектив. После «ресторан» удержать взгляд и открытую книгу до конца кадра 756. Финальный жест связывает первоначальную задачу путеводителя с тем, зачем его открывают сегодня.",
+      "start_frame": 619,
+      "end_frame": 757,
+      "result_frame": 728,
+      "source_word_ids": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59
       ]
     }
   ],
   "captions": [
     {
       "first": 0,
-      "last": 2,
-      "accent_word": null
+      "last": 1,
+      "accent_word": 1
     },
     {
-      "first": 3,
-      "last": 5,
-      "accent_word": 5
+      "first": 2,
+      "last": 3,
+      "accent_word": 3
     },
     {
-      "first": 6,
-      "last": 8,
-      "accent_word": null
+      "first": 4,
+      "last": 7,
+      "accent_word": 6
     },
     {
-      "first": 9,
+      "first": 8,
       "last": 10,
-      "accent_word": null
+      "accent_word": 9
     },
     {
       "first": 11,
+      "last": 11,
+      "accent_word": 11
+    },
+    {
+      "first": 12,
       "last": 14,
-      "accent_word": 14
+      "accent_word": 13
     },
     {
       "first": 15,
-      "last": 17,
-      "accent_word": 17
+      "last": 16,
+      "accent_word": 16
     },
     {
-      "first": 18,
-      "last": 19,
-      "accent_word": null
+      "first": 17,
+      "last": 18,
+      "accent_word": 18
     },
     {
-      "first": 20,
+      "first": 19,
       "last": 22,
       "accent_word": 22
     },
@@ -451,211 +719,382 @@
     },
     {
       "first": 25,
-      "last": 27,
-      "accent_word": 27
+      "last": 29,
+      "accent_word": 29
     },
     {
-      "first": 28,
-      "last": 31,
-      "accent_word": null
-    },
-    {
-      "first": 32,
+      "first": 30,
       "last": 33,
-      "accent_word": null
+      "accent_word": 32
     },
     {
       "first": 34,
-      "last": 36,
-      "accent_word": 36
+      "last": 34,
+      "accent_word": null
+    },
+    {
+      "first": 35,
+      "last": 39,
+      "accent_word": 38
+    },
+    {
+      "first": 40,
+      "last": 42,
+      "accent_word": 42
+    },
+    {
+      "first": 43,
+      "last": 44,
+      "accent_word": 44
+    },
+    {
+      "first": 45,
+      "last": 46,
+      "accent_word": null
+    },
+    {
+      "first": 47,
+      "last": 47,
+      "accent_word": 47
+    },
+    {
+      "first": 48,
+      "last": 49,
+      "accent_word": 49
+    },
+    {
+      "first": 50,
+      "last": 54,
+      "accent_word": 54
+    },
+    {
+      "first": 55,
+      "last": 56,
+      "accent_word": 55
+    },
+    {
+      "first": 57,
+      "last": 59,
+      "accent_word": 59
     }
   ],
-  "numbers": [],
+  "numbers": [
+    {
+      "first": 0,
+      "last": 1,
+      "text": "2 брата"
+    },
+    {
+      "first": 12,
+      "last": 14,
+      "text": "1900 год."
+    },
+    {
+      "first": 35,
+      "last": 39,
+      "text": "1926 году"
+    }
+  ],
   "words": [
     {
       "start_ms": 0,
-      "end_ms": 320,
-      "text": "Почему"
+      "end_ms": 240,
+      "text": "Два"
     },
     {
-      "start_ms": 320,
-      "end_ms": 520,
-      "text": "на"
+      "start_ms": 240,
+      "end_ms": 560,
+      "text": "брата"
     },
     {
-      "start_ms": 520,
-      "end_ms": 760,
-      "text": "этой"
+      "start_ms": 560,
+      "end_ms": 940,
+      "text": "продавали"
     },
     {
-      "start_ms": 760,
-      "end_ms": 1220,
-      "text": "афише"
+      "start_ms": 940,
+      "end_ms": 1300,
+      "text": "шины,"
     },
     {
-      "start_ms": 1220,
-      "end_ms": 1640,
-      "text": "двоится"
+      "start_ms": 1660,
+      "end_ms": 1700,
+      "text": "а"
     },
     {
-      "start_ms": 1640,
-      "end_ms": 2340,
-      "text": "солнце?"
+      "start_ms": 1700,
+      "end_ms": 2180,
+      "text": "водителям"
     },
     {
-      "start_ms": 2680,
-      "end_ms": 3340,
-      "text": "Посмотрим"
+      "start_ms": 2180,
+      "end_ms": 2640,
+      "text": "бесплатно"
     },
     {
-      "start_ms": 3340,
-      "end_ms": 3500,
-      "text": "на"
+      "start_ms": 2640,
+      "end_ms": 3080,
+      "text": "раздавали"
     },
     {
-      "start_ms": 3500,
-      "end_ms": 3920,
-      "text": "пробный"
+      "start_ms": 3080,
+      "end_ms": 3540,
+      "text": "маленькую"
     },
     {
-      "start_ms": 3920,
-      "end_ms": 4500,
-      "text": "оттиск"
+      "start_ms": 3540,
+      "end_ms": 3980,
+      "text": "красную"
     },
     {
-      "start_ms": 4500,
-      "end_ms": 5060,
-      "text": "целиком."
+      "start_ms": 3980,
+      "end_ms": 4480,
+      "text": "книжку."
     },
     {
-      "start_ms": 5440,
-      "end_ms": 5780,
-      "text": "Ответ"
+      "start_ms": 4950,
+      "end_ms": 5450,
+      "text": "Франция,"
     },
     {
-      "start_ms": 5780,
-      "end_ms": 6440,
-      "text": "спрятан"
+      "start_ms": 5770,
+      "end_ms": 6010,
+      "text": "тысяча"
     },
     {
-      "start_ms": 6440,
-      "end_ms": 6560,
-      "text": "на"
+      "start_ms": 6010,
+      "end_ms": 6980,
+      "text": "девятисотый"
     },
     {
-      "start_ms": 6560,
-      "end_ms": 7040,
-      "text": "полях."
+      "start_ms": 6980,
+      "end_ms": 7150,
+      "text": "год."
     },
     {
-      "start_ms": 7300,
-      "end_ms": 7800,
-      "text": "Видите"
+      "start_ms": 7520,
+      "end_ms": 7680,
+      "text": "Где"
     },
     {
-      "start_ms": 7800,
-      "end_ms": 8060,
-      "text": "два"
+      "start_ms": 7680,
+      "end_ms": 8220,
+      "text": "заправиться?"
     },
     {
-      "start_ms": 8060,
-      "end_ms": 8620,
-      "text": "креста?"
+      "start_ms": 8360,
+      "end_ms": 8480,
+      "text": "Где"
     },
     {
-      "start_ms": 8960,
-      "end_ms": 9440,
-      "text": "Красная"
+      "start_ms": 8480,
+      "end_ms": 9020,
+      "text": "пообедать?"
     },
     {
-      "start_ms": 9440,
-      "end_ms": 9940,
-      "text": "краска"
+      "start_ms": 9480,
+      "end_ms": 9560,
+      "text": "В"
     },
     {
-      "start_ms": 9940,
-      "end_ms": 10260,
-      "text": "легла"
+      "start_ms": 9560,
+      "end_ms": 9900,
+      "text": "книжке"
     },
     {
-      "start_ms": 10260,
-      "end_ms": 10700,
-      "text": "правее"
+      "start_ms": 9900,
+      "end_ms": 10060,
+      "text": "были"
     },
     {
-      "start_ms": 10700,
-      "end_ms": 11320,
-      "text": "чёрной."
+      "start_ms": 10060,
+      "end_ms": 10580,
+      "text": "адреса."
     },
     {
-      "start_ms": 11620,
-      "end_ms": 12300,
-      "text": "Совместим"
+      "start_ms": 10920,
+      "end_ms": 11200,
+      "text": "Братья"
     },
     {
-      "start_ms": 12300,
-      "end_ms": 12800,
-      "text": "метки."
+      "start_ms": 11200,
+      "end_ms": 11780,
+      "text": "рассчитывали,"
     },
     {
-      "start_ms": 13120,
-      "end_ms": 13420,
-      "text": "Теперь"
+      "start_ms": 11860,
+      "end_ms": 11960,
+      "text": "что"
     },
     {
-      "start_ms": 13420,
-      "end_ms": 13900,
-      "text": "крест"
+      "start_ms": 11960,
+      "end_ms": 12160,
+      "text": "люди"
     },
     {
-      "start_ms": 13900,
-      "end_ms": 14240,
-      "text": "один."
+      "start_ms": 12160,
+      "end_ms": 12520,
+      "text": "станут"
     },
     {
-      "start_ms": 14620,
-      "end_ms": 14760,
-      "text": "И"
+      "start_ms": 12520,
+      "end_ms": 12740,
+      "text": "больше"
     },
     {
-      "start_ms": 14760,
-      "end_ms": 14860,
-      "text": "на"
+      "start_ms": 12740,
+      "end_ms": 13240,
+      "text": "ездить"
     },
     {
-      "start_ms": 14860,
-      "end_ms": 15120,
-      "text": "самой"
+      "start_ms": 13510,
+      "end_ms": 13560,
+      "text": "и"
     },
     {
-      "start_ms": 15120,
-      "end_ms": 15640,
-      "text": "афише"
+      "start_ms": 13560,
+      "end_ms": 13960,
+      "text": "быстрее"
     },
     {
-      "start_ms": 15640,
-      "end_ms": 16120,
-      "text": "солнце"
+      "start_ms": 13960,
+      "end_ms": 14160,
+      "text": "сотрут"
     },
     {
-      "start_ms": 16120,
-      "end_ms": 16700,
-      "text": "вернулось"
+      "start_ms": 14160,
+      "end_ms": 14600,
+      "text": "шины."
     },
     {
-      "start_ms": 16700,
-      "end_ms": 17020,
-      "text": "точно"
+      "start_ms": 15040,
+      "end_ms": 15100,
+      "text": "В"
     },
     {
-      "start_ms": 17020,
-      "end_ms": 17220,
-      "text": "в"
+      "start_ms": 15100,
+      "end_ms": 15350,
+      "text": "тысяча"
     },
     {
-      "start_ms": 17220,
-      "end_ms": 17400,
-      "text": "круг."
+      "start_ms": 15350,
+      "end_ms": 15710,
+      "text": "девятьсот"
+    },
+    {
+      "start_ms": 15710,
+      "end_ms": 15980,
+      "text": "двадцать"
+    },
+    {
+      "start_ms": 15980,
+      "end_ms": 16230,
+      "text": "шестом"
+    },
+    {
+      "start_ms": 16230,
+      "end_ms": 16530,
+      "text": "году"
+    },
+    {
+      "start_ms": 16590,
+      "end_ms": 16850,
+      "text": "рядом"
+    },
+    {
+      "start_ms": 16850,
+      "end_ms": 16940,
+      "text": "с"
+    },
+    {
+      "start_ms": 16940,
+      "end_ms": 17410,
+      "text": "рестораном"
+    },
+    {
+      "start_ms": 17420,
+      "end_ms": 18080,
+      "text": "появилась"
+    },
+    {
+      "start_ms": 18080,
+      "end_ms": 18590,
+      "text": "звезда."
+    },
+    {
+      "start_ms": 19080,
+      "end_ms": 19440,
+      "text": "Братьев"
+    },
+    {
+      "start_ms": 19440,
+      "end_ms": 19760,
+      "text": "звали"
+    },
+    {
+      "start_ms": 19760,
+      "end_ms": 20160,
+      "text": "Мишлен."
+    },
+    {
+      "start_ms": 20620,
+      "end_ms": 20740,
+      "text": "А"
+    },
+    {
+      "start_ms": 20740,
+      "end_ms": 21160,
+      "text": "книжку,"
+    },
+    {
+      "start_ms": 21200,
+      "end_ms": 21420,
+      "text": "которая"
+    },
+    {
+      "start_ms": 21420,
+      "end_ms": 21640,
+      "text": "должна"
+    },
+    {
+      "start_ms": 21640,
+      "end_ms": 21900,
+      "text": "была"
+    },
+    {
+      "start_ms": 21900,
+      "end_ms": 22240,
+      "text": "продавать"
+    },
+    {
+      "start_ms": 22240,
+      "end_ms": 22620,
+      "text": "шины,"
+    },
+    {
+      "start_ms": 23020,
+      "end_ms": 23160,
+      "text": "сегодня"
+    },
+    {
+      "start_ms": 23160,
+      "end_ms": 23720,
+      "text": "открывают,"
+    },
+    {
+      "start_ms": 23760,
+      "end_ms": 23920,
+      "text": "чтобы"
+    },
+    {
+      "start_ms": 23920,
+      "end_ms": 24280,
+      "text": "выбрать"
+    },
+    {
+      "start_ms": 24280,
+      "end_ms": 24850,
+      "text": "ресторан."
     }
   ]
 }

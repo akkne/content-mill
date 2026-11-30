@@ -1,9 +1,12 @@
 """Editorial brief shared by the screenwriter, storyboard planner and scene agents."""
 
+from typing import Literal
+
 from pydantic import Field, model_validator
 
 from app.application.videos.detail_motion import DetailStyle
 from app.application.videos.reference_plan import (
+    Card,
     Data,
     Decision,
     Decisions,
@@ -73,13 +76,13 @@ class StoryboardDecisions(Decisions):
 
 
 class FocusScreenTime(ScreenTime):
-    presenter: int = Field(ge=0, le=30)
+    presenter: Literal[30]
+    photo: Literal[64]
 
 
 class FocusDecisions(StoryboardDecisions):
     target_percent: FocusScreenTime
     detail_style: DetailStyle
-    scenes: list[DirectedScene] = Field(min_length=1, max_length=80)
 
 
 def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
@@ -91,6 +94,12 @@ def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
             if scene.visual.kind == "animation"
             else FORMAT[scene.visual.kind]
         )
+        if (
+            isinstance(choice, FocusDecisions)
+            and isinstance(scene.visual, Card)
+            and scene.visual.artwork
+        ):
+            category = "insert"
         frames[category] += scene.end_frame - scene.start_frame
         tasks.append(
             {
@@ -101,7 +110,9 @@ def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
                     "photo": "photo_editor",
                     "chart": "motion_agent",
                     "insert": "motion_agent",
-                }[category],
+                }[category]
+                if not isinstance(scene.visual, Card)
+                else "photo_editor",
                 "speech": " ".join(plan.words[j].text for j in scene.source_word_ids),
                 "result_cue": plan.words[scene.result_word].text,
                 **scene.model_dump(exclude_none=True),

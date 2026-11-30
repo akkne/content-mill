@@ -1,0 +1,7 @@
+[
+  {"slug":"swipe","name":"Горизонтальный свайп","english":"Horizontal swipe","description":"Новый план входит слева и сдвигает предыдущий вправо.","english_description":"The next shot enters from the left and pushes the previous one to the right.","frames":10},
+  {"slug":"zoom_in","name":"Склейка с приближением","english":"Push in","description":"Предыдущий план укрупняется, и в движении открывается следующий.","english_description":"Move into the outgoing shot as the next image takes over.","frames":14},
+  {"slug":"zoom_out","name":"Склейка с отдалением","english":"Pull back","description":"Деталь следующего кадра раскрывается до общего плана.","english_description":"Start close on the incoming image and pull back to its full framing.","frames":16},
+  {"slug":"wipe","name":"Раскрытие снизу","english":"Upward wipe","description":"Горизонтальная граница открывает второй кадр снизу вверх. Объекты сохраняют положение.","english_description":"A horizontal mask reveals the incoming shot from bottom to top while both subjects stay in place.","frames":12},
+  {"slug":"dissolve","name":"Мягкий наплыв","english":"Cross dissolve","description":"Два плана плавно меняют прозрачность при неподвижной композиции.","english_description":"Fade between the two shots while keeping their framing steady.","frames":14}
+]
