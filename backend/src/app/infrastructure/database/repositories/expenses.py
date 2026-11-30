@@ -240,15 +240,17 @@ class ExpenseReports:
                 .offset((page - 1) * 40)
                 .limit(40)
             )
-            project_query = select(ProjectModel.id, ProjectModel.name).join(
-                Expense, Expense.project_id == ProjectModel.id
-            )
+            billed_projects = select(Expense.project_id)
             if owner:
-                project_query = project_query.where(
-                    Expense.owner_id == owner, ProjectModel.owner_id == owner
-                )
+                billed_projects = billed_projects.where(Expense.owner_id == owner)
+            included = ProjectModel.id.in_(billed_projects)
+            if project:
+                included = included | (ProjectModel.id == project)
+            project_query = select(ProjectModel.id, ProjectModel.name).where(included)
+            if owner:
+                project_query = project_query.where(ProjectModel.owner_id == owner)
             projects = session.execute(
-                project_query.distinct().order_by(ProjectModel.name, ProjectModel.id)
+                project_query.order_by(ProjectModel.name, ProjectModel.id)
             ).mappings()
             return {
                 "totals": totals,
@@ -297,9 +299,6 @@ class ExpenseReports:
             return [
                 dict(row)
                 for row in session.execute(
-                    select(UserModel.id, UserModel.email)
-                    .join(Expense, Expense.owner_id == UserModel.id)
-                    .distinct()
-                    .order_by(UserModel.email)
+                    select(UserModel.id, UserModel.email).order_by(UserModel.email)
                 ).mappings()
             ]

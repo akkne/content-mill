@@ -120,7 +120,7 @@ def me(
     return {
         "id": user.id,
         "display_name": user.display_name,
-        **({"is_admin": True} if is_admin(user.id) else {}),
+        **({"is_admin": True} if is_admin(user) else {}),
         "projects": [
             {"id": item.id, "name": item.name, "role": "owner"} for item in owned[:100]
         ],

@@ -6,6 +6,7 @@ from app.application.model_health import HealthReport, ModelHealth
 from app.container import model_health
 from app.presentation.http.dependencies import CurrentUser
 from app.presentation.http.routers.admin import router as admin_router
+from app.presentation.http.routers.admin_login import router as admin_login_router
 from app.presentation.http.routers.agent_tokens import router as agent_tokens_router
 from app.presentation.http.routers.auth import router as auth_router
 from app.presentation.http.routers.avatars import router as avatars_router
@@ -24,6 +25,7 @@ router = APIRouter()
 router.include_router(montage_router)
 router.include_router(motion_router)
 router.include_router(admin_router)
+router.include_router(admin_login_router)
 router.include_router(expenses_router)
 router.include_router(script_jobs_router)
 router.include_router(agent_tokens_router)

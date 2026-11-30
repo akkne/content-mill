@@ -23,7 +23,7 @@ export default async function Home() {
   const english = store.get(languageCookie)?.value === "en";
   const t = (ru: string, en: string) => (english ? en : ru);
   return (
-    <AppShell userName={user.display_name} isAdmin={user.is_admin}>
+    <AppShell userName={user.display_name}>
       <main
         id="main-content"
         className="mx-auto w-full max-w-[1600px] flex-1 px-8 py-[29px] motion-safe:animate-[overview-appear_.24s_ease-out] max-[950px]:px-6 max-sm:px-[17px] max-sm:py-[23px] min-[1500px]:px-[45px]"

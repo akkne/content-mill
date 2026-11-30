@@ -16,7 +16,7 @@ export default async function Montage({ searchParams }: { searchParams: Promise<
   const [projects, catalog, query] = await Promise.all([loadProjects(), projectRequest("/api/v1/montage"), searchParams]);
   const selected = projects.find(p => p.id === query.project)?.id ?? projects[0]?.id ?? "";
   const copies = selected && await projectRequest(`/api/v1/projects/${selected}/montage`);
-  return <AppShell userName={user.display_name} isAdmin={user.is_admin} section="Монтаж">
+  return <AppShell userName={user.display_name} section="Монтаж">
     <main className={content} id="main-content">
       <h1 className={pageTitle + " mb-5"}>{t("Шаблоны монтажа", "Editing templates")}</h1>
       {catalog.ok && (!copies || copies.ok)

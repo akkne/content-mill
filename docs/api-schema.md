@@ -115,3 +115,17 @@ Access действует 15 минут, refresh — 14 дней. Оба зна�
 ## Проверка моделей
 
 `GET /api/v1/model-health` доступен по пользовательской сессии, включая администратора. Возвращает `checked_at` в UTC и массив `models` с полями `model`, `purpose` и `status`. Возможные состояния — `available`, `unconfigured`, `unavailable` и `not_cached`. [Правила проверки](decisions/0069-model-health.md).
+
+## Административная CRM
+
+`POST /api/v1/auth/admin-sso/start` начинает вход через настроенный OpenID Connect. Callback фронтенда сверяет state и передаёт одноразовый код, nonce и PKCE verifier в `POST /api/v1/auth/admin-sso/complete`. После подтверждения email существующего аккаунта из списка бэкенд выдаёт сессию. В `GET /api/v1/me` такая сессия получает `is_admin: true`.
+
+| GET-маршрут под `/api/v1/admin` | Данные |
+| --- | --- |
+| `/users` | Поиск по имени и почте, число проектов, пагинация через offset и limit |
+| `/users/{owner}` | Карточка пользователя и его проекты с коммерческими параметрами |
+| `/users/{owner}/projects/{project}` | Дерево базы знаний и готовые ролики |
+| `/users/{owner}/projects/{project}/nodes/{node}` | Версии и содержимое документа либо подписанная ссылка на медиа. Параметр version выбирает версию |
+| `/expenses` | Общий отчёт с фильтрами owner, project, video, start, end и page |
+
+Все маршруты таблицы проверяют административную сессию. Несовпадение пользователя, проекта или файла при чтении базы знаний даёт 404. [Настройка доступа](../infra/README.md#административная-crm).

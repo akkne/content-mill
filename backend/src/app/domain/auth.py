@@ -9,6 +9,7 @@ class User:
     email: str
     display_name: str
     password_hash: str
+    verified_email: str | None = None
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class RefreshSession:
     expires_at: datetime
     revoked_at: datetime | None
     rotated_at: datetime | None
+    verified_email: str | None = None
 
 
 @dataclass(frozen=True)

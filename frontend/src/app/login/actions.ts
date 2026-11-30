@@ -47,7 +47,7 @@ async function authenticate(mode: "login" | "register" | "owner-setup", formData
   if (response.status === 422) return t("Проверьте введённые данные", "Check the information you entered");
   if (!response.ok) return t("Сервер недоступен. Повторите попытку позже", "Server unavailable. Try again later");
   await setSession(await response.json() as TokenPair);
-  redirect(mode === "owner-setup" ? "/admin" : "/");
+  redirect("/");
 }
 
 export async function logoutAction(): Promise<string> {

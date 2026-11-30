@@ -45,6 +45,7 @@ class RefreshSessionModel(Base):
     )
     user_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id"))
     family_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True))
+    verified_email: Mapped[str | None] = mapped_column(String(254))
     refresh_hash: Mapped[str] = mapped_column(Text, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
