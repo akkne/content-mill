@@ -256,3 +256,17 @@ def current_model_probes() -> list[ModelProbe]:
 @lru_cache(maxsize=1)
 def model_health() -> ModelHealth:
     return ModelHealth(current_model_probes)
+
+
+def animation_library():
+    from app.application.knowledge.animations import AnimationLibrary
+    from app.infrastructure.animations.renderer import render_animation
+
+    models, _ = text_models()
+    return AnimationLibrary(
+        SqlAlchemyProjectUnitOfWork,
+        S3DocumentStore(),
+        models.get(AstraCli.model),
+        agent_files(),
+        render_animation,
+    )

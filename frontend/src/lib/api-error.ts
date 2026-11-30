@@ -1,6 +1,12 @@
 import type { Translate } from "./interface-language";
 
 const messages: Record<string, string> = {
+  "Для генерации анимаций подключите Codex.": "Connect Codex to generate animations.",
+  "В папке анимации нужны animation.py и params.json.": "The animation folder must contain animation.py and params.json.",
+  "Проверьте animation.py и params.json в папке анимации.": "Check animation.py and params.json in the animation folder.",
+  "Выберите изображение или видео проекта.": "Choose a project image or video.",
+  "Исполнитель анимаций занят. Повторите позже.": "The animation renderer is busy. Try again shortly.",
+  "Codex не смог подготовить рабочую анимацию. Уточните движение и повторите.": "Codex could not render this animation. Refine the motion brief and try again.",
   "Выберите отдельное фото товара.": "Choose a separate product photo.",
   "Сначала замените задание на фотографию.": "Revise the photo request first.",
   "Проверьте задание на замену фотографии.": "Check the replacement photo request.",

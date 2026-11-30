@@ -1,5 +1,6 @@
 """Word-indexed editorial decisions and the versioned, offline frame timeline."""
 
+import json
 from itertools import pairwise
 from typing import Annotated, Literal
 
@@ -110,8 +111,36 @@ class Rate(Data):
     hours: int = Field(gt=0, le=24)
 
 
+class LibraryGraphic(Data):
+    kind: Literal["animation"]
+    template_id: str = Field(min_length=1, max_length=40)
+    params_json: str = Field(default="{}", max_length=8000)
+    category: Literal["chart", "insert"] = "insert"
+
+    def parameters(self, defaults):
+        changes = json.loads(self.params_json)
+        if not isinstance(changes, dict) or changes.keys() - defaults.keys():
+            raise ValueError("Use only the template's declared parameters")
+        for k, value in changes.items():
+            sample = defaults[k]
+            if type(value) is not type(sample) and not (
+                type(value) in (int, float) and type(sample) in (int, float)
+            ):
+                raise ValueError("Keep the parameter types of the selected animation")
+        return {**defaults, **changes}
+
+
 Visual = Annotated[
-    Face | Card | Statement | Share | Calendar | Money | Age | Paths | Rate,
+    LibraryGraphic
+    | Face
+    | Card
+    | Statement
+    | Share
+    | Calendar
+    | Money
+    | Age
+    | Paths
+    | Rate,
     Field(discriminator="kind"),
 ]
 
@@ -215,7 +244,10 @@ class ReferencePlan(Data):
         ):
             raise ValueError("Illustrate the story with an approved project photo")
         if self.profile == "edit" and not any(
-            isinstance(s.visual, (Card, Age, Calendar, Share, Rate, Money, Paths))
+            isinstance(
+                s.visual,
+                (LibraryGraphic, Card, Age, Calendar, Share, Rate, Money, Paths),
+            )
             for s in self.scenes
         ):
             raise ValueError("Choose an edit template that illustrates the script")

@@ -719,10 +719,25 @@ class VideoProduction:
                         f"{video.title[:72]} · {video.id}",
                     )
                     state["folder"] = str(folder.id)
-                entry = ExampleEntry(name, None, name, kind, body, fmt)
+                parent = UUID(state["folder"])
+                label = name
+                if name.startswith("Анимации/"):
+                    parts = name.split("/")
+                    paths = state.setdefault("animation_folders", {})
+                    for depth, part in enumerate(parts[:-1], start=1):
+                        path = "/".join(parts[:depth])
+                        if path not in paths:
+                            paths[path] = str(
+                                work.knowledge.create(
+                                    video.project_id, parent, "folder", part
+                                ).id
+                            )
+                        parent = UUID(paths[path])
+                    label = parts[-1]
+                entry = ExampleEntry(label, None, label, kind, body, fmt)
                 node = create_entry(
                     video.project_id,
-                    UUID(state["folder"]),
+                    parent,
                     entry,
                     work.knowledge,
                     self.store,

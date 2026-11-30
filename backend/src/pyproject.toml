@@ -42,3 +42,5 @@ line-length = 88
 "app.domain.motion" = ["styles.json", "reels.json"]
 
 "app.infrastructure.video" = ["reference_fonts/*"]
+
+"app.infrastructure.animations" = ["samples/*.mp4"]

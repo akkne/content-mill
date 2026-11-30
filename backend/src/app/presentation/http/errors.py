@@ -84,3 +84,7 @@ def handle_validation_error(_: Request, error: RequestValidationError) -> JSONRe
             }
         },
     )
+
+
+def knowledge_error(request: Request, error: Exception) -> JSONResponse:
+    return handle_http_error(request, translate(error))
