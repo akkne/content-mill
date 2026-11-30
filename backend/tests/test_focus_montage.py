@@ -150,10 +150,10 @@ def test_explicit_push_has_sharp_endpoints_and_moves_in_the_middle(tmp_path):
     img = Image.new("RGB", (90, 160), "white")
     ImageDraw.Draw(img).rectangle((31, 55, 60, 110), fill="red")
     img.save(path)
-    crop = dict(left=0.25, top=0.25, right=0.75, bottom=0.75)
+    crop = {"left": 0.25, "top": 0.25, "right": 0.75, "bottom": 0.75}
     for pace in ("fast", "slow"):
         motion = TypeAdapter(Motion).validate_python(
-            dict(kind="zoom", pace=pace, end_crop=crop, region=crop)
+            {"kind": "zoom", "pace": pace, "end_crop": crop, "region": crop}
         )
         shot = DetailPicture(path, motion, {}, DetailStyle(layout="portrait"), "ru")
         first, mid, last = (shot.render(t) for t in (0, 0.5, 1))
