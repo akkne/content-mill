@@ -12,9 +12,14 @@ import {
 
 function redirectOnHost(request: NextRequest, path: string) {
   const url = new URL(path, request.url);
-  url.host = request.headers.get("host") || url.host;
   if (request.headers.get("x-forwarded-proto") === "https")
     url.protocol = "https:";
+  const host = request.headers.get("host");
+  if (host) {
+    // Setting URL.host without a port would retain the Next.js listener port.
+    url.port = "";
+    url.host = host;
+  }
   return NextResponse.redirect(url);
 }
 
@@ -45,9 +50,9 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname === "/" &&
     isInterfaceLanguage(lang)
   ) {
-    const url = request.nextUrl.clone();
-    url.searchParams.delete("lang");
-    const response = NextResponse.redirect(url);
+    const params = new URLSearchParams(request.nextUrl.searchParams);
+    params.delete("lang");
+    const response = redirectOnHost(request, params.size ? `/?${params}` : "/");
     response.cookies.set(languageCookie, lang, languageCookieOptions);
     return response;
   }
