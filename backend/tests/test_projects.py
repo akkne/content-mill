@@ -2866,6 +2866,20 @@ def test_subtitles_belong_to_style_and_pin_font_versions(login, video_model):
         assert len(catalog) == len({row["accent"] for row in catalog}) == 30
         preset = next(p for p in catalog if p["preset"] == "inter")
         style = {k: v for k, v in preset.items() if k != "family"} | {"finish": "depth"}
+        style.update(
+            font_size=86,
+            weight=450,
+            alignment="right",
+            placement="bottom",
+            tracking=4,
+            stroke_color="#571722",
+            stroke_width=6,
+            stroke_position="center",
+            shadow="on",
+            shadow_angle=-30,
+            shadow_opacity=65,
+            background=True,
+        )
         change = {"style": style, "version": 1}
         assert client.put(path, json=change).json() == {"version": 2}
         assert client.put(path, json=change).status_code == 409

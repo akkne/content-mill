@@ -16,7 +16,11 @@ from app.domain.subtitles import PRESETS, SubtitleStyle
 from app.infrastructure.database.repositories.editing_catalog import catalog_entries
 from app.infrastructure.editing.subtitle_fonts import font_entries
 from app.infrastructure.starter_prompts.templates import TEMPLATES
-from app.infrastructure.video.subtitle_layer import styled_layer, subtitle_masks
+from app.infrastructure.video.subtitle_layer import (
+    caption_y,
+    styled_layer,
+    subtitle_masks,
+)
 from app.presentation.http.dependencies import CurrentUser, KnowledgeServiceDependency
 from app.presentation.http.errors import translate
 
@@ -104,33 +108,45 @@ def subtitle_catalog(user: CurrentUser):
 class SubtitlePreview(SubtitleStyle):
     language: Literal["ru", "en"] = "ru"
     masks: bool = False
+    panel: Literal["legacy", "sample", "frame"] = "legacy"
 
 
 def preview_words(language):
     words = (
-        (
-            "А водителям бесплатно раздавали"
-            if language == "ru"
-            else "Drivers got it for free"
-        )
-        .upper()
-        .split()
-    )
+        "А водителям бесплатно раздавали"
+        if language == "ru"
+        else "Drivers got it for free"
+    ).split()
     return [
         (word, i == (2 if language == "ru" else 4), True)
         for i, word in enumerate(words)
     ]
 
 
-@lru_cache(maxsize=180)
-def preview_masks(preset, finish, language):
-    style = SubtitleStyle(preset=preset, finish=finish)
-    masks = subtitle_masks(preview_words(language), style)
-    # One vertical strip lets the browser recolor all six masks with one fetch.
-    alpha = Image.new("L", (1080, 260 * len(masks)))
+def preview_geometry(layer_height, panel, style):
+    if panel == "frame":
+        return (360, 640), round(caption_y(style, layer_height, 1320) / 3)
+    height = 260 if panel == "legacy" else 520
+    return (1080, height), (height - layer_height) // 2
+
+
+@lru_cache(maxsize=96)
+def preview_masks(style):
+    masks = subtitle_masks(preview_words(style.language), style)
+    if style.panel == "legacy":
+        masks = (masks[1:3] if style.finish == "shadow" else masks[3:5]) + masks[5:]
+    (width, height), y = preview_geometry(masks[0].height, style.panel, style)
+    strip = Image.new("LA", (width, height * len(masks)), (255, 0))
+    alpha = Image.new("L", strip.size)
     for i, mask in enumerate(masks):
-        alpha.paste(mask, (0, i * 260 + (260 - mask.height) // 2))
-    strip = Image.new("LA", alpha.size, (255, 0))
+        if width != mask.width:
+            mask = mask.resize(
+                (width, max(1, round(mask.height / 3))), Image.Resampling.LANCZOS
+            )
+        # Clip each mask within its own panel even at the largest effect sizes.
+        tile = Image.new("L", (width, height))
+        tile.paste(mask, (0, y))
+        alpha.paste(tile, (0, height * i))
     strip.putalpha(alpha)
     output = BytesIO()
     strip.save(output, "PNG")
@@ -140,14 +156,15 @@ def preview_masks(preset, finish, language):
 @router.get("/subtitles/preview")
 def subtitle_preview(user: CurrentUser, style: Annotated[SubtitlePreview, Query()]):
     if style.masks:
-        return Response(
-            preview_masks(style.preset, style.finish, style.language),
-            media_type="image/png",
+        return Response(preview_masks(style), media_type="image/png")
+    layer = styled_layer(preview_words(style.language), style)
+    size, y = preview_geometry(layer.height, style.panel, style)
+    if style.panel == "frame":
+        layer = layer.resize(
+            (size[0], max(1, round(layer.height / 3))), Image.Resampling.LANCZOS
         )
-    parts = preview_words(style.language)
-    layer = styled_layer(parts, style)
-    image = Image.new("RGB", (1080, 260), "#101012")
-    image.paste(layer, (0, (260 - layer.height) // 2), layer)
+    image = Image.new("RGB", size, "#101012")
+    image.paste(layer, (0, y), layer)
     output = BytesIO()
     image.save(output, "PNG")
     return Response(content=output.getvalue(), media_type="image/png")

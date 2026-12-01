@@ -25,7 +25,7 @@ from app.infrastructure.editing.transitions import compose as compose_transition
 from app.infrastructure.video import reference_graphics as g
 from app.infrastructure.video.asset_preview import check_size
 from app.infrastructure.video.detail_motion import DetailPicture
-from app.infrastructure.video.subtitle_layer import styled_layer
+from app.infrastructure.video.subtitle_layer import caption_y, styled_layer
 
 SIZE = (1080, 1920)
 FOCUS_CAPTION_Y = 1400
@@ -134,7 +134,13 @@ def caption_image(plan, group, active, portrait, light, accent_rise=0, font_path
         last = number.last if number else i
         text = number.text if number else plan.words[i].text
         emph = group.accent_word is not None and i <= group.accent_word <= last
-        parts.append((text.upper(), emph, i <= active))
+        parts.append(
+            (
+                text if getattr(plan, "subtitle_style", None) else text.upper(),
+                emph,
+                i <= active,
+            )
+        )
         i = last + 1
     if selected := getattr(plan, "subtitle_style", None):
         return styled_layer(parts, selected, font_paths, accent_rise)
@@ -676,11 +682,15 @@ def render_files(
                                     layer,
                                     (
                                         0,
-                                        round(visual.caption_height * 1920)
-                                        if kind == "face"
-                                        else FOCUS_CAPTION_Y
-                                        if detail_layout and not windowed
-                                        else 1320,
+                                        caption_y(
+                                            plan.subtitle_style,
+                                            layer.height,
+                                            round(visual.caption_height * 1920)
+                                            if kind == "face"
+                                            else FOCUS_CAPTION_Y
+                                            if detail_layout and not windowed
+                                            else 1320,
+                                        ),
                                     ),
                                     layer,
                                 )
@@ -930,7 +940,14 @@ class ReferenceMedia:
                         picture.draw(frame, progress)
                     frame.paste(
                         layer,
-                        (0, 1320 if scene.visual.photo_window else FOCUS_CAPTION_Y),
+                        (
+                            0,
+                            caption_y(
+                                plan.subtitle_style,
+                                layer.height,
+                                1320 if scene.visual.photo_window else FOCUS_CAPTION_Y,
+                            ),
+                        ),
                         layer,
                     )
                     layouts[key] = preview_jpeg(
@@ -948,9 +965,13 @@ class ReferenceMedia:
                     layer,
                     (
                         0,
-                        FOCUS_CAPTION_Y
-                        if fast_edit and not scene.visual.photo_window
-                        else 1320,
+                        caption_y(
+                            plan.subtitle_style,
+                            layer.height,
+                            FOCUS_CAPTION_Y
+                            if fast_edit and not scene.visual.photo_window
+                            else 1320,
+                        ),
                     ),
                     layer,
                 )

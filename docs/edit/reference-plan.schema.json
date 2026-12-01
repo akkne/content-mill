@@ -1275,6 +1275,232 @@
           ],
           "title": "Finish",
           "type": "string"
+        },
+        "font_size": {
+          "default": 69,
+          "maximum": 112,
+          "minimum": 28,
+          "title": "Font Size",
+          "type": "integer"
+        },
+        "weight": {
+          "default": 700,
+          "maximum": 900,
+          "minimum": 300,
+          "title": "Weight",
+          "type": "integer"
+        },
+        "italic": {
+          "default": false,
+          "title": "Italic",
+          "type": "boolean"
+        },
+        "underline": {
+          "default": false,
+          "title": "Underline",
+          "type": "boolean"
+        },
+        "letter_case": {
+          "default": "upper",
+          "enum": [
+            "upper",
+            "original",
+            "lower"
+          ],
+          "title": "Letter Case",
+          "type": "string"
+        },
+        "tracking": {
+          "default": 0,
+          "maximum": 12,
+          "minimum": -3,
+          "title": "Tracking",
+          "type": "integer"
+        },
+        "line_gap": {
+          "default": 12,
+          "maximum": 48,
+          "minimum": 0,
+          "title": "Line Gap",
+          "type": "integer"
+        },
+        "alignment": {
+          "default": "center",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Alignment",
+          "type": "string"
+        },
+        "placement": {
+          "default": "scene",
+          "enum": [
+            "scene",
+            "top",
+            "middle",
+            "bottom"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "fill_opacity": {
+          "default": 100,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Fill Opacity",
+          "type": "integer"
+        },
+        "stroke_color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "const": "auto",
+              "type": "string"
+            }
+          ],
+          "default": "auto",
+          "title": "Stroke Color"
+        },
+        "stroke_width": {
+          "anyOf": [
+            {
+              "const": "auto",
+              "type": "string"
+            },
+            {
+              "maximum": 12,
+              "minimum": 0,
+              "type": "integer"
+            }
+          ],
+          "default": "auto",
+          "title": "Stroke Width"
+        },
+        "stroke_position": {
+          "default": "outer",
+          "enum": [
+            "outer",
+            "center",
+            "inner"
+          ],
+          "title": "Stroke Position",
+          "type": "string"
+        },
+        "stroke_opacity": {
+          "default": 100,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Stroke Opacity",
+          "type": "integer"
+        },
+        "shadow": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "title": "Shadow",
+          "type": "string"
+        },
+        "shadow_color": {
+          "default": "#55545E",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Shadow Color",
+          "type": "string"
+        },
+        "shadow_opacity": {
+          "default": 100,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Shadow Opacity",
+          "type": "integer"
+        },
+        "shadow_angle": {
+          "default": 53,
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Shadow Angle",
+          "type": "integer"
+        },
+        "shadow_distance": {
+          "default": 10,
+          "maximum": 40,
+          "minimum": 0,
+          "title": "Shadow Distance",
+          "type": "integer"
+        },
+        "shadow_blur": {
+          "default": 2.5,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Shadow Blur",
+          "type": "number"
+        },
+        "shadow_spread": {
+          "default": 2,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Shadow Spread",
+          "type": "integer"
+        },
+        "depth_size": {
+          "default": 8,
+          "maximum": 18,
+          "minimum": 1,
+          "title": "Depth Size",
+          "type": "integer"
+        },
+        "depth_color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "const": "auto",
+              "type": "string"
+            }
+          ],
+          "default": "auto",
+          "title": "Depth Color"
+        },
+        "background": {
+          "default": false,
+          "title": "Background",
+          "type": "boolean"
+        },
+        "background_color": {
+          "default": "#121217",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Background Color",
+          "type": "string"
+        },
+        "background_opacity": {
+          "default": 75,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Background Opacity",
+          "type": "integer"
+        },
+        "background_padding": {
+          "default": 14,
+          "maximum": 36,
+          "minimum": 0,
+          "title": "Background Padding",
+          "type": "integer"
+        },
+        "background_radius": {
+          "default": 10,
+          "maximum": 36,
+          "minimum": 0,
+          "title": "Background Radius",
+          "type": "integer"
         }
       },
       "title": "SubtitleStyle",
