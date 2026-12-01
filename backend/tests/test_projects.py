@@ -2376,7 +2376,8 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
                     "insert": 330,
                 }
                 assert board["scenes"][1]["executor"] == "motion_agent"
-                assert board["scenes"][1]["visual"] == {"kind": "share", "percent": 10}
+                assert board["scenes"][1]["visual"]["kind"] == "motion_brief"
+                assert board["scenes"][1]["visual"]["category"] == "chart"
             assert (
                 worker.lipsync.submit.call_count
                 == worker.precision.submit.call_count
