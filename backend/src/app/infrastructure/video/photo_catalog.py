@@ -21,11 +21,11 @@ MET = "https://collectionapi.metmuseum.org/public/collection"
 
 
 def commons_media(client, query, media_types=("video", "bitmap")):
-    terms = set(re.findall(r"\w+", query.casefold()))
+    query_words = set(re.findall(r"\w+", query.casefold()))
 
     def relevance(page):
         title = set(re.findall(r"\w+", page.get("title", "").casefold()))
-        return (-len(terms & title), page.get("index", 0))
+        return (-len(query_words & title), page.get("index", 0))
 
     for media in media_types:
         try:
