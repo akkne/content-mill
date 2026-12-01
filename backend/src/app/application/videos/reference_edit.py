@@ -134,7 +134,9 @@ class ReferenceEdit:
             return self.read(saved)
         fonts = (self.settings.get("subtitles") or {}).get("files", {})
         if version in fonts.values():
-            return self.job.read(self.video.project_id, version, pinned_subtitle=True)[1]
+            return self.job.read(self.video.project_id, version, pinned_subtitle=True)[
+                1
+            ]
         return self.job.read(self.video.project_id, version)[1]
 
     def step(self):
