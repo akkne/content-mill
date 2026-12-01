@@ -169,6 +169,8 @@ class EditingCatalogModel(Base):
 
 
 class KnowledgeNodeModel(PublicObject, Base):
+    music_duration_ms: Mapped[int | None]
+    music_start_ms: Mapped[int | None]
     english_name: Mapped[str | None] = mapped_column(String(160))
 
     __tablename__ = "knowledge_nodes"

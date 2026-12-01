@@ -3,12 +3,20 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.music import DEFAULT_MUSIC_VOLUME
 from app.domain.video import DEFAULT_EDITING_STYLE
 
 
 class CastRow(BaseModel):
     character_id: UUID
     voice_id: UUID | None = None
+
+
+class MusicSelection(BaseModel):
+    track_id: UUID
+    version_id: UUID
+    start_ms: int | None = Field(default=None, ge=0)
+    volume: float = Field(default=DEFAULT_MUSIC_VOLUME, ge=0, le=1, allow_inf_nan=False)
 
 
 class VideoInput(BaseModel):
@@ -33,6 +41,7 @@ class VideoInput(BaseModel):
     sources: list[UUID] = Field(default_factory=list, max_length=100)
     speaker_source_id: UUID | None = None
     product_photo_id: UUID | None = None
+    music: MusicSelection | None = None
     narrator_id: UUID | None = None
     heygen_lipsync: bool = False
     assemble: bool = False

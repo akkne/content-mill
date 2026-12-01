@@ -19,6 +19,8 @@ import {
   uploadMediaVersion,
 } from "../../knowledge/upload-media";
 import { CastPicker, type CastRow } from "./cast-picker";
+import { MusicPanel, type ReelMusic } from "@/app/knowledge/music/music-panel";
+import type { MusicWorkspace } from "@/lib/music";
 import { Cover } from "../cover";
 import { createVideo } from "../actions";
 
@@ -26,13 +28,14 @@ import { createVideo } from "../actions";
 export function Wizard({
   projectCode, projectId,
   initialCreationId, initialMontage,
-  data,
+  data, library,
 }: {
   initialCreationId: string;
   initialMontage?: string;
   projectCode: string;
   projectId: string;
   data: VideoOptions;
+  library: MusicWorkspace;
 }) {
   const t = useTranslator();
   const labels = {
@@ -68,7 +71,10 @@ export function Wizard({
   }
   const [portraitId, setPortraitId] = useState("");
   const [productPhoto, setProductPhoto] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [mediaUploading, setUploading] = useState(false);
+  const [musicUploading, setMusicUploading] = useState(false);
+  const uploading = mediaUploading || musicUploading;
+  const [music, setMusic] = useState<ReelMusic | null>(null);
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
   const [selectedNarrator, setNarrator] = useState("");
@@ -111,7 +117,7 @@ export function Wizard({
           className={workPanel + " self-start"}
           onSubmit={(e) => {
             e.preventDefault();
-            if (saving) return;
+            if (saving || uploading) return;
             if(cast.some(r=>!r.character_id)){setError(t("Выберите аватар в каждой строке.","Choose an avatar for each row."));setStep(0);return;}
             if (selectedVersions.size > 100) {
               setError(t("Выберите не более 100 файлов для ролика.", "Select up to 100 files for the video."));
@@ -130,6 +136,7 @@ export function Wizard({
             }
             setError("");
             const values = new FormData(e.currentTarget);
+            if (music) values.set("music", JSON.stringify({ track_id: music.track.id, version_id: music.track.version_id, start_ms: music.start_ms, volume: music.volume }));
             const submit = (e.nativeEvent as SubmitEvent)
               .submitter as HTMLButtonElement;
             if (step < 2 && submit?.value !== "draft") {
@@ -206,6 +213,7 @@ export function Wizard({
                   maxLength={2000}
                 />
               </label>
+              <MusicPanel active={step === 0} library={library} reel={{ mix: music, change: setMusic }} onBusy={setMusicUploading} />
               {!recording && <CastPicker data={data} rows={cast} change={changeCast}/>}
               {!recording && <label className={fieldLabel}>
                 {t("Голос рассказчика для всего ролика", "Narrator voice for the whole reel")}
@@ -345,6 +353,7 @@ export function Wizard({
                   t("Персонажи и голоса", "Characters and voices"),
                   cast.map(r=>(data.avatars.find(a=>a.id===r.character_id)?.name??"")+" · "+(data.cast_voices.find(v=>v.id===r.voice_id)?.name??t("Без реплик","No dialogue"))).join(", ") || t("Не выбраны","None selected"),
                 ],
+                [t("Фоновая музыка", "Background music"), music ? `${music.track.name} · ${music.start_ms / 1000} ${t("с", "s")} · ${Math.round(music.volume * 100)}%` : t("Без музыки", "No music")],
                 ...(selectedPhoto ? [[t("Фотовставка", "Photo cutaway"), selectedPhoto.name]] : []),
                 [t("Материалы", "Materials"), attachments.length + t(" файлов", " files")],
               ].map(([k, v]) => (

@@ -34,6 +34,14 @@ def ensure_library_folder(
     return repo.create(project, None, "folder", candidate, role)
 
 
+def personal_workspace(work, owner):
+    project, fresh = work.repository.avatar_workspace(owner)
+    if fresh:
+        for label, role in (("Аватары", "avatars"), ("Голоса", "voices")):
+            work.knowledge.create(project, None, "folder", label, role)
+    return project
+
+
 class AvatarLibrary:
     def __init__(self, work: ProjectUnitOfWorkFactory, store: DocumentStore):
         self.work = work
@@ -41,10 +49,7 @@ class AvatarLibrary:
 
     def workspace(self, owner: UUID) -> UUID:
         with self.work() as work:
-            project, fresh = work.repository.avatar_workspace(owner)
-            if fresh:
-                for label, role in (("Аватары", "avatars"), ("Голоса", "voices")):
-                    work.knowledge.create(project, None, "folder", label, role)
+            project = personal_workspace(work, owner)
             work.commit()
             return project
 

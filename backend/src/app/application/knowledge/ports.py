@@ -34,6 +34,9 @@ class KnowledgeRepository(Protocol):
     def latest_file_objects(
         self, node_ids: list[UUID]
     ) -> dict[UUID, tuple[str, int]]: ...
+    def music_tracks(
+        self, project: UUID, folder: UUID
+    ) -> list[tuple[KnowledgeNode, DocumentVersion]]: ...
     def versions(self, node_id: UUID) -> list[DocumentVersion]: ...
     def search(
         self, project_id: UUID, query: str, limit: int

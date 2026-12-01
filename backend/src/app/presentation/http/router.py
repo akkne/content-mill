@@ -15,6 +15,7 @@ from app.presentation.http.routers.knowledge import router as knowledge_router
 from app.presentation.http.routers.media import router as media_router
 from app.presentation.http.routers.montage import router as montage_router
 from app.presentation.http.routers.motion import router as motion_router
+from app.presentation.http.routers.music import router as music_router
 from app.presentation.http.routers.projects import router as projects_router
 from app.presentation.http.routers.public_links import router as public_links_router
 from app.presentation.http.routers.script_jobs import router as script_jobs_router
@@ -33,6 +34,7 @@ router.include_router(script_jobs_router)
 router.include_router(agent_tokens_router)
 router.include_router(videos_router)
 router.include_router(media_router)
+router.include_router(music_router)
 router.include_router(avatars_router)
 router.include_router(voices_router)
 router.include_router(auth_router)

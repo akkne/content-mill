@@ -1,6 +1,7 @@
 import { openPublicRoute } from "@/lib/public-links";
 import { randomUUID } from "node:crypto";
 import { loadVideos, type VideoOptions } from "@/lib/videos";
+import { loadMusic } from "@/lib/music";
 import { Wizard } from "./wizard";
 
 export default async function NewVideo({
@@ -11,13 +12,15 @@ export default async function NewVideo({
 }) {
   const { id: code } = await params;
   const { project: id, montage } = await openPublicRoute("/projects/[project]/videos/new", { project: code }, await searchParams, ["montage"]);
+  const [data, music] = await Promise.all([loadVideos<VideoOptions>(id, "/options"), loadMusic()]);
   return (
     <Wizard
       initialMontage={montage}
       projectCode={code}
       projectId={id}
       initialCreationId={randomUUID()}
-      data={await loadVideos<VideoOptions>(id, "/options")}
+      data={data}
+      library={music}
     />
   );
 }

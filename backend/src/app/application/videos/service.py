@@ -12,6 +12,7 @@ from app.application.knowledge.montage import (
     install_template,
     style_folders,
 )
+from app.application.knowledge.music import pin_music
 from app.application.knowledge.subtitles import install_subtitles, subtitle_snapshot
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
@@ -267,6 +268,7 @@ class VideoService:
                 p.name for p in context.products
             }:
                 raise InvalidVideo("Выберите товар из текущего проекта")
+            pin_music(work, project, settings)
             voice = settings.get("voice")
             if voice and voice != "Без озвучки":
                 voices = work.videos.voices(project)

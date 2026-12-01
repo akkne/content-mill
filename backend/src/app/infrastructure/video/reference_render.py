@@ -185,6 +185,32 @@ def caption_image(plan, group, active, portrait, light, accent_rise=0, font_path
     return layer
 
 
+def soundtrack_args(audio_stats, duration, music=None):
+    narration = audio_filter(audio_stats) + f",atrim=duration={duration:.9f}"
+    if not music or music[0]["volume"] == 0:
+        return ["-map", "0:v", "-map", "1:a:0", "-af", narration]
+    mix, path = music
+    # Seek the music input only. The narration remains the master clock.
+    return [
+        "-ss",
+        str(mix["start_ms"] / 1000),
+        "-i",
+        str(path),
+        "-map",
+        "0:v",
+        "-filter_complex",
+        (
+            f"[1:a:0]{narration},aresample=48000[voice];"
+            f"[2:a:0]atrim=duration={duration:.9f},loudnorm=I=-14.5:TP=-1.2:LRA=9,"
+            f"aresample=48000,volume={mix['volume']}[bed];"
+            "[voice][bed]amix=inputs=2:duration=first:normalize=0,"
+            "alimiter=limit=0.87:level=0:latency=1[mixed]"
+        ),
+        "-map",
+        "[mixed]",
+    ]
+
+
 def render_files(
     plan: ReferencePlan,
     audio: Path,
@@ -193,6 +219,7 @@ def render_files(
     target: Path,
     *,
     draft=False,
+    music=None,
 ):
     if wav_clock(audio) != (plan.samples, plan.sample_rate):
         raise ValueError("Master differs from plan clock")
@@ -233,15 +260,9 @@ def render_files(
             "pipe:0",
             "-i",
             str(audio),
-            "-map",
-            "0:v",
-            "-map",
-            "1:a:0",
+            *soundtrack_args(stats, plan.samples / plan.sample_rate, music),
             "-vf",
             f"scale={width}:-2",
-            "-af",
-            audio_filter(stats)
-            + f",atrim=duration={plan.samples / plan.sample_rate:.9f}",
             "-ar",
             "48000",
             "-c:a",
@@ -734,6 +755,8 @@ def render_files(
             "draft": draft,
             "audio_sha256": hashlib.sha256(audio.read_bytes()).hexdigest(),
         }
+        if music:
+            report["music"] = music[0]
         out.replace(target)
         return report
 
@@ -783,6 +806,7 @@ def main():
         faces,
         folder / ("draft.mp4" if args.draft else "final.mp4"),
         draft=args.draft,
+        music=(assets["music"], folder / "music.mp3") if "music" in assets else None,
     )
     if plan.detail_style and not args.draft:
         for name, data in phone_review(str(folder / "final.mp4"), plan):
@@ -1012,7 +1036,7 @@ class ReferenceMedia:
             ("layer.mov", "file", "video/quicktime", layer),
         ]
 
-    def render(self, plan, audio, images, faces, draft):
+    def render(self, plan, audio, images, faces, draft, *, music=None):
         with TemporaryDirectory(prefix="cm-reference-") as tmp:
             folder = Path(tmp)
             master = folder / "narration.wav"
@@ -1028,7 +1052,15 @@ class ReferenceMedia:
                 path.write_bytes(data)
                 windows[key] = (path, offset)
             out = folder / "film.mp4"
-            report = render_files(plan, master, pictures, windows, out, draft=draft)
+            soundtrack = None
+            if music:
+                mix, data = music
+                track = folder / "music.mp3"
+                track.write_bytes(data)
+                soundtrack = (mix, track)
+            report = render_files(
+                plan, master, pictures, windows, out, draft=draft, music=soundtrack
+            )
             photo.cache_clear()
             return out.read_bytes(), report
 

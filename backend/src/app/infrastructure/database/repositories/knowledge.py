@@ -40,6 +40,8 @@ def as_node(model: KnowledgeNodeModel) -> KnowledgeNode:
         model.library_avatar_id,
         model.english_name,
         public_id("node", model.public_number),
+        model.music_duration_ms,
+        model.music_start_ms,
     )
 
 
@@ -197,6 +199,29 @@ class SqlAlchemyKnowledgeRepository:
             )
             objects.update({node: (key, size) for node, key, size in rows})
         return objects
+
+    def music_tracks(self, project: UUID, folder: UUID):
+        node, version = KnowledgeNodeModel, DocumentVersionModel
+        latest = (
+            select(func.max(DocumentVersionModel.version))
+            .where(DocumentVersionModel.node_id == node.id)
+            .correlate(node)
+            .scalar_subquery()
+        )
+        rows = self.session.execute(
+            select(node, version)
+            .join(version, version.node_id == node.id)
+            .where(
+                node.project_id == project,
+                node.parent_id == folder,
+                node.archived_at.is_(None),
+                node.music_duration_ms.is_not(None),
+                version.version == latest,
+                version.format == "audio/mpeg",
+            )
+            .order_by(node.name, node.id)
+        )
+        return [(as_node(n), as_version(v)) for n, v in rows]
 
     def versions(self, node_id: UUID) -> list[DocumentVersion]:
         models = self.session.scalars(
