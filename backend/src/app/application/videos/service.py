@@ -562,6 +562,8 @@ class VideoService:
                     state.setdefault("photo_replacements", {})[str(issue["scene"])] = (
                         updated
                     )
+                    for key in ("photo_search_briefs", "photo_attempts"):
+                        state.get(key, {}).pop(str(issue["scene"]), None)
                     state.pop("photo_issue")
                     state["stage"] = "reference_photo_search"
                     video.status = "generating"

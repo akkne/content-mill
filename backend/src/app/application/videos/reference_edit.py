@@ -78,7 +78,7 @@ Use a statement for a concise question or conclusion, not a replacement for avai
 On each scene give the fact's provenance in source. Use language for all display text.
 Use product_photo_id on the relevant claim when supplied. For EVERY photo and reveal supply a brief:
 subject, era/place if relevant, exact cue heard in that scene, duration_seconds, documentary or
-illustrative, and a short English catalogue query (2–5 terms naming the object and date). Keep camera and crop instructions in direction. Derive these from the
+illustrative, and a simple English catalogue query (1–3 words naming the main subject). Prefer a representative illustration unless the narration requires visual proof of identity. For illustrations omit dates, place, angle and secondary props from the query. Keep camera and crop instructions in direction. Derive these from the
 screenwriter's photo instructions. Documentary means the source must prove the subject and context.
 Use a relevant selected clip from video_ids for moving subjects. Exclude style references and speaker recordings. Give its exact version ID as asset. For existing images use an exact inventory ID as asset; otherwise use an empty asset and let the
 photo editor search. Leave provenance, sha256 and framing to the photo editor. Cover the whole speech in caption groups of 1–5 words, contiguous
