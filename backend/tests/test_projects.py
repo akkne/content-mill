@@ -2099,7 +2099,8 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
     worker.lipsync = Mock()
     worker.reference_renderer = Mock()
     worker.reference_renderer.animation_files.return_value = [
-        ("layer.mov", "file", "video/quicktime", b"layer")
+        ("preview.mp4", "video", "video/mp4", b"preview"),
+        ("layer.mov", "file", "video/quicktime", b"layer"),
     ]
     worker.reference_renderer.portrait.return_value = b"normalized image"
     worker.reference_renderer.render.return_value = (b"rendered", {})
@@ -2130,6 +2131,29 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             "script_application": "ведущий",
         }
     )
+
+    def graphic_reply(instruction, text, images):
+        payload = json.loads(text)
+        if "templates" in payload:
+            return json.dumps({"template_id": None, "reason": "Original mechanism"})
+        if "sample_frames" in payload:
+            assert len(images) == 4
+            return json.dumps({"approved": True, "observation": "The object rises"})
+        return json.dumps(
+            {
+                "name": "Рост дерева",
+                "english": "Growing tree",
+                "code": "def draw_frame(image, frame, frames, result_frame, params): pass",
+                "config": {"description": "Высота дерева", "params": {}},
+            }
+        )
+
+    worker.model.generate.side_effect = graphic_reply
+    monkeypatch.setattr(
+        worker.preview,
+        "render",
+        lambda *args, **kwargs: f"frame-{kwargs.get('at_ms', 0)}".encode(),
+    )
     worker.model.generate_word_plan.return_value = json.dumps(
         {
             "target_percent": {"presenter": 20, "photo": 0, "chart": 25, "insert": 55},
@@ -2138,15 +2162,20 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
                 {
                     "direction": "Раскрыть условие на опорном слове",
                     "start_word": i,
-                    "result_word": i,
+                    "result_word": i if i in (0, 6, 13, 19) else i + 1,
                     "source": "Условный пример",
                     "visual": {"kind": "face"}
                     if i in (0, 6, 13, 19)
-                    else {"kind": "share", "percent": 10}
-                    if i == 1
-                    else {"kind": "statement", "title": "Условие"},
+                    else {
+                        "kind": "motion_brief",
+                        "category": "chart" if i in (1, 3) else "insert",
+                        "subject": "Дерево",
+                        "opening": "Саженец",
+                        "action": "Растёт",
+                        "result": "Полная крона",
+                    },
                 }
-                for i in (0, 1, 6, 7, 13, 14, 19)
+                for i in (0, 1, 3, 6, 7, 10, 13, 14, 16, 19)
             ],
             "captions": [{"first": i, "last": i + 1} for i in range(0, 20, 2)],
         }
@@ -2247,6 +2276,9 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             assert item["settings"]["edit_profile"] == "edit"
             context = json.loads(worker.model.generate_word_plan.call_args.args[1])
             assert context["word_columns"][2:] == ["start_frame", "end_frame"]
+            assert "animation_catalog" not in context
+            assert "template_id" not in json.dumps(context["schema"])
+            assert "Задание на движение.md" not in context["project_directions"]
             assert "files" not in context["editing_catalog"]
             assert "Проверка рендера.md" not in context["project_directions"]
             assert (

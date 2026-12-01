@@ -1,6 +1,6 @@
 """Editorial brief shared by the screenwriter, storyboard planner and scene agents."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
@@ -10,6 +10,8 @@ from app.application.videos.reference_plan import (
     Data,
     Decision,
     Decisions,
+    Face,
+    MotionBrief,
     ReferencePlan,
 )
 
@@ -29,7 +31,6 @@ FORMAT = {
 
 EDITORIAL_CONTEXT = {
     "default_screen_time_percent": DEFAULT_MIX,
-    "formats_by_template": FORMAT,
     "reference_examples": [
         (
             "Apple, 22.60 s: 4.87 s presenter, 7.50 s photos including a masked logo, "
@@ -66,6 +67,7 @@ class ScreenTime(Data):
 
 
 class DirectedScene(Decision):
+    visual: Annotated[Face | Card | MotionBrief, Field(discriminator="kind")]
     direction: str = Field(min_length=1, max_length=900)
 
 
@@ -76,8 +78,8 @@ class StoryboardDecisions(Decisions):
 
 
 class FocusScreenTime(ScreenTime):
-    presenter: Literal[30]
-    photo: Literal[64]
+    presenter: Literal[25]
+    photo: Literal[50]
 
 
 class FocusDecisions(StoryboardDecisions):
@@ -91,15 +93,9 @@ def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
     for i, scene in enumerate(plan.scenes):
         category = (
             scene.visual.category
-            if scene.visual.kind == "animation"
+            if scene.visual.kind in {"animation", "motion_brief"}
             else FORMAT[scene.visual.kind]
         )
-        if (
-            isinstance(choice, FocusDecisions)
-            and isinstance(scene.visual, Card)
-            and scene.visual.artwork
-        ):
-            category = "insert"
         frames[category] += scene.end_frame - scene.start_frame
         tasks.append(
             {
@@ -120,6 +116,28 @@ def storyboard(plan: ReferencePlan, choice: StoryboardDecisions):
         )
     actual = {k: round(100 * v / plan.frames, 2) for k, v in frames.items()}
     target = choice.target_percent.model_dump()
+    if isinstance(choice, StoryboardDecisions):
+        budget = target["chart"] + target["insert"]
+        # One readable beat per ~2.5 s of graphic time at the standard mix.
+        expected = round(plan.frames * budget / (100 * plan.fps * 2.5))
+        actual_graphics = (frames["chart"] + frames["insert"]) * 100 / plan.frames
+        if abs(actual_graphics - budget) > 5:
+            raise ValueError(
+                f"Graphic time is {actual_graphics:.1f}%, target {budget}%"
+            )
+        graphics = [s for s in plan.scenes if isinstance(s.visual, MotionBrief)]
+        if len(graphics) < expected:
+            raise ValueError(
+                f"Distribute the graphic time over at least {expected} distinct animated beats"
+            )
+        for scene in graphics:
+            if (
+                scene.result_frame - scene.start_frame < 6
+                or scene.end_frame - scene.result_frame < 6
+            ):
+                raise ValueError(
+                    "Allow at least six frames for the action and six for the resolved pose"
+                )
     for category, percent in target.items():
         if abs(actual[category] - percent) > 5 or bool(percent) != bool(
             frames[category]

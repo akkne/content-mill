@@ -23,11 +23,12 @@ from app.application.videos.production import (
 from app.application.videos.reel_media import Word
 from app.application.videos.reference_plan import (
     Card,
-    LibraryGraphic,
+    MotionBrief,
     ReferencePlan,
     build_plan,
     word_frame,
 )
+from app.application.videos.scene_animation import produce_animation
 from app.application.videos.service import edit_folders
 from app.application.videos.storyboard import (
     EDITORIAL_CONTEXT,
@@ -64,17 +65,17 @@ class ReferenceRenderer(Protocol):
 
 
 DIRECTION = """Edit the approved recording using the indexed words as the clock, first word index 0.
-For profile edit use one workflow: select numerical graphics for verified quantities, and a photo card or reveal for an object or place. Use actual word indices. The source photograph is chosen on the approved timeline. For a graphic first check animation_catalog. If an attached template illustrates the beat, select kind animation, use its exact template_id and category, and put grounded parameter overrides in params_json as a JSON object string. The result_word anchors the motion. Use the native visual formats when appropriate. For a comparison use real values, clearly labelled axes and time periods.
+Design each animation independently as a motion_brief: name a tangible subject, opening composition,
+visible physical change and final state. A viewer should understand the action with the text hidden.
+Describe the visual idea before any implementation. Use chart for quantities and insert for other animated scenes.
 Return a single JSON object matching schema. For every scene write a self-contained direction for its executor: subject and framing, first visible state, movement or crop, cue and final hold. State what the viewer learns. Use actual parameters in visual. A scene starts on start_word plus offset_frames (30 fps), ends on the next scene.
 Choose four separate presenter windows: opening action, two turns, last words. Budget the entire recording in frames using editorial_context. Start from editorial_context.default_screen_time_percent, adapt to the niche and evidence, and explain your choice in mix_reason. target_percent must total 100. Match each target within five percentage points. Count a photographic reveal within the photo window. The first cut usually falls
 within 1–1.5 seconds. Let evidence develop over successive scenes. Allow one long stretch off face.
 Numbers: dark full-screen graphic, hard cuts, result visible ON its result_word and held for at least
-12 frames after the end of that word. Pick only supported facts or explicitly hypothetical arithmetic. Use rate
-with sample, hour, day phases for observed quantities and conditional extrapolation. For comparisons
-supply actual series, units, period and source, or mark an illustrative comparison visibly in the unit or period label.
+12 frames after the end of that word. Pick only supported facts or explicitly hypothetical arithmetic. Use verified series, units, periods and sources for comparisons.
 Story: prioritize approved pictures of the person, place, object, evidence or action; a repeated
 picture must show new information. Dark matted photo cards, one subject and soft transitions.
-Use a statement for a concise question or conclusion, not a replacement for available photos.
+Let the depicted action explain the conclusion.
 On each scene give the fact's provenance in source. Use language for all display text.
 Use product_photo_id on the relevant claim when supplied. For EVERY photo and reveal supply a brief:
 subject, era/place if relevant, exact cue heard in that scene, duration_seconds, documentary or
@@ -291,24 +292,21 @@ class ReferenceEdit:
             payload["background_music"] = {
                 key: music[key] for key in ("name", "version_id", "start_ms", "volume")
             }
-        catalog = self.settings.get("animation_catalog", {})
         subtitles = self.settings.get("subtitles")
         if subtitles:
             payload["subtitle_style"] = subtitles["style"]
         payload["editing_catalog"] = {
             k: v
             for k, v in self.settings.get("editing_catalog", {}).items()
-            if k != "files"
+            if k in {"effect", "transition"}
         }
-        payload["animation_catalog"] = [
-            {"template_id": key, "name": item["name"], **item["config"]}
-            for key, item in catalog.items()
-        ]
         payload["project_directions"] = {
             s["name"]: self.asset(s["id"]).decode()
             for s in directions
             if s["name"]
             not in {
+                "Задание на движение.md",
+                "Хронометраж примера.md",
                 "Рабочая папка v2.md",
                 "Сохранение и ссылка.md",
                 "Проверка рендера.md",
@@ -322,32 +320,15 @@ class ReferenceEdit:
 start_frame + offset_frames is the boundary; the next cut (or duration_frames) ends the shot.
 Use only fields needed by the selected visual and omit optional defaults.
 If given previous_plan and correction, repair that plan while preserving valid decisions.
-Review the saved editing_catalog and animation_catalog for each beat.
-If the context calls for a different cut, transition or animation, generate your own for that scene.
-For a custom cut between cutaways use transition.kind=custom and supply start/end polygons of a moving reveal mask
-in normalized frame coordinates with corresponding vertices. For a custom graphic use kind=animation,
-template_id=custom, and generated with Pillow draw_frame(image, frame, frames, result_frame, params) code and config.
-The transparent canvas is 1080x1920. Image, ImageDraw, math and font(size) are available. No imports.
-For a saved graphic omit generated and use its template_id. Apply only the selected subtitle style;
+Use the editing_catalog for cuts and photographic effects. For a custom cut between cutaways use
+transition.kind=custom with corresponding start/end mask vertices. At the default 25% graphic budget aim for
+three distinct illustrated beats per 30 seconds; scale with graphic time. Allow a lead-in to result_word
+and hold the resolved pose, at least six frames each. Apply the selected subtitle style;
 switch white lettering to black over white. """
         )
         if focus:
-            payload["editorial_context"] = {
-                **EDITORIAL_CONTEXT,
-                "default_screen_time_percent": {
-                    "presenter": 30,
-                    "photo": 64,
-                    "chart": 0,
-                    "insert": 6,
-                },
-                "reference_examples": [
-                    "Michelin, 757 frames at 30 fps: four presenter windows (227 frames), seven photographic/cutaway windows (481 frames), calendar (49 frames)."
-                ],
-                "editorial_rule": "Keep the measured Michelin mix. Split the six graphic percentage points between chart and insert according to the evidence.",
-            }
             instruction += """ Build the same presenter-led reel as Michelin: preserve the approved
-character, four face windows, photographic evidence, and project photo search. The four face windows must total 25–30% of duration_frames. Budget standalone
-artwork under insert. First plan the cuts and source photos, then direct movement inside these windows.
+character, four face windows, photographic evidence, and project photo search. The four face windows target 25% of duration_frames. Set photo=50, split the remaining 25 between chart and insert. Count a photographed artwork as photo. First plan the cuts and source photos, then direct movement inside these windows.
 Choose detail_style from project directions, using caption_face=project for Michelin typography. Use intent on stills and give exact additional image
 IDs in references for a second state or registered foreground and clean plate. The photo editor
 sets motion geometry after opening the originals. For diagrams supplied as artwork set artwork=true.
@@ -387,17 +368,6 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                     )
                 for scene in plan.scenes:
                     visual = scene.visual
-                    if isinstance(visual, LibraryGraphic):
-                        if visual.template_id == "custom" and visual.generated:
-                            config = visual.generated.config.model_dump()
-                        elif visual.template_id in catalog and not visual.generated:
-                            config = catalog[visual.template_id]["config"]
-                        else:
-                            raise ValueError(
-                                "Select a saved template or supply a custom graphic"
-                            )
-                        visual.category = config["category"]
-                        visual.parameters(config["params"])
                     if isinstance(visual, Card):
                         if visual.motion:
                             raise ValueError(
@@ -593,6 +563,26 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
         return [], 0
 
     def render(self, plan, audio, draft):
+        layers = {}
+        for index, scene in enumerate(plan.scenes):
+            if scene.visual.kind in {"face", "photo", "reveal"}:
+                continue
+            prefix = f"Анимации/{index + 1:02d}-{scene.visual.kind}/"
+            layer = prefix + "layer.mov"
+            if layer not in self.state.get("files", {}):
+                if isinstance(scene.visual, MotionBrief):
+                    files = produce_animation(self, plan, scene)
+                else:
+                    files = self.job.reference_renderer.animation_files(
+                        scene,
+                        self.settings.get("animation_catalog", {}),
+                        plan.accent,
+                        plan.language,
+                    )
+                return [
+                    (prefix + name, kind, fmt, body) for name, kind, fmt, body in files
+                ], 0
+            layers[f"animation-layer-{index}"] = layer
         images = {
             s.visual.asset: self.read(s.visual.asset)
             if s.visual.sha256
@@ -604,22 +594,7 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
             if isinstance(scene.visual, Card):
                 for key in companions(scene.visual.motion):
                     images[key] = self.asset(key)
-        for index, scene in enumerate(plan.scenes):
-            if scene.visual.kind in {"face", "photo", "reveal"}:
-                continue
-            prefix = f"Анимации/{index + 1:02d}-{scene.visual.kind}/"
-            layer = prefix + "layer.mov"
-            if layer not in self.state.get("files", {}):
-                files = self.job.reference_renderer.animation_files(
-                    scene,
-                    self.settings.get("animation_catalog", {}),
-                    plan.accent,
-                    plan.language,
-                )
-                return [
-                    (prefix + name, kind, fmt, body) for name, kind, fmt, body in files
-                ], 0
-            images[f"animation-layer-{index}"] = self.read(layer)
+        images.update({key: self.read(path) for key, path in layers.items()})
         if plan.subtitle_style:
             for name, version in self.settings["subtitles"]["files"].items():
                 images["subtitle/" + name] = self.asset(version)
