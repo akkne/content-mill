@@ -408,3 +408,18 @@ def test_topic_lead_image_requires_a_commons_license():
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         assert not list(topic_image(client, "dictionary"))
+
+
+def test_illustration_review_drops_superseded_documentary_staging():
+    edit, plan, _, _, _ = setup_edit()
+    plan.scenes[0].visual.brief.image_type = "illustrative"
+    plan.scenes[0].direction = "Show the exact edition title"
+    original = edit.job.model.generate
+
+    def review(instruction, payload, images):
+        assert "representative" in instruction
+        assert json.loads(payload)["direction"] == "whole or detail crop"
+        return original(instruction, payload, images)
+
+    edit.job.model.generate = review
+    assert pick_photo(edit, plan)[0][0][0] == "photo-01.jpg"
