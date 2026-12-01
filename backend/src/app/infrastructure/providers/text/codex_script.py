@@ -65,14 +65,29 @@ class CodexCli:
         return self._session(instructions, text, images, [], ())
 
     def generate_photo(self, instructions: str, text: str, images: list[str]) -> str:
-        return self._session(
-            instructions,
-            text,
-            images,
-            [],
-            timeout=120,
-            config_args=("-c", 'model_reasoning_effort="low"'),
-        )
+        config = ("-c", 'model_reasoning_effort="low"')
+        if self.auth_file is not None:
+            # Short concurrent photo jobs on the pilot can stall after a WebSocket handshake.
+            config += (
+                "-c",
+                'model_provider="photo_https"',
+                "-c",
+                'model_providers.photo_https.name="OpenAI"',
+                "-c",
+                'model_providers.photo_https.base_url="https://chatgpt.com/backend-api/codex"',
+                "-c",
+                'model_providers.photo_https.wire_api="responses"',
+                "-c",
+                "model_providers.photo_https.requires_openai_auth=true",
+                "-c",
+                "model_providers.photo_https.supports_websockets=false",
+            )
+        try:
+            return self._session(
+                instructions, text, images, [], timeout=55, config_args=config
+            )
+        except TimeoutExpired as error:
+            raise TimeoutError("Photo model timed out") from error
 
     def generate_word_plan(
         self, instructions: str, text: str, images: list[str]
