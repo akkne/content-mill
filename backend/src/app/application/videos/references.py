@@ -9,6 +9,8 @@ from app.domain.video_references import visual_references
 
 
 class ReferencePreview(PreviewRenderer, Protocol):
+    def motion_strip(self, data: bytes) -> tuple[list[int], bytes]: ...
+
     def reference_frames(self, data: bytes, mime: str) -> list[tuple[int, bytes]]: ...
 
 

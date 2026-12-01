@@ -28,7 +28,7 @@ from app.application.videos.reference_plan import (
     build_plan,
     word_frame,
 )
-from app.application.videos.scene_animation import produce_animation
+from app.application.videos.scene_animation import produce_animation, style_previews
 from app.application.videos.service import edit_folders
 from app.application.videos.storyboard import (
     EDITORIAL_CONTEXT,
@@ -59,7 +59,9 @@ class ReferenceRenderer(Protocol):
         *,
         music: tuple[dict, bytes] | None = None,
     ) -> tuple[bytes, dict]: ...
-    def animation_files(self, scene, catalog, accent, language): ...
+    def animation_files(
+        self, scene, catalog, accent, language, *, style_examples=None
+    ): ...
     def phone_review(self, film: bytes, plan: ReferencePlan) -> dict[str, bytes]: ...
     def preview(self, film: bytes) -> bytes: ...
 
@@ -135,8 +137,11 @@ class ReferenceEdit:
         if saved:
             return self.read(saved)
         fonts = (self.settings.get("subtitles") or {}).get("files", {})
-        if version in fonts.values():
-            return self.job.read(self.video.project_id, version, pinned_subtitle=True)[
+        if (
+            version in fonts.values()
+            or version in style_previews(self.settings).values()
+        ):
+            return self.job.read(self.video.project_id, version, include_archived=True)[
                 1
             ]
         return self.job.read(self.video.project_id, version)[1]

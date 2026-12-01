@@ -2132,13 +2132,26 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
         }
     )
 
-    def graphic_reply(instruction, text, images):
+    def graphic_reply(instruction, text, images, *media):
         payload = json.loads(text)
         if "templates" in payload:
-            return json.dumps({"template_id": None, "reason": "Original mechanism"})
+            return json.dumps(
+                {
+                    "template_id": None,
+                    "example_ids": payload["available_style_examples"][:2],
+                    "reason": "Original mechanism",
+                }
+            )
         if "sample_frames" in payload:
-            assert len(images) == 4
-            return json.dumps({"approved": True, "observation": "The object rises"})
+            assert len(images) == 4 + len(payload["style_examples"])
+            return json.dumps(
+                {
+                    "approved": True,
+                    "matches_style": True,
+                    "observation": "The object rises",
+                }
+            )
+        assert len(images) == len(payload["style_examples"]) == 2
         return json.dumps(
             {
                 "name": "Рост дерева",
@@ -2149,6 +2162,7 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
         )
 
     worker.model.generate.side_effect = graphic_reply
+    worker.model.generate_edit.side_effect = graphic_reply
     monkeypatch.setattr(
         worker.preview,
         "render",
