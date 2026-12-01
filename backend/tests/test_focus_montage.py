@@ -45,7 +45,7 @@ def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold(
         ]
     ]
     params = {
-        "target_percent": {"presenter": 30, "photo": 64, "chart": 0, "insert": 6},
+        "target_percent": {"presenter": 25, "photo": 50, "chart": 10, "insert": 15},
         "mix_reason": "Хронометраж Мишлен",
         "detail_style": {},
         "scenes": scenes,

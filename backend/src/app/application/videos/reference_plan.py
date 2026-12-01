@@ -160,6 +160,15 @@ class Rate(Data):
     hours: int = Field(gt=0, le=24)
 
 
+class MotionBrief(Data):
+    kind: Literal["motion_brief"]
+    category: Literal["chart", "insert"]
+    subject: Label
+    opening: str = Field(min_length=1, max_length=400)
+    action: str = Field(min_length=1, max_length=400)
+    result: str = Field(min_length=1, max_length=400)
+
+
 class LibraryGraphic(Data):
     kind: Literal["animation"]
     template_id: str = Field(min_length=1, max_length=40)
@@ -182,6 +191,7 @@ class LibraryGraphic(Data):
 
 Visual = Annotated[
     LibraryGraphic
+    | MotionBrief
     | Face
     | Card
     | Statement
@@ -299,6 +309,7 @@ class ReferencePlan(Data):
         face_frames = face_count = 0
         if self.profile == "numbers" and not any(
             isinstance(s.visual, (Age, Calendar, Share, Rate, Money, Paths))
+            or (isinstance(s.visual, MotionBrief) and s.visual.category == "chart")
             for s in self.scenes
         ):
             raise ValueError(
@@ -311,7 +322,17 @@ class ReferencePlan(Data):
         if self.profile == "edit" and not any(
             isinstance(
                 s.visual,
-                (LibraryGraphic, Card, Age, Calendar, Share, Rate, Money, Paths),
+                (
+                    MotionBrief,
+                    LibraryGraphic,
+                    Card,
+                    Age,
+                    Calendar,
+                    Share,
+                    Rate,
+                    Money,
+                    Paths,
+                ),
             )
             for s in self.scenes
         ):

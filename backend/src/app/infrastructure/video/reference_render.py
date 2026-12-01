@@ -1057,9 +1057,10 @@ class ReferenceMedia:
             )
             code = selected["code"]
             params = visual.parameters(selected["config"]["params"])
-            if not visual.generated:
-                versions = selected.get(
-                    "versions", {"preset": selected.get("document_version")}
+            if visual.template_id in catalog:
+                original = catalog[visual.template_id]
+                versions = original.get(
+                    "versions", {"preset": original.get("document_version")}
                 )
             title = selected["name"]
             english = selected.get("english")
@@ -1088,6 +1089,11 @@ class ReferenceMedia:
             "result_frame": result,
             "params": params,
             "versions": versions,
+            **(
+                {"template_id": visual.template_id}
+                if visual.kind == "animation"
+                else {}
+            ),
             "source_sha256": hashlib.sha256(code.encode()).hexdigest(),
         }
         return [
