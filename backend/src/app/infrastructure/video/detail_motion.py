@@ -13,6 +13,8 @@ STAGE = (952, 1100)
 
 
 def original(path):
+    if isinstance(path, Image.Image):
+        return path.convert("RGBA")
     with Image.open(path, formats=["JPEG", "PNG", "WEBP"]) as source:
         check_size(*source.size)
         return ImageOps.exif_transpose(source).convert("RGBA")

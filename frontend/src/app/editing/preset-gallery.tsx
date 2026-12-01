@@ -23,8 +23,10 @@ export async function PresetGallery({ library, project }: {
   const t = await getTranslator();
   const response = await projectRequest(`/api/v1/${library}`);
   const presets: Preset[] = response.ok ? await response.json() : [];
-  const order = ["swipe", "wipe", "zoom_in", "zoom_out", "dissolve", "push_fast", "push_slow", "focus_dim", "focus_marker", "focus_outline", "caption_accent", "route_trace", "registered_reveal", "book_parallax", "year_counter"];
-  if (library === "transitions") presets.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+  const order = library === "transitions"
+    ? ["swipe", "wipe", "zoom_in", "zoom_out", "dissolve", "push_fast", "push_slow", "registered_reveal"]
+    : ["black_window", "focus_dim", "focus_marker", "focus_outline", "route_trace", "book_parallax"];
+  presets.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
   return <AppShell userName={user.display_name} section="Монтаж">
     <main id="main-content" className={content}>
       <h1 className={pageTitle + " mb-5"}>{t("Шаблоны монтажа", "Editing templates")}</h1>
@@ -41,19 +43,15 @@ export async function PresetGallery({ library, project }: {
             <p>{t(preset.description, preset.english_description)}</p>
             <details><summary className="cursor-pointer font-bold">{t("Вызов из раскадровки", "Storyboard call")}</summary>
               <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-sm">{JSON.stringify(preset.storyboard_call ?? { transition: { kind: preset.slug, frames: preset.frames, version: preset.version } }, null, 2)}</pre>
-              <p className="mt-2 text-sm">{library === "effects"
+              <p className="mt-2 text-sm">{preset.slug === "black_window"
                 ? t("Добавьте эти поля в visual видеоперебивки стиля «В фокусе».", "Add these fields to the visual object of an In Focus video cutaway.")
-                : preset.slug === "caption_accent"
-                ? t("Укажите accent_word в нужной группе captions. Индексы слов отсчитываются от начала мастер-записи.", "Set accent_word in the matching captions group. Word indices are counted from the start of the master recording.")
-                : preset.slug === "year_counter"
-                ? t("Добавьте сцену в раскадровку. Python ниже создаёт calendar-years.mov и привязывает слой к девятой сцене в assets.json.", "Add the scene to the storyboard. The Python below creates calendar-years.mov and binds the layer to scene nine in assets.json.")
                 : preset.storyboard_call
-                  ? t("Пример сцены из выпуска. Для своей речи замените номера слов и укажите материалы проекта.", "Example scene from the edit. Use your own word indices and project assets.")
+                  ? t("Подставьте материалы, координаты и номера слов своей сцены.", "Use your scene’s assets, coordinates and word indices.")
                   : t("Добавьте в visual входящего фото или видеоплана.", "Add this to the incoming photo or video shot’s visual object.")}</p>
             </details>
             <details><summary className="cursor-pointer font-bold">{t("Исходник Python", "Python source")}</summary>
               <pre className="mt-2 max-h-80 overflow-auto text-sm">{preset.code}</pre>
-              {library === "effects" && <a className="underline" download={`${preset.slug}_v${preset.version}.py`}
+              {preset.storyboard_call && <a className="underline" download={`${preset.slug}_v${preset.version}.py`}
                 href={`data:text/plain;charset=utf-8,${encodeURIComponent(preset.code)}`}>{t("Скачать Python-код", "Download Python source")}</a>}
               {preset.slug === "wipe" && <a className="underline" download href="/transitions/lamppost.png">lamppost.png</a>}
               {preset.optics_code && <><p className="mt-3 font-mono text-sm">optics.py</p>
@@ -62,13 +60,16 @@ export async function PresetGallery({ library, project }: {
                 <summary className="cursor-pointer font-mono text-sm">detail_motion.py</summary>
                 <pre className="mt-2 max-h-80 overflow-auto text-sm">{preset.motion_code}</pre>
               </details>}
-              {library === "transitions" && preset.storyboard_call ? <p className="mt-3 text-sm text-muted">
-                <a className="underline" href="https://github.com/akkne/content-mill/blob/main/docs/edit/focus/README.md">{t("Исходники, авторы и сборка «В фокусе»", "In Focus sources, credits and build guide")}</a>
-              </p> : <p className="mt-3 text-sm text-muted">
-                {library === "effects" ? t("Фрагмент фильма ", "Footage adapted from ") : t("Видеофрагменты и маска адаптированы из фильма ", "Footage and matte adapted from ")}
+              {preset.version === 2 && <p className="mt-3 text-sm">
+                {t("Запуск в Python-окружении Content Mill", "Run in the Content Mill Python environment")}
+                <code className="block overflow-x-auto">python {preset.slug}_v2.py {preset.slug} preview.mp4{preset.slug === "registered_reveal" && " --detail detail.png"}</code>
+                {preset.slug === "registered_reveal" && t("Без --detail появится чёрный квадрат.", "Omit --detail to use the black square.")}
+              </p>}
+              <p className="mt-3 text-sm text-muted">
+                {t("Кадры из фильма ", "Footage from ")}
                 <a className="underline" href="https://mango.blender.org/about/">Tears of Steel</a>
                 {" · © Blender Foundation · "}<a className="underline" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>
-              </p>}
+              </p>
             </details>
           </article>;
         })}
