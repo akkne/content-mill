@@ -25,7 +25,14 @@ def list_videos(
     user: CurrentUser,
     service: Service,
     status: Literal[
-        "all", "draft", "generating", "failed", "ready", "planned", "published"
+        "all",
+        "draft",
+        "generating",
+        "stopped",
+        "failed",
+        "ready",
+        "planned",
+        "published",
     ] = "all",
     q: str = Query(default="", max_length=180),
 ) -> dict:

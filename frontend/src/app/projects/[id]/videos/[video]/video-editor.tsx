@@ -112,6 +112,7 @@ export function VideoEditor({
   const sceneStage = ["frame", "collect_frame", "submit", "collect", "speech", "collect_speech", "sync", "collect_sync", "mix_speech", "dub"].includes(stoppedStage);
   const uncertainOrder = (referenceOrder && reason === "lipsync_failed") || ["reference_presenter", "reference_precision", "reference_office", "precision", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
   const failed = item.status === "failed";
+  const stopped = item.status === "stopped";
   const draft = item.status === "draft";
   const [tab, setTab] = useState("publication");
   const [confirm, setConfirm] = useState(false);
@@ -214,7 +215,7 @@ export function VideoEditor({
         <span className="inline-block rounded-full bg-selected px-3 py-1 font-bold text-selected-ink">
           {badge(t)[item.status]}
         </span>
-        {!draft && !working && !failed && (
+        {!draft && !working && !failed && !stopped && (
           <div className="flex flex-wrap gap-2">
             {Object.entries({ publication: t("Публикация", "Publication"), script: t("Сценарий", "Script"), log: t("Журнал", "Log") }).map(([key, label]) => (
               <button
@@ -234,7 +235,7 @@ export function VideoEditor({
             ))}
           </div>
         )}
-        {working || failed ? (
+        {working || failed || stopped ? (
           <div className={workPanel}>
             <h2 className="text-xl font-bold">{production ? (stages[failed ? stoppedStage : production.stage] ?? badge(t)[item.status]) : badge(t)[item.status]}</h2>
             <progress
@@ -244,6 +245,10 @@ export function VideoEditor({
               max={100}
             />
             <p>{item.progress}%</p>
+            {working && <button type="button" className={secondaryButton + " my-3"} disabled={pending || production?.stop_requested}
+              onClick={() => act("stop")}>{production?.stop_requested
+                ? t("Останавливаем после текущей операции…", "Stopping after the current operation…")
+                : t("Остановить генерацию видео", "Stop video generation")}</button>}
             {failed && <div role="alert" className="my-3 grid gap-2 border-l-2 border-current pl-3">
               {sceneStage && typeof production?.index === "number" && <p className="text-sm font-semibold">
                 {t("Сцена", "Scene")} {production.index + 1} / {Math.ceil(item.settings.duration / (item.settings.short_shots ? 4 : 8))}
@@ -260,8 +265,11 @@ export function VideoEditor({
                 : newOrder ? t("Повтор отправит новый заказ для этой сцены. Провайдер может списать средства.", "Retry submits a new order for this scene. The provider may charge for it.")
                 : ["script", "edit", "storyboard", "reference_analysis"].includes(resumeStage) ? t("Повтор продолжит этап подготовки. Новый вызов модели расходует квоту.", "Retry resumes preparation. A new model call uses quota.")
                 : t("Повтор возобновит обработку с сохранённого этапа.", "Retry resumes processing from the saved stage.")}</p>
-              <button disabled={pending} className={secondaryButton + " justify-self-start"} onClick={() => act("assemble", uncertainOrder ? "new_order" : "")}>{uncertainOrder ? t("Создать новый платный заказ", "Create a new paid order") : polling ? t("Получить результат заказа", "Retrieve order result") : t("Повторить этап", "Retry stage")}</button>
             </div>}
+            {(failed || stopped) && <button disabled={pending} className={secondaryButton + " my-3"}
+              onClick={() => act("assemble", uncertainOrder ? "new_order" : "")}>{!stopped && uncertainOrder
+                ? t("Создать новый платный заказ", "Create a new paid order")
+                : !stopped && polling ? t("Получить результат заказа", "Retrieve order result") : t("Повторить этап", "Retry stage")}</button>}
             <ol className="list-inside list-decimal space-y-2">
               {item.journal.map((line) => (
                 <li key={line}>{line}</li>

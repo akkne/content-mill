@@ -1,6 +1,6 @@
 import json
 from contextlib import ExitStack
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from uuid import UUID, uuid4
 
@@ -16,12 +16,14 @@ from app.application.knowledge.music import pin_music
 from app.application.knowledge.style_library import library_snapshot
 from app.application.knowledge.subtitles import subtitle_snapshot
 from app.application.projects.ports import ProjectUnitOfWorkFactory
+from app.application.videos.cancellation import INTERRUPTIBLE_STAGES
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.presenter_photo import approve_photo
 from app.application.videos.references import planning_stage
 from app.domain.project import ProjectContext, ProjectNotFound
 from app.domain.video import (
     EDITING_DIRECTIONS,
+    MOCK_SECONDS,
     REEL_EDIT_STYLE,
     VIDEO_DURATIONS,
     InvalidVideo,
@@ -514,12 +516,23 @@ class VideoService:
             if action == "view":
                 work.commit()
                 return video
-            if video.status == "generating" and action != "duplicate":
+            if action == "stop" and video.status == "stopped":
+                return video
+            if video.status == "generating" and action not in ("duplicate", "stop"):
                 raise InvalidVideo("Действие недоступно для этого ролика")
             if action == "delete":
                 work.videos.delete(video)
             else:
-                if (
+                if action == "stop" and video.status == "generating":
+                    state = video.settings.get("production", {})
+                    if (
+                        state.get("claim")
+                        and state["stage"] not in INTERRUPTIBLE_STAGES
+                    ):
+                        state["stop_requested"] = True
+                    else:
+                        video.stop_generation(datetime.now(UTC))
+                elif (
                     action == "script"
                     and not video.settings.get("speaker_source_id")
                     and video.settings.get("production", {}).get("stage")
@@ -555,6 +568,11 @@ class VideoService:
                     video.ready_at = datetime.now(UTC)
                 elif action == "caption":
                     video.caption = value
+                elif action == "assemble" and video.status == "stopped":
+                    video.status = "generating"
+                    video.ready_at = datetime.now(UTC)
+                    if "production" not in video.settings:
+                        video.ready_at += timedelta(seconds=MOCK_SECONDS)
                 elif action == "assemble" and video.status in ("draft", "failed"):
                     if (
                         video.settings.get("production", {}).get("stage")

@@ -21,6 +21,7 @@ from app.application.knowledge.ports import DocumentStore
 from app.application.knowledge.seed_documents import create_entry
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.scripts.jobs import ScriptModel
+from app.application.videos.cancellation import INTERRUPTIBLE_STAGES, claim_active
 from app.application.videos.cast import avatar_references, validate_cast_scene
 from app.application.videos.output_names import video_output_name
 from app.application.videos.presenter_photo import save_photo
@@ -439,6 +440,8 @@ def document(name: str, value: object) -> tuple[str, str, str, bytes]:
 
 
 def model_json(generate, schema, instruction, payload, images, *media):
+    if (active := claim_active.get()) and not active():
+        raise RuntimeError("Video stage stopped")
     result = generate(
         instruction,
         json_text({**payload, "schema": schema.model_json_schema()}),
@@ -521,6 +524,7 @@ class VideoProduction:
                         "reason": "order_unconfirmed",
                     }
                 state.pop("claim")
+                state.pop("stop_requested", None)
                 work.videos.save(video)
                 work.commit()
                 return True
@@ -537,6 +541,13 @@ class VideoProduction:
 
         try:
             with ExitStack() as stack:
+                if state["stage"] in INTERRUPTIBLE_STAGES:
+
+                    def active():
+                        with self.work() as work:
+                            return work.videos.active_claim(video.id, claim)
+
+                    stack.callback(claim_active.reset, claim_active.set(active))
                 if state["stage"] in {
                     "script",
                     "reference_source",
@@ -638,6 +649,7 @@ class VideoProduction:
                         state["stage"] = "speech"
                 state["error"] = code
                 state.pop("claim")
+                state.pop("stop_requested", None)
                 saved.status = "failed"
                 saved.generation_finished_at = datetime.now(UTC)
                 saved.ready_at = None
@@ -762,6 +774,11 @@ class VideoProduction:
                     "version": str(version.id),
                 }
             state.pop("claim")
+            if (
+                locked.settings["production"].get("stop_requested")
+                and video.status == "generating"
+            ):
+                video.stop_generation(datetime.now(UTC))
             if video.status == "ready":
                 video.generation_finished_at = datetime.now(UTC)
             video.ready_at = (
