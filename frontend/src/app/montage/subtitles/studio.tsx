@@ -7,6 +7,8 @@ import { useState, useTransition } from "react";
 import { useInterfaceLanguage, useTranslator } from "@/app/interface-language";
 import { field, fieldLabel, primaryButton, workPanel } from "@/app/ui-styles";
 import type { Project } from "@/lib/projects";
+import { ColorPicker } from "./color-picker";
+import { LivePreview } from "./live-preview";
 import { saveSubtitles } from "./actions";
 
 export type SubtitleStyle = { preset: string; color: string; accent: string; finish: "outline" | "shadow" | "depth" };
@@ -26,16 +28,14 @@ function StyleEditor({ presets, folder, project }: { presets: SubtitlePreset[]; 
     setStatus("");
     setStyle({ preset: next.preset, color: next.color, accent: next.accent, finish: next.finish });
   }
-  const query = new URLSearchParams({ preset: style.preset, color: style.color, accent: style.accent, finish: style.finish, language });
   return <section className={workPanel + " grid max-w-3xl gap-5"}>
     <label className={fieldLabel}>{t("Шрифт", "Font")}
       <select aria-label={t("Шрифт", "Font")} className={field} disabled={pending} value={style.preset}
-        onChange={e => change(presets.find(p => p.preset === e.target.value)!)}>
+        onChange={e => change({ ...style, preset: e.target.value })}>
         {presets.map(p => <option key={p.preset} value={p.preset}>{p.family}</option>)}
       </select>
     </label>
-    <Image unoptimized width={1080} height={260} className="h-auto w-full rounded-xl"
-      src={"/montage/subtitles/preview?" + query} alt={t("Пример субтитров с выделенным словом «бесплатно»", "Subtitle preview with the word ‘free’ highlighted")} />
+    <LivePreview style={style}/>
     <details open={showFonts} onToggle={event => setShowFonts(event.currentTarget.open)}>
       <summary className="cursor-pointer font-bold">{t("Сравнить шрифты", "Compare fonts")} ({presets.length})</summary>
       {showFonts && <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -47,12 +47,9 @@ function StyleEditor({ presets, folder, project }: { presets: SubtitlePreset[]; 
         </button>)}
       </div>}
     </details>
-    <fieldset disabled={pending} className="flex flex-wrap items-end gap-5">
-      {(["color", "accent"] as const).map(key => <label key={key} className={fieldLabel}>
-        {key === "color" ? t("Основной цвет", "Text color") : t("Цвет акцента", "Highlight color")}
-        <input type="color" className="h-10 w-20 cursor-pointer rounded border border-line" value={style[key]}
-          onChange={e => change({ ...style, [key]: e.target.value.toUpperCase() })}/>
-      </label>)}
+    <fieldset disabled={pending} className="relative flex flex-wrap items-end gap-5">
+      <ColorPicker label={t("Основной цвет", "Text color")} value={style.color} onChange={color => change({ ...style, color })}/>
+      <ColorPicker label={t("Цвет акцента", "Highlight color")} value={style.accent} onChange={accent => change({ ...style, accent })}/>
       <label className={fieldLabel}>{t("Оформление", "Finish")}
         <select aria-label={t("Оформление", "Finish")} className={field} value={style.finish} onChange={e => change({ ...style, finish: e.target.value as SubtitleStyle["finish"] })}>
           <option value="outline">{t("Обводка", "Outline")}</option>
