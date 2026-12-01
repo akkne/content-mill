@@ -2801,47 +2801,46 @@ def test_focus_catalog_and_separate_project_copies(login):
 
 
 def test_transition_library_serves_python_photos_and_seekable_previews(login):
-    from app.application.videos.reference_plan import CaptionPhrase
     from app.application.videos.storyboard import DirectedScene
     from app.infrastructure.editing.transitions import EFFECTS
 
     with TestClient(app, headers=login()) as client:
-        rows = client.get("/api/v1/transitions").json()
-        focus = {
-            "push_fast",
-            "push_slow",
+        transitions = {"push_fast", "push_slow", "registered_reveal"}
+        effects = {
             "focus_dim",
             "focus_marker",
             "focus_outline",
-            "caption_accent",
             "route_trace",
-            "registered_reveal",
             "book_parallax",
-            "year_counter",
         }
-        assert {row["slug"] for row in rows} == set(EFFECTS) | focus
-        for row in rows:
-            slug = row["slug"]
-            response = client.get(
-                f"/api/v1/transitions/{slug}/preview", headers={"Range": "bytes=0-15"}
-            )
-            assert response.status_code == 206 and b"ftyp" in response.content
-            if slug in focus:
-                assert row["version"] == 1 and row["poster"].endswith("-v1.webp")
-                if slug == "caption_accent":
-                    group = CaptionPhrase.model_validate(
-                        row["storyboard_call"]["captions"][0]
+        for library, expected in (
+            ("transitions", set(EFFECTS) | transitions),
+            ("effects", effects | {"black_window"}),
+        ):
+            base = f"/api/v1/{library}"
+            rows = client.get(base).json()
+            assert {row["slug"] for row in rows} == expected
+            for row in rows:
+                slug = row["slug"]
+                response = client.get(
+                    f"{base}/{slug}/preview", headers={"Range": "bytes=0-15"}
+                )
+                assert response.status_code == 206 and b"ftyp" in response.content
+                if slug in transitions | effects:
+                    assert (
+                        row["version"] == 2
+                        and row["poster"] == f"/{library}/{slug}-v2.webp"
                     )
-                    assert group.accent_word == 6
-                else:
-                    call = DirectedScene.model_validate(row["storyboard_call"])
-                    assert call.visual.kind == (
-                        "calendar" if slug == "year_counter" else "photo"
+                    assert (
+                        DirectedScene.model_validate(row["storyboard_call"]).visual.kind
+                        == "photo"
                     )
-                compile(row["code"], slug + ".py", "exec")
-            else:
-                assert row["version"] == 3 and "def draw_frame" in row["code"]
-            assert ("optics_code" in row) == (slug in {"zoom_in", "zoom_out"})
+                    compile(row["code"], slug + ".py", "exec")
+                elif slug != "black_window":
+                    assert row["version"] == 3 and "def draw_frame" in row["code"]
+                assert ("optics_code" in row) == (slug in {"zoom_in", "zoom_out"})
+            for slug in ("caption_accent", "year_counter"):
+                assert client.get(f"{base}/{slug}/preview").status_code == 404
         for name in ("rocket", "hubble"):
             assert (
                 client.get("/api/v1/transitions/photos/" + name).headers["content-type"]
