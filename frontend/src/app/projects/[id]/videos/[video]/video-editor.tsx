@@ -14,6 +14,7 @@ import {
 } from "@/app/ui-styles";
 import { SpeechPanel } from "@/app/knowledge/voices/speech-panel";
 import type { ProjectVideo } from "@/lib/videos";
+import { EditingMaterials } from "../editing-materials";
 import { Cover } from "../cover";
 import { badge } from "../video-labels";
 import { ProductionFiles } from "./production-files";
@@ -426,14 +427,15 @@ export function VideoEditor({
           </div>
         )}
         {Object.keys(files).length > 0 && <ProductionFiles codes={fileCodes} project={projectId} files={files} />}
-        {item.settings.sources.length > 0 && (
+        {(item.settings.montage_title || item.settings.music || item.settings.sources.length > 0) && (
           <div className={workPanel}>
             <h3 className="mb-2 font-bold">{t("Материалы базы знаний", "Knowledge base materials")}</h3>
-            {item.settings.sources.map((s) => (
-              <p key={s.id}>
-                {s.name} · v{s.version}
-              </p>
-            ))}
+            <ul className="grid gap-1">
+              <EditingMaterials styleName={item.settings.montage_title && t(item.settings.montage_title, item.settings.montage_english_title ?? item.settings.montage_title)} trackName={item.settings.music?.name} />
+              {item.settings.sources.map((s) => (
+                <li key={s.id}>{s.name} · v{s.version}</li>
+              ))}
+            </ul>
           </div>
         )}
         <p role="status">{pending ? t("Сохранение…", "Saving…") : notice}</p>
