@@ -782,6 +782,14 @@ class VideoProduction:
                 }
             state.pop("claim")
             if (
+                locked.settings["production"]["stage"] == "reference_photo_search"
+                and state["stage"] == "reference_draft"
+            ):
+                finished = datetime.now(UTC)
+                state["photo_search_finished_at"] = finished.isoformat()
+                if state.pop("pause_after_photo_search", False):
+                    video.stop_generation(finished)
+            if (
                 locked.settings["production"].get("stop_requested")
                 and video.status == "generating"
             ):
