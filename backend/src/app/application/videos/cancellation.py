@@ -7,6 +7,7 @@ from contextvars import ContextVar
 INTERRUPTIBLE_STAGES = {
     "script",
     "reference_plan",
+    "reference_photo_search",
     "storyboard",
     "reference_analysis",
     "reel_plan",

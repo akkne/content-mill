@@ -64,6 +64,16 @@ class CodexCli:
     def generate(self, instructions: str, text: str, images: list[str]) -> str:
         return self._session(instructions, text, images, [], ())
 
+    def generate_photo(self, instructions: str, text: str, images: list[str]) -> str:
+        return self._session(
+            instructions,
+            text,
+            images,
+            [],
+            timeout=120,
+            config_args=("-c", 'model_reasoning_effort="low"'),
+        )
+
     def generate_word_plan(
         self, instructions: str, text: str, images: list[str]
     ) -> str:

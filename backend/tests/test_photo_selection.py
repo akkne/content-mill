@@ -1,6 +1,7 @@
 import hashlib
 import json
 from contextlib import nullcontext
+from threading import Barrier
 from types import SimpleNamespace as Obj
 
 import pytest
@@ -39,6 +40,14 @@ def setup_edit():
         return [candidate]
 
     def generate(_, payload, images):
+        if not images:
+            return json.dumps(
+                {
+                    "queries": ["Riga kiosk", "newsstand"],
+                    "subject": "Киоск",
+                    "illustrative": False,
+                }
+            )
         assert len(set(images)) == 3
         return json.dumps(
             {
@@ -100,53 +109,49 @@ def test_photo_pin_and_offline_credits():
     assert b"https://example.org/kiosk" in files[1][-1]
 
 
-def test_missing_evidence_uses_cue_and_continues_to_next_scene():
-    edit, plan, calls, candidate, _ = setup_edit()
-    first = plan.scenes[0]
-    other = first.visual.model_copy(deep=True)
-    plan.scenes.append(Obj(visual=other, direction="", start_frame=60, end_frame=90))
-    candidate.source.evidence = "A kiosk, 1960."
-    assert pick_photo(edit, plan)[0] == [] and calls == ["catalog", "chromium"]
-    assert edit.video.status == "generating"
-    assert edit.state["photo_fallbacks"] == {"0": "у киоска"}
-    assert "photo_issue" not in edit.state
-
-    candidate.source.evidence += " Riga."
-    assert pick_photo(edit, plan)[0][0][0] == "photo-02.jpg"
-    assert first.visual.kind == "statement" and first.visual.title == "у киоска"
-    assert (first.start_frame, first.end_frame) == (30, 60)
-    assert calls == ["catalog", "chromium", "catalog"]
-    assert pick_photo(edit, plan)[0][0][0] == "edit-plan.json"
-    assert edit.state["stage"] == "reference_draft"
-    assert calls == ["catalog", "chromium", "catalog"]
-
-
-@pytest.mark.parametrize("resuming", [False, True])
-def test_long_query_is_shortened_once_and_remains_documentary(resuming):
+def test_independent_scenes_search_concurrently_and_checkpoint_their_results():
     edit, plan, _, candidate, _ = setup_edit()
-    brief = plan.scenes[0].visual.brief
-    brief.query = "original 1960 Riga Kiosk front cover photograph"
-    if resuming:
-        edit.state["photo_issue"] = {"scene": 0, "brief": brief.model_dump()}
+    other = plan.scenes[0].visual.model_copy(deep=True)
+    other.brief.query = "newsstand"
+    plan.scenes.append(Obj(visual=other, direction="", start_frame=60, end_frame=90))
+    barrier = Barrier(2, timeout=3)
+
+    def search(query):
+        barrier.wait()
+        return [candidate]
+
+    edit.job.photo_catalog.search = search
+    files, _ = pick_photo(edit, plan)
+    assert [f[0] for f in files if f[0].endswith(".photo.json")] == [
+        "photo-01.photo.json",
+        "photo-02.photo.json",
+    ]
+    assert set(edit.state["selected_photos"]) == {"0", "1"}
+
+
+def test_miss_requests_a_simpler_query_and_keeps_documentary_evidence():
+    edit, plan, _, candidate, _ = setup_edit()
     queries = []
 
     def search(q):
         queries.append(q)
-        return [candidate] if q == "1960 Riga Kiosk" else []
+        return [candidate] if q == "Riga kiosk" else []
 
     edit.job.photo_catalog.search = search
     edit.job.photo_catalog.browse = lambda q: []
-    assert pick_photo(edit, plan)[0][0][0] == "photo-01.jpg"
-    assert queries == ([] if resuming else [brief.query]) + ["1960 Riga Kiosk"]
+    assert pick_photo(edit, plan)[0] == []
     assert "photo_issue" not in edit.state
+    assert pick_photo(edit, plan)[0][0][0] == "photo-01.jpg"
+    assert queries == ["kiosk", "Riga kiosk"]
+    assert edit.state["photo_search_briefs"]["0"]["image_type"] == "documentary"
 
 
-def test_product_photo_falls_back_without_searching_for_a_different_product():
+def test_missing_pinned_product_never_searches_for_a_different_product():
     edit, plan, calls, _, _ = setup_edit()
     edit.settings["product_photo_id"] = plan.scenes[0].visual.asset = "chosen"
     assert pick_photo(edit, plan)[0] == []
     pick_photo(edit, plan)
-    assert not calls and plan.scenes[0].visual.kind == "statement"
+    assert not calls and edit.state["stage"] == "reference_photo_replace"
 
 
 def test_legacy_replacement_keeps_timing():
@@ -226,11 +231,16 @@ def test_all_missing_cutaways_do_not_become_an_approved_text_only_sequence():
             visual=first.visual.model_copy(), direction="", start_frame=60, end_frame=90
         )
     )
-    pick_photo(edit, plan)
+    for _ in range(3):
+        pick_photo(edit, plan)
+        assert "photo_issue" not in edit.state
     pick_photo(edit, plan)
     assert edit.video.status == "draft"
     assert edit.state["stage"] == "reference_photo_replace"
-    assert edit.state["photo_issue"]["scene"] == 1
+    assert len(edit.state["photo_issue"]["reasons"]) == 3
+    for attempts in edit.state["photo_attempts"].values():
+        assert [a["query"] for a in attempts] == ["kiosk", "Riga kiosk", "newsstand"]
+        assert sum(len(a["seen"]) for a in attempts) == 2
 
 
 def test_commons_api_offers_reusable_footage_with_source_evidence():
@@ -310,18 +320,26 @@ def test_comparison_checks_the_second_source(monkeypatch, quote, accepted):
         assert json.loads(files[-1][-1])["second_source"]["credit"] == "Aligned print"
 
 
-def test_focus_reopens_photo_search_when_a_title_would_displace_photo_time():
-    edit, plan, _, candidate, _ = setup_edit()
-    candidate.source.evidence = "Different subject"
-    plan.template_version = 3
-    plan.frames = 300
-    edit.read = lambda _: json.dumps(
-        {
-            "target_percent": {"presenter": 30, "photo": 64, "chart": 0, "insert": 6},
-            "format_frames": {"presenter": 90, "photo": 192, "chart": 0, "insert": 18},
-            "scenes": [{"format": "photo", "start_frame": 30, "end_frame": 60}],
-        }
-    )
-    assert pick_photo(edit, plan)[0] == []
-    assert edit.state["stage"] == "reference_photo_replace"
-    assert edit.state["photo_fallbacks"] == {}
+def test_parallel_catalogue_calls_share_the_same_lookup():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from app.infrastructure.video.photo_catalog import EditorialPhotoCatalog
+
+    catalog = EditorialPhotoCatalog()
+    started, release = Event(), Event()
+    calls = []
+
+    def load():
+        calls.append(True)
+        started.set()
+        assert release.wait(3)
+        return ["one"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(catalog._lookup, "bitmap", "Open book", load)
+        assert started.wait(3)
+        b = pool.submit(catalog._lookup, "bitmap", "open  book", load)
+        release.set()
+        assert a.result() == b.result() == ["one"]
+    assert calls == [True]
