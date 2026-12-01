@@ -62,6 +62,24 @@ class SqlAlchemyKnowledgeRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    def editing_presets(self, kind):
+        rows = self.session.scalars(
+            select(EditingCatalogModel)
+            .where(EditingCatalogModel.kind == kind)
+            .order_by(EditingCatalogModel.slug)
+        )
+        for row in rows:
+            yield (
+                row.slug,
+                {
+                    "slug": row.slug,
+                    "name": row.name,
+                    "english": row.english,
+                    **row.source,
+                },
+                row.preview,
+            )
+
     def montage_titles(self, slug: str) -> tuple[str, str]:
         row = self.session.execute(
             select(EditingCatalogModel.name, EditingCatalogModel.english).where(

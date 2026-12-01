@@ -176,3 +176,36 @@ def test_michelin_photo_window_preserves_black_margins_and_rounded_corners():
         )
         assert canvas.getpixel((65, 790)) == canvas.getpixel((66, 413)) == (7, 8, 8)
         assert canvas.getpixel((540, 1320)) == (7, 8, 8)
+
+
+def test_custom_cut_uses_generated_mask_and_preserves_endpoints():
+    from app.application.videos.reference_plan import Transition
+    from app.infrastructure.editing.transitions import compose
+
+    transition = Transition(
+        kind="custom",
+        frames=5,
+        mask={
+            "start": [(0, 0), (0, 0), (0, 1), (0, 1)],
+            "end": [(0, 0), (1, 0), (1, 1), (0, 1)],
+        },
+    )
+    previous, current = (Image.new("RGB", (20, 20), color) for color in ("red", "blue"))
+    intermediate = compose(previous, current, transition, 2)
+    assert intermediate.getpixel((4, 10)) == current.getpixel((4, 10))
+    assert intermediate.getpixel((16, 10)) == previous.getpixel((16, 10))
+    assert compose(previous, current, transition, 0) == previous
+    assert compose(previous, current, transition, 4) == current
+
+
+def test_caption_contrast_uses_pixels_at_selected_position_and_backdrop():
+    from app.domain.subtitles import SubtitleStyle
+    from app.infrastructure.video.reference_render import white_caption_band
+
+    frame = Image.new("RGB", (120, 200), "white")
+    ImageDraw.Draw(frame).rectangle((0, 100, 119, 199), fill="black")
+    box = (10, 0, 100, 20)
+    assert white_caption_band(frame, box, 20, SubtitleStyle())
+    assert not white_caption_band(frame, box, 120, SubtitleStyle())
+    assert not white_caption_band(frame, box, 20, SubtitleStyle(background=True))
+    assert not white_caption_band(frame, box, 20, SubtitleStyle(color="#EEEE00"))

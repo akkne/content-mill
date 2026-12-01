@@ -72,6 +72,14 @@ def create_mcp() -> FastMCP:
             and n.folder_role != WORKS_ROLE
         )
 
+        catalog = service.editing_reference(
+            scope.project_id, scope.owner_id, template_folder
+        )
+        prompts += (
+            "\n\nМатериалы стиля (read_document по document_version)\n"
+            + json.dumps(catalog, ensure_ascii=False)
+        )
+
         reference = service.subtitle_reference(
             scope.project_id, scope.owner_id, template_folder
         )

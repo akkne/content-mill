@@ -130,11 +130,14 @@ class ReferenceEdit:
 
     def asset(self, version):
         saved = self.state.get("inputs", {}).get(version)
-        return (
-            self.read(saved)
-            if saved
-            else self.job.read(self.video.project_id, version)[1]
-        )
+        if saved:
+            return self.read(saved)
+        fonts = (self.settings.get("subtitles") or {}).get("files", {})
+        if version in fonts.values():
+            return self.job.read(self.video.project_id, version, pinned_subtitle=True)[
+                1
+            ]
+        return self.job.read(self.video.project_id, version)[1]
 
     def step(self):
         stage = self.state["stage"]
@@ -282,6 +285,7 @@ class ReferenceEdit:
         subtitles = self.settings.get("subtitles")
         if subtitles:
             payload["subtitle_style"] = subtitles["style"]
+        payload["editing_catalog"] = self.settings.get("editing_catalog", {})
         payload["animation_catalog"] = [
             {"template_id": key, "name": item["name"], **item["config"]}
             for key, item in catalog.items()
@@ -290,7 +294,17 @@ class ReferenceEdit:
             s["name"]: self.asset(s["id"]).decode() for s in directions
         }
         focus = self.settings.get("montage_slug") == "focus"
-        instruction = DIRECTION
+        instruction = (
+            DIRECTION
+            + """ Review the saved editing_catalog and animation_catalog for each beat.
+If the context calls for a different cut, transition or animation, generate your own for that scene.
+For a custom cut between cutaways use transition.kind=custom and supply start/end polygons of a moving reveal mask
+in normalized frame coordinates with corresponding vertices. For a custom graphic use kind=animation,
+template_id=custom, and generated with Pillow draw_frame(image, frame, frames, result_frame, params) code and config.
+The transparent canvas is 1080x1920. Image, ImageDraw, math and font(size) are available. No imports.
+For a saved graphic omit generated and use its template_id. Apply only the selected subtitle style;
+switch white lettering to black over white. """
+        )
         if focus:
             payload["editorial_context"] = {
                 **EDITORIAL_CONTEXT,
@@ -346,11 +360,14 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                 for scene in plan.scenes:
                     visual = scene.visual
                     if isinstance(visual, LibraryGraphic):
-                        if visual.template_id not in catalog:
+                        if visual.template_id == "custom" and visual.generated:
+                            config = visual.generated.config.model_dump()
+                        elif visual.template_id in catalog and not visual.generated:
+                            config = catalog[visual.template_id]["config"]
+                        else:
                             raise ValueError(
-                                "Choose an animation from animation_catalog"
+                                "Select a saved template or supply a custom graphic"
                             )
-                        config = catalog[visual.template_id]["config"]
                         visual.category = config["category"]
                         visual.parameters(config["params"])
                     if isinstance(visual, Card):

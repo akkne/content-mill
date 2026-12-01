@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from app.application.knowledge.seed_documents import append_version, create_entry
 from app.domain.knowledge import ExampleEntry, InvalidNodeOperation, NodeConflict
 from app.domain.project import RevisionConflict
-from app.domain.subtitles import SubtitleStyle
+from app.domain.subtitles import PRESETS, REFERENCE_ITALIC, SubtitleStyle
 
 ROLE = "subtitle_library"
 CONFIG = "style.json"
@@ -28,9 +28,27 @@ def config_entry(style):
     )
 
 
+def sync_fonts(repo, store, nodes, folder, style, font_entries, cleanup):
+    required = {*style.font_names(), "licenses.txt"}
+    packaged_fonts = {p["font"] for p in PRESETS.values()} | {REFERENCE_ITALIC}
+    present = set()
+    for node in nodes:
+        if node.parent_id != folder.id or node.kind != "file":
+            continue
+        present.add(node.name)
+        if node.name in packaged_fonts - required and not repo.archive(
+            folder.project_id, [], node.id, node.revision
+        ):
+            raise RevisionConflict
+    for entry in font_entries(required - present):
+        create_entry(folder.project_id, folder.id, entry, repo, store, cleanup)
+
+
 def install_subtitles(style, nodes, font_entries, repo, store, cleanup):
     folder = library_folder(nodes, style.id)
     if folder:
+        _, _, selected = current_config(repo, store, nodes, folder)
+        sync_fonts(repo, store, nodes, folder, selected, font_entries, cleanup)
         return folder
     if any(n.parent_id == style.id and n.name.casefold() == "субтитры" for n in nodes):
         raise NodeConflict
@@ -38,8 +56,7 @@ def install_subtitles(style, nodes, font_entries, repo, store, cleanup):
     folder = repo.create(
         project, style.id, "folder", "Субтитры", ROLE, english_name="Subtitles"
     )
-    for entry in font_entries():
-        create_entry(project, folder.id, entry, repo, store, cleanup)
+    sync_fonts(repo, store, nodes, folder, SubtitleStyle(), font_entries, cleanup)
     create_entry(
         project, folder.id, config_entry(SubtitleStyle()), repo, store, cleanup
     )
@@ -96,11 +113,11 @@ def subtitle_snapshot(repo, store, nodes, style_id):
     }
 
 
-def save_style(repo, store, nodes, folder, style, expected, cleanup):
+def save_style(repo, store, nodes, folder, style, expected, font_entries, cleanup):
     node, version, current = current_config(repo, store, nodes, folder)
     if version.version != expected:
         raise RevisionConflict
-    selected_files(repo, nodes, folder, style)
+    sync_fonts(repo, store, nodes, folder, style, font_entries, cleanup)
     if current != style:
         append_version(
             node, config_entry(style), version.version + 1, repo, store, cleanup

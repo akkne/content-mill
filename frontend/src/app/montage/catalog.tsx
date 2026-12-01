@@ -20,7 +20,6 @@ export function Catalog({ projectCode, templates, projects, selected, installed 
 }) {
   const t = useTranslator();
   const router = useRouter();
-  const [sampleByTemplate, setSample] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   return (
@@ -39,24 +38,13 @@ export function Catalog({ projectCode, templates, projects, selected, installed 
       {templates.map(template => {
         const folder = installed.find(item => item.slug === template.slug);
         const title = t(template.title, template.english_title);
-        const sample = sampleByTemplate[template.slug] ?? "";
         return <article key={template.slug} className={workPanel + " grid items-start gap-6 sm:grid-cols-[minmax(160px,240px)_1fr]"}>
           <video className="aspect-[9/16] w-full max-w-60 rounded-xl bg-black" controls loop muted={template.slug !== "focus"} playsInline preload="metadata"
             aria-label={t("Предпросмотр монтажа", "Editing preview") + " · " + title}
-            src={`/montage/${template.slug}/preview${sample ? "?sample=" + encodeURIComponent(sample) : ""}`} />
+            src={`/montage/${template.slug}/preview`} />
           <div className="grid gap-4">
             <h2 className="text-2xl font-bold">{title}</h2>
             <p className="text-muted">{t(template.description, template.english_description)}</p>
-            {template.samples.length > 0 && <label className={fieldLabel + " max-w-sm"}>
-              {t("Посмотреть в плеере", "Show in player")}
-              <select className={field} value={sample}
-                onChange={event => setSample({ ...sampleByTemplate, [template.slug]: event.target.value })}>
-                <option value="">{t("Весь выпуск", "Full edit")}</option>
-                {template.samples.map(item => <option key={item.slug} value={item.slug}>
-                  {t(item.slug === "zoom" ? "Быстрый наезд" : item.title, item.english)}
-                </option>)}
-              </select>
-            </label>}
             <div className="flex flex-wrap items-center gap-3">
               {folder ? <>
                 <Link className={primaryButton} href={`/projects/${projectCode}/videos/new?montage=${folder.public_id}`}>{t("Создать ролик", "Create video")}</Link>

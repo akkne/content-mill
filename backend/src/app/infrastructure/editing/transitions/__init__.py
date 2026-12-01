@@ -1,5 +1,7 @@
 """Versioned transitions. Inputs are composited RGB video frames."""
 
+from PIL import Image, ImageDraw
+
 from app.infrastructure.editing.transitions import (
     dissolve,
     swipe,
@@ -28,5 +30,18 @@ def compose(previous, current, transition, frame):
     if frame >= frames - 1:
         return current
     t = frame / (frames - 1)
+    if transition.kind == "custom":
+        mask = Image.new("L", current.size)
+        points = [
+            (
+                round((x0 + (x1 - x0) * t) * current.width),
+                round((y0 + (y1 - y0) * t) * current.height),
+            )
+            for (x0, y0), (x1, y1) in zip(
+                transition.mask.start, transition.mask.end, strict=True
+            )
+        ]
+        ImageDraw.Draw(mask).polygon(points, fill=255)
+        return Image.composite(current, previous, mask)
     effects = EFFECTS if transition.version == 1 else v3.EFFECTS
     return effects[transition.kind](previous, current, t * t * (3 - 2 * t))

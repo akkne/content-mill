@@ -44,7 +44,7 @@ export async function PresetGallery({ library, project }: {
             <details><summary className="cursor-pointer font-bold">{t("Вызов из раскадровки", "Storyboard call")}</summary>
               <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-sm">{JSON.stringify(preset.storyboard_call ?? { transition: { kind: preset.slug, frames: preset.frames, version: preset.version } }, null, 2)}</pre>
               <p className="mt-2 text-sm">{preset.slug === "black_window"
-                ? t("Добавьте эти поля в visual видеоперебивки стиля «В фокусе».", "Add these fields to the visual object of an In Focus video cutaway.")
+                ? t("Добавьте эти поля в visual видеоперебивки стиля «Быстрый монтаж рилса с вставкой фото».", "Add these fields to the visual object of a video cutaway in the Fast reel edit with photo inserts style.")
                 : preset.storyboard_call
                   ? t("Подставьте материалы, координаты и номера слов своей сцены.", "Use your scene’s assets, coordinates and word indices.")
                   : t("Добавьте в visual входящего фото или видеоплана.", "Add this to the incoming photo or video shot’s visual object.")}</p>

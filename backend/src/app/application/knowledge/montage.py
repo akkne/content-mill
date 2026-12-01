@@ -5,6 +5,7 @@ from hashlib import sha256
 from uuid import UUID
 
 from app.application.knowledge.seed_documents import append_version, create_entry
+from app.application.knowledge.style_library import copy_animation, install_library
 from app.application.knowledge.subtitles import install_subtitles
 from app.application.videos.output_names import video_output_name
 from app.domain.knowledge import ExampleEntry, NodeConflict
@@ -30,12 +31,21 @@ def style_folders(nodes):
     ]
 
 
+def install_materials(folder, nodes, template, repo, store, cleanup):
+    install_subtitles(folder, nodes, template.font_entries, repo, store, cleanup)
+    install_library(folder, nodes, repo, store, cleanup, template.reference_entries)
+    nodes = repo.list(folder.project_id)
+    for animation in nodes:
+        if animation.folder_role == "animation_template":
+            copy_animation(folder, animation, nodes, repo, store, cleanup)
+
+
 def install_template(project, template, repo, store, cleanup):
     nodes = repo.list(project)
     role = "style:" + template.slug
     existing = next((n for n in style_folders(nodes) if n.folder_role == role), None)
     if existing:
-        install_subtitles(existing, nodes, template.font_entries, repo, store, cleanup)
+        install_materials(existing, nodes, template, repo, store, cleanup)
         return existing
     children = {(n.parent_id, n.name.casefold()): n for n in nodes}
     root = next((n for n in nodes if n.folder_role == "montage"), None) or children.get(
@@ -101,7 +111,7 @@ def install_template(project, template, repo, store, cleanup):
         create_entry(project, folder.id, sample, repo, store, cleanup)
     repo.create(project, folder.id, "folder", "Готовые работы", OUTPUT_ROLE)
     create_entry(project, folder.id, WORKS, repo, store, cleanup, WORKS_ROLE)
-    install_subtitles(folder, nodes, template.font_entries, repo, store, cleanup)
+    install_materials(folder, nodes, template, repo, store, cleanup)
     return folder
 
 

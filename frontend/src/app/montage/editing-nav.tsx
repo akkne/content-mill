@@ -7,7 +7,7 @@ export async function EditingNav({ active, project }: {
   const t = await getTranslator();
   const query = project ? "?project=" + encodeURIComponent(project) : "";
   const items = [
-    ["montage", t("Примеры монтажа", "Editing examples"), "/montage" + query],
+    ["montage", t("Стили монтажа", "Editing styles"), "/montage" + query],
     ["animations", t("Анимации", "Animations"), "/montage" + query + (query ? "&" : "?") + "tab=animations"],
     ["transitions", t("Склейки", "Transitions"), "/editing/transitions" + query],
     ["effects", t("Эффекты", "Effects"), "/editing/effects" + query],
