@@ -1,0 +1,164 @@
+{
+  "calendar": {
+    "description": "Дни перелистываются до указанной даты.",
+    "category": "insert",
+    "frames": 84,
+    "result_frame": 62,
+    "params": {
+      "first": 1,
+      "last": 27,
+      "header": "НОЯБРЬ",
+      "accent": "#E5FF51"
+    }
+  },
+  "share": {
+    "description": "Сектор отделяется от круга и показывает процент.",
+    "category": "chart",
+    "frames": 73,
+    "result_frame": 51,
+    "params": {
+      "percent": 27,
+      "accent": "#E5FF51"
+    }
+  },
+  "money": {
+    "description": "Сумма растёт до конечного значения.",
+    "category": "insert",
+    "frames": 78,
+    "result_frame": 56,
+    "params": {
+      "first": 800,
+      "last": 400000,
+      "prefix": "₽",
+      "accent": "#E5FF51"
+    }
+  },
+  "paths": {
+    "description": "Две линии последовательно показывают ряды данных.",
+    "category": "chart",
+    "frames": 90,
+    "result_frame": 66,
+    "params": {
+      "path1": [
+        0.05,
+        0.3,
+        0.8,
+        0.2
+      ],
+      "path2": [
+        0.1,
+        0.25,
+        0.6,
+        0.9
+      ],
+      "unit": "Доля",
+      "period": "за год",
+      "accent": "#E5FF51"
+    }
+  },
+  "age": {
+    "description": "Возраст меняется с правильной формой единицы.",
+    "category": "insert",
+    "frames": 72,
+    "result_frame": 52,
+    "params": {
+      "first": 0,
+      "last": 50,
+      "units": [
+        "год",
+        "года",
+        "лет"
+      ],
+      "accent": "#E5FF51"
+    }
+  },
+  "rate": {
+    "description": "Наблюдение за часть часа переводится в часовой темп.",
+    "category": "chart",
+    "frames": 86,
+    "result_frame": 62,
+    "params": {
+      "samples": 5,
+      "minutes": 10,
+      "hours": 10,
+      "phase": "hour",
+      "language": "ru",
+      "accent": "#E5FF51"
+    }
+  },
+  "statement": {
+    "description": "Крупная мысль с уточнением.",
+    "category": "insert",
+    "frames": 68,
+    "result_frame": 45,
+    "params": {
+      "title": "ИТОГ",
+      "detail": "За один день",
+      "accent": "#E5FF51"
+    }
+  },
+  "ring": {
+    "description": "Доля или процент выполнения в кольце.",
+    "category": "chart",
+    "frames": 74,
+    "result_frame": 54,
+    "params": {
+      "percent": 75,
+      "accent": "#E5FF51"
+    }
+  },
+  "bars": {
+    "description": "До пяти величин на общей шкале.",
+    "category": "chart",
+    "frames": 82,
+    "result_frame": 59,
+    "params": {
+      "values": [
+        27,
+        50,
+        80
+      ],
+      "labels": [
+        "A",
+        "B",
+        "C"
+      ],
+      "accent": "#E5FF51"
+    }
+  },
+  "milestones": {
+    "description": "Линия соединяет этапы по порядку.",
+    "category": "insert",
+    "frames": 84,
+    "result_frame": 63,
+    "params": {
+      "labels": [
+        "Старт",
+        "Проверка",
+        "Итог"
+      ],
+      "accent": "#E5FF51"
+    }
+  },
+  "grid": {
+    "description": "Подсветка части группы в сетке.",
+    "category": "chart",
+    "frames": 79,
+    "result_frame": 57,
+    "params": {
+      "total": 60,
+      "count": 27,
+      "accent": "#E5FF51"
+    }
+  },
+  "dial": {
+    "description": "Стрелка останавливается на целевом проценте.",
+    "category": "chart",
+    "frames": 75,
+    "result_frame": 54,
+    "params": {
+      "percent": 65,
+      "accent": "#E5FF51"
+    }
+  }
+}
