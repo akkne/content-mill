@@ -1,3 +1,4 @@
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Literal
@@ -15,7 +16,7 @@ from app.domain.subtitles import PRESETS, SubtitleStyle
 from app.infrastructure.database.repositories.editing_catalog import catalog_entries
 from app.infrastructure.editing.subtitle_fonts import font_entries
 from app.infrastructure.starter_prompts.templates import TEMPLATES
-from app.infrastructure.video.subtitle_layer import styled_layer
+from app.infrastructure.video.subtitle_layer import styled_layer, subtitle_masks
 from app.presentation.http.dependencies import CurrentUser, KnowledgeServiceDependency
 from app.presentation.http.errors import translate
 
@@ -102,23 +103,48 @@ def subtitle_catalog(user: CurrentUser):
 
 class SubtitlePreview(SubtitleStyle):
     language: Literal["ru", "en"] = "ru"
+    masks: bool = False
 
 
-@router.get("/subtitles/preview")
-def subtitle_preview(user: CurrentUser, style: Annotated[SubtitlePreview, Query()]):
+def preview_words(language):
     words = (
         (
             "А водителям бесплатно раздавали"
-            if style.language == "ru"
+            if language == "ru"
             else "Drivers got it for free"
         )
         .upper()
         .split()
     )
-    parts = [
-        (word, i == (2 if style.language == "ru" else 4), True)
+    return [
+        (word, i == (2 if language == "ru" else 4), True)
         for i, word in enumerate(words)
     ]
+
+
+@lru_cache(maxsize=180)
+def preview_masks(preset, finish, language):
+    style = SubtitleStyle(preset=preset, finish=finish)
+    masks = subtitle_masks(preview_words(language), style)
+    # One vertical strip lets the browser recolor all six masks with one fetch.
+    alpha = Image.new("L", (1080, 260 * len(masks)))
+    for i, mask in enumerate(masks):
+        alpha.paste(mask, (0, i * 260 + (260 - mask.height) // 2))
+    strip = Image.new("LA", alpha.size, (255, 0))
+    strip.putalpha(alpha)
+    output = BytesIO()
+    strip.save(output, "PNG")
+    return output.getvalue()
+
+
+@router.get("/subtitles/preview")
+def subtitle_preview(user: CurrentUser, style: Annotated[SubtitlePreview, Query()]):
+    if style.masks:
+        return Response(
+            preview_masks(style.preset, style.finish, style.language),
+            media_type="image/png",
+        )
+    parts = preview_words(style.language)
     layer = styled_layer(parts, style)
     image = Image.new("RGB", (1080, 260), "#101012")
     image.paste(layer, (0, (260 - layer.height) // 2), layer)

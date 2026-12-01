@@ -4,7 +4,7 @@ from functools import lru_cache
 from math import ceil
 from pathlib import Path
 
-from PIL import Image, ImageColor, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
 
 from app.infrastructure.editing.subtitle_fonts import font_path
 
@@ -35,7 +35,8 @@ def outline(color):
     return "#19191D" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 110 else "#F5F4EE"
 
 
-def styled_layer(parts, style, paths=None, accent_rise=0):
+def subtitle_masks(parts, style, paths=None, accent_rise=0):
+    """Return pairs of body/accent masks for relief, outline and glyph fill."""
     names = style.font_names()
     paths = paths or {name: font_path(name) for name in names}
     for size in range(69, 0, -2):
@@ -60,45 +61,72 @@ def styled_layer(parts, style, paths=None, accent_rise=0):
     pad = 10 * SCALE
     line_top = min(item[5] for row in rows for item in row)
     line_bottom = max(item[6] for row in rows for item in row)
-    line_height = line_bottom - line_top + 9 * SCALE
+    line_height = line_bottom - line_top + 12 * SCALE
     height = ceil((2 * pad + line_height * len(rows)) / SCALE)
-    layer = Image.new("RGBA", (1080 * SCALE, height * SCALE))
-    draw = ImageDraw.Draw(layer)
+    masks = [Image.new("L", (1080 * SCALE, height * SCALE)) for _ in range(6)]
+    draws = [ImageDraw.Draw(mask) for mask in masks]
     for row, (items, width) in enumerate(zip(rows, widths, strict=True)):
-        x = (layer.width - width) // 2
+        x = (1080 * SCALE - width) // 2
         for word, emphasized, visible, font, left, _, _, advance in items:
             if visible:
-                color = style.accent if emphasized else style.color
-                edge = outline(color)
-                baseline = (
+                part = int(emphasized)
+                y = (
                     pad
                     - line_top
                     + row * line_height
                     + (accent_rise * SCALE if emphasized else 0)
                 )
-                point = (x - left, baseline)
-                if style.finish != "outline":
-                    depth = 5 if style.finish == "depth" else 3
-                    for offset in range(depth, 0, -1):
-                        draw.text(
-                            (point[0] + offset * SCALE, baseline + offset * SCALE),
+                point = (x - left, y)
+                if style.finish == "shadow":
+                    draws[part].text(
+                        (point[0] + 6 * SCALE, y + 8 * SCALE),
+                        word,
+                        font=font,
+                        anchor="ls",
+                        fill=255,
+                        stroke_width=2 * SCALE,
+                    )
+                elif style.finish == "depth":
+                    for offset in range(1, 9):
+                        draws[part].text(
+                            (point[0] + offset * SCALE, y + offset * SCALE),
                             word,
                             font=font,
                             anchor="ls",
-                            fill=edge,
-                            stroke_width=2 * SCALE,
-                            stroke_fill=edge,
+                            fill=255,
+                            stroke_width=SCALE,
                         )
-                        if style.finish == "shadow":
-                            break
-                draw.text(
+                draws[2 + part].text(
                     point,
                     word,
                     font=font,
                     anchor="ls",
-                    fill=color,
-                    stroke_width=2 * SCALE,
-                    stroke_fill=edge,
+                    fill=255,
+                    stroke_width=(3 if style.finish == "outline" else 1) * SCALE,
                 )
+                draws[4 + part].text(point, word, font=font, anchor="ls", fill=255)
             x += advance + gap
-    return layer.resize((1080, height), Image.Resampling.LANCZOS)
+    masks = [m.resize((1080, height), Image.Resampling.LANCZOS) for m in masks]
+    if style.finish == "shadow":
+        masks[:2] = [m.filter(ImageFilter.GaussianBlur(2.5)) for m in masks[:2]]
+    return masks
+
+
+def relief_color(color, finish):
+    if finish == "shadow":
+        return "#55545E"
+    return tuple(
+        round(channel * 0.55 + 30 * 0.45) for channel in ImageColor.getrgb(color)
+    )
+
+
+def styled_layer(parts, style, paths=None, accent_rise=0):
+    masks = subtitle_masks(parts, style, paths, accent_rise)
+    colors = [relief_color(c, style.finish) for c in (style.color, style.accent)]
+    colors += [outline(style.color), outline(style.accent), style.color, style.accent]
+    layer = Image.new("RGBA", masks[0].size)
+    for mask, color in zip(masks, colors, strict=True):
+        paint = Image.new("RGBA", mask.size, color)
+        paint.putalpha(mask)
+        layer = Image.alpha_composite(layer, paint)
+    return layer
