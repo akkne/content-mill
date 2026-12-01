@@ -806,11 +806,11 @@ class VideoProduction:
             cleanup.pop_all()
 
     def read(
-        self, project: UUID, version: str, *, pinned_subtitle=False
+        self, project: UUID, version: str, *, include_archived=False
     ) -> tuple[str, bytes]:
         with self.work() as work:
             asset = work.agent.asset(
-                project, UUID(version), include_archived=pinned_subtitle
+                project, UUID(version), include_archived=include_archived
             )
         if not asset:
             raise ProductionError("missing_source")

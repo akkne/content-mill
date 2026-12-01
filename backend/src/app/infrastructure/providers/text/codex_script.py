@@ -181,6 +181,10 @@ class CodexCli:
                 command.extend(
                     [
                         "-c",
+                        # Run the media reader against the same app revision as its caller.
+                        "mcp_servers.montage.cwd="
+                        + json.dumps(str(Path(__file__).resolve().parents[4])),
+                        "-c",
                         "mcp_servers.montage.command=" + json.dumps(sys.executable),
                         "-c",
                         "mcp_servers.montage.args="

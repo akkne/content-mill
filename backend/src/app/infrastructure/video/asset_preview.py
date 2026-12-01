@@ -58,6 +58,32 @@ class AssetPreview:
             raise ValueError("Reference video has no visible frames")
         return samples
 
+    def motion_strip(self, data: bytes) -> tuple[list[int], bytes]:
+        samples = self.reference_frames(data, "video/mp4")
+        if len(samples) < 2:
+            raise InvalidNodeOperation(
+                "Для референса движения нужны кадры из разных моментов MP4."
+            )
+        positions = sorted({round(i * (len(samples) - 1) / 3) for i in range(4)})
+        width, height = 270, 480
+        strip = Image.new("RGB", ((width + 4) * len(positions) - 4, height), "#333333")
+        timestamps = []
+        for column, index in enumerate(positions):
+            at_ms, jpeg = samples[index]
+            with Image.open(BytesIO(jpeg)) as image:
+                image.thumbnail((width, height))
+                strip.paste(
+                    image,
+                    (
+                        column * (width + 4) + (width - image.width) // 2,
+                        (height - image.height) // 2,
+                    ),
+                )
+            timestamps.append(at_ms)
+        output = BytesIO()
+        strip.save(output, "JPEG", quality=88)
+        return timestamps, output.getvalue()
+
     def render(self, data: bytes, mime: str, *, at_ms: int = 0) -> bytes:
         try:
             if mime.startswith("video/"):

@@ -1038,7 +1038,7 @@ class ReferenceMedia:
             im.save(out, format="PNG")
             return out.getvalue()
 
-    def animation_files(self, scene, catalog, accent, language):
+    def animation_files(self, scene, catalog, accent, language, *, style_examples=None):
         from app.infrastructure.animations.renderer import WORKER, render_animation
         from app.infrastructure.database.repositories.editing_catalog import (
             animation_entry,
@@ -1089,6 +1089,7 @@ class ReferenceMedia:
             "result_frame": result,
             "params": params,
             "versions": versions,
+            **({"style_examples": style_examples} if style_examples else {}),
             **(
                 {"template_id": visual.template_id}
                 if visual.kind == "animation"
