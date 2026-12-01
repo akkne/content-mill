@@ -5,6 +5,7 @@ from hashlib import sha256
 from uuid import UUID
 
 from app.application.knowledge.seed_documents import append_version, create_entry
+from app.application.knowledge.subtitles import install_subtitles
 from app.application.videos.output_names import video_output_name
 from app.domain.knowledge import ExampleEntry, NodeConflict
 from app.domain.project import RevisionConflict
@@ -34,6 +35,7 @@ def install_template(project, template, repo, store, cleanup):
     role = "style:" + template.slug
     existing = next((n for n in style_folders(nodes) if n.folder_role == role), None)
     if existing:
+        install_subtitles(existing, nodes, template.font_entries, repo, store, cleanup)
         return existing
     children = {(n.parent_id, n.name.casefold()): n for n in nodes}
     root = next((n for n in nodes if n.folder_role == "montage"), None) or children.get(
@@ -99,6 +101,7 @@ def install_template(project, template, repo, store, cleanup):
         create_entry(project, folder.id, sample, repo, store, cleanup)
     repo.create(project, folder.id, "folder", "Готовые работы", OUTPUT_ROLE)
     create_entry(project, folder.id, WORKS, repo, store, cleanup, WORKS_ROLE)
+    install_subtitles(folder, nodes, template.font_entries, repo, store, cleanup)
     return folder
 
 

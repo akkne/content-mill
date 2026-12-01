@@ -1,3 +1,4 @@
+import json
 import os
 from contextvars import ContextVar
 from typing import Annotated, Any, Literal
@@ -63,13 +64,22 @@ def create_mcp() -> FastMCP:
             template_folder = styles[0].id
         if not any(n.id == template_folder for n in styles):
             raise ValueError("Выберите шаблон монтажа из текущего проекта.")
-        return "\n\n".join(
+        prompts = "\n\n".join(
             service.document_content(scope.project_id, scope.owner_id, n.id)[2]
             for n in nodes
             if n.parent_id == template_folder
             and n.kind == "document"
             and n.folder_role != WORKS_ROLE
         )
+
+        reference = service.subtitle_reference(
+            scope.project_id, scope.owner_id, template_folder
+        )
+        if reference:
+            prompts += "\n\nСубтитры / Subtitles\n" + json.dumps(
+                reference, ensure_ascii=False
+            )
+        return prompts
 
     @server.tool()
     async def find_assets(

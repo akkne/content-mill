@@ -25,6 +25,7 @@ from app.infrastructure.editing.transitions import compose as compose_transition
 from app.infrastructure.video import reference_graphics as g
 from app.infrastructure.video.asset_preview import check_size
 from app.infrastructure.video.detail_motion import DetailPicture
+from app.infrastructure.video.subtitle_layer import styled_layer
 
 SIZE = (1080, 1920)
 FOCUS_CAPTION_Y = 1400
@@ -123,7 +124,7 @@ def shot_picture(canvas, picture, framing, windowed=False):
     )
 
 
-def caption_image(plan, group, active, portrait, light, accent_rise=0):
+def caption_image(plan, group, active, portrait, light, accent_rise=0, font_paths=None):
     style = getattr(plan, "detail_style", None)
     parts = []
     numbers = {n.first: n for n in plan.numbers if group.first <= n.first <= group.last}
@@ -135,6 +136,8 @@ def caption_image(plan, group, active, portrait, light, accent_rise=0):
         emph = group.accent_word is not None and i <= group.accent_word <= last
         parts.append((text.upper(), emph, i <= active))
         i = last + 1
+    if selected := getattr(plan, "subtitle_style", None):
+        return styled_layer(parts, selected, font_paths, accent_rise)
     for size in range(69, 15, -2):
         rows = [[]]
         widths = [0]
@@ -204,6 +207,11 @@ def render_files(
             raise ValueError("Photograph differs from approved source")
     width = 360 if draft else 1080
     fast_edit = plan.template_version == 4
+    font_paths = (
+        {name: images["subtitle/" + name] for name in plan.subtitle_style.font_names()}
+        if plan.subtitle_style
+        else None
+    )
     materials = []
     stats = loudness(audio)
     with TemporaryDirectory(dir=target.parent) as tmp:
@@ -247,7 +255,7 @@ def render_files(
             "-preset",
             "veryfast",
             "-crf",
-            "19",
+            "19" if draft or not plan.subtitle_style else "16",
             "-pix_fmt",
             "yuv420p",
             "-movflags",
@@ -640,6 +648,7 @@ def render_files(
                                         kind == "face",
                                         caption_light,
                                         rise,
+                                        font_paths,
                                     )
                                     last_key = key
                                 frame.paste(

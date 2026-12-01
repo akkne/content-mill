@@ -1,3 +1,4 @@
+import { SubtitleStudio, type SubtitlePreset, type StyleFolder } from "./subtitles/studio";
 import { openPublicRoute } from "@/lib/public-links";
 import { EditingNav } from "./editing-nav";
 import { AnimationStudio, type Library, type Preset } from "./animation-studio";
@@ -18,18 +19,32 @@ export default async function Montage({ searchParams }: { searchParams: Promise<
   const t = await getTranslator();
   const [projects, query] = await Promise.all([loadProjects(), searchParams]);
   const route = await openPublicRoute("/montage", {}, query, ["project"]);
-  const animations = query.tab === "animations";
-  const section = animations ? "animations" : "montage";
-  const selected = projects.find(p => p.id === route.project)?.id ?? projects[0]?.id ?? "";
-  const projectCode = projects.find(p => p.id === selected)?.public_id ?? "";
-  const [catalog,copies] = await Promise.all([projectRequest("/api/v1/"+section),selected && projectRequest(`/api/v1/projects/${selected}/${section}`)]);
+  const section = query.tab === "subtitles" || query.tab === "animations" ? query.tab : "montage";
+  const project = projects.find(p => p.id === route.project) ?? projects[0];
+  const selected = project?.id ?? "";
+  const projectCode = project?.public_id ?? "";
+  const [catalog, copies] = await Promise.all([
+    projectRequest("/api/v1/" + section),
+    selected && projectRequest(`/api/v1/projects/${selected}/${section}`),
+  ]);
+  let studio;
+  if (!catalog.ok || (copies && !copies.ok)) {
+    studio = <p role="alert">{t("Не удалось загрузить шаблоны монтажа.", "Could not load editing templates.")}</p>;
+  } else if (section === "subtitles") {
+    studio = <SubtitleStudio key={selected} projects={projects} project={project}
+      presets={await catalog.json() as SubtitlePreset[]} folders={copies ? await copies.json() as StyleFolder[] : []}/>;
+  } else if (section === "animations") {
+    studio = <AnimationStudio key={selected} projectCode={projectCode} project={selected} projects={projects}
+      presets={await catalog.json() as Preset[]} library={copies ? await copies.json() as Library : {items:[], styles:[], references:[]}}/>;
+  } else {
+    studio = <Catalog projectCode={projectCode} templates={await catalog.json() as Template[]}
+      selected={selected} projects={projects} installed={copies ? await copies.json() : []}/>;
+  }
   return <AppShell userName={user.display_name} section="Монтаж">
     <main className={content} id="main-content">
       <h1 className={pageTitle + " mb-5"}>{t("Шаблоны монтажа", "Editing templates")}</h1>
       <EditingNav active={section} project={projectCode} />
-      {catalog.ok && (!copies || copies.ok)
-        ? animations ? <AnimationStudio projectCode={projectCode} key={selected} project={selected} projects={projects} presets={await catalog.json() as Preset[]} library={copies ? await copies.json() as Library : {items:[],styles:[],references:[]}}/> : <Catalog projectCode={projectCode} templates={await catalog.json() as Template[]} selected={selected} projects={projects} installed={copies ? await copies.json() : []}/>
-        : <p role="alert">{t("Не удалось загрузить шаблоны монтажа.", "Could not load editing templates.")}</p>}
+      {studio}
     </main>
   </AppShell>;
 }

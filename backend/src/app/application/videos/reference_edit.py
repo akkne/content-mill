@@ -34,6 +34,7 @@ from app.application.videos.storyboard import (
     StoryboardDecisions,
     storyboard,
 )
+from app.domain.subtitles import SubtitleStyle
 from app.domain.video import Video
 
 
@@ -95,7 +96,7 @@ def edit_archive(plan, audio, images, faces, extras=None):
         archive.writestr("narration.wav", audio)
         manifest = {"images": {}, "faces": {}}
         for index, (key, image) in enumerate(images.items()):
-            filename = f"images/{index}"
+            filename = key if key.startswith("subtitle/") else f"images/{index}"
             manifest["images"][key] = filename
             archive.writestr(filename, image)
         stored = set()
@@ -272,6 +273,9 @@ class ReferenceEdit:
                     and s["format"] in {"plain", "markdown"}
                 ]
         catalog = self.settings.get("animation_catalog", {})
+        subtitles = self.settings.get("subtitles")
+        if subtitles:
+            payload["subtitle_style"] = subtitles["style"]
         payload["animation_catalog"] = [
             {"template_id": key, "name": item["name"], **item["config"]}
             for key, item in catalog.items()
@@ -329,6 +333,10 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                     set(images) | set(clips),
                     choice.detail_style if focus else None,
                 )
+                if subtitles:
+                    plan.subtitle_style = SubtitleStyle.model_validate(
+                        subtitles["style"]
+                    )
                 for scene in plan.scenes:
                     visual = scene.visual
                     if isinstance(visual, LibraryGraphic):
@@ -559,6 +567,9 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                     (prefix + name, kind, fmt, body) for name, kind, fmt, body in files
                 ], 0
             images[f"animation-layer-{index}"] = self.read(layer)
+        if plan.subtitle_style:
+            for name, version in self.settings["subtitles"]["files"].items():
+                images["subtitle/" + name] = self.asset(version)
         if photo := self.state.get("office", {}).get("photo"):
             images["presenter-office"] = self.asset(photo)
         faces = {}

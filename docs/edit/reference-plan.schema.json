@@ -1245,10 +1245,55 @@
       ],
       "title": "Zoom",
       "type": "object"
+    },
+    "SubtitleStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "default": "michelin",
+          "title": "Preset",
+          "type": "string"
+        },
+        "color": {
+          "default": "#FFFFFF",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "accent": {
+          "default": "#E5FF51",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Accent",
+          "type": "string"
+        },
+        "finish": {
+          "default": "outline",
+          "enum": [
+            "outline",
+            "shadow",
+            "depth"
+          ],
+          "title": "Finish",
+          "type": "string"
+        }
+      },
+      "title": "SubtitleStyle",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "subtitle_style": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SubtitleStyle"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "schema_version": {
       "const": 1,
       "default": 1,
