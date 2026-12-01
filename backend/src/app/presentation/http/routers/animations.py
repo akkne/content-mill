@@ -60,6 +60,20 @@ def presets(user: CurrentUser):
     return catalog_entries("animation")
 
 
+@router.get("/effects")
+def effects(user: CurrentUser):
+    return catalog_entries("effect")
+
+
+@router.get("/effects/{slug}/preview")
+def effect_preview(
+    slug: str,
+    user: CurrentUser,
+    range_: Annotated[str | None, Header(alias="Range")] = None,
+):
+    return preview_response("effect", slug, range_)
+
+
 @router.get("/transitions")
 def transitions(user: CurrentUser):
     return catalog_entries("transition")

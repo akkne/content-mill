@@ -51,3 +51,4 @@ line-length = 88
 "app.infrastructure.editing.transitions.v2" = ["*.json", "*.mp4"]
 "app.infrastructure.editing.transitions" = ["*.json", "*.jpg", "*.mp4"]
 "app.infrastructure.editing.transitions.focus" = ["*.json", "*.mp4"]
+"app.infrastructure.editing.effects" = ["*.mp4"]
