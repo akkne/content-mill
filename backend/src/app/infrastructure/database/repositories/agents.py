@@ -63,7 +63,7 @@ class SqlAgentRepository:
         return AgentScope(*row) if row else None
 
     def asset(
-        self, project: UUID, version_id: UUID
+        self, project: UUID, version_id: UUID, *, include_archived: bool = False
     ) -> tuple[str, str, DocumentVersion] | None:
         row = self.session.execute(
             select(Node.name, Node.kind, Version)
@@ -71,7 +71,7 @@ class SqlAgentRepository:
             .where(
                 Version.id == version_id,
                 Node.project_id == project,
-                Node.archived_at.is_(None),
+                *([] if include_archived else [Node.archived_at.is_(None)]),
             )
         ).one_or_none()
         return (row.name, row.kind, as_version(row[2])) if row else None

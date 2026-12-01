@@ -6,6 +6,7 @@ import sys
 from dataclasses import replace
 from uuid import UUID
 
+from app.application.knowledge.style_library import SECTIONS, section
 from app.application.knowledge.subtitles import library_folder
 from app.container import knowledge_service
 from app.infrastructure.database.models import ProjectModel
@@ -101,8 +102,11 @@ def main():
                 parent = by_id[parent].parent_id
             if not library_folder(list(by_id.values()), folder.id):
                 missing_libraries.append("/".join([*parts, "Субтитры"]))
-                if args.apply:
-                    service.add_montage(args.project, owner, template)
+            for kind, (name, _) in SECTIONS.items():
+                if not section(list(by_id.values()), folder, kind):
+                    missing_libraries.append("/".join([*parts, name]))
+            if args.apply:
+                service.add_montage(args.project, owner, template)
             entries.extend(
                 replace(e, parent="/".join(parts)) for e in template.documents()
             )

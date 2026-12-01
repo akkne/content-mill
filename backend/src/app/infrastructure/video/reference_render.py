@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import av
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageOps
 
 from app.application.videos.reference_plan import FPS, ReferencePlan, transition_handle
 from app.infrastructure.editing.effects.black_window_v1 import (
@@ -143,6 +143,14 @@ def caption_image(plan, group, active, portrait, light, accent_rise=0, font_path
         )
         i = last + 1
     if selected := getattr(plan, "subtitle_style", None):
+        if light:
+            selected = selected.model_copy(
+                update={
+                    field: "#000000"
+                    for field in ("color", "accent")
+                    if getattr(selected, field).upper() == "#FFFFFF"
+                }
+            )
         return styled_layer(parts, selected, font_paths, accent_rise)
     for size in range(69, 15, -2):
         rows = [[]]
@@ -189,6 +197,20 @@ def caption_image(plan, group, active, portrait, light, accent_rise=0, font_path
                 )
             x += w + space
     return layer
+
+
+def white_caption_band(frame, bounds, y, style):
+    if not bounds or "#FFFFFF" not in (style.color.upper(), style.accent.upper()):
+        return False
+    x0, top, x1, bottom = bounds
+    sample = frame.resize(
+        (1, 1), Image.Resampling.BOX, (x0, y + top, x1, y + bottom)
+    ).getpixel((0, 0))
+    if style.background:
+        opacity = style.background_opacity / 100
+        backdrop = ImageColor.getrgb(style.background_color)
+        sample = [a * (1 - opacity) + b * opacity for a, b in zip(sample, backdrop)]
+    return min(sample) >= 220
 
 
 def soundtrack_args(audio_stats, duration, music=None):
@@ -642,7 +664,8 @@ def render_files(
                                     rise = (8, 3, 1)[age] if 0 <= age < 3 else 0
                                 caption_light = light
                                 if (
-                                    plan.detail_style
+                                    not plan.subtitle_style
+                                    and plan.detail_style
                                     and plan.detail_style.layout == "portrait"
                                     and (detail_layout or kind == "calendar")
                                 ):
@@ -660,6 +683,8 @@ def render_files(
                                         .getpixel((0, 0))
                                         > 145
                                     )
+                                if plan.subtitle_style:
+                                    caption_light = False
                                 key = (
                                     group_index,
                                     active,
@@ -677,23 +702,34 @@ def render_files(
                                         rise,
                                         font_paths,
                                     )
+                                    bounds = layer.getbbox()
+                                    dark_layer = None
                                     last_key = key
-                                frame.paste(
-                                    layer,
-                                    (
-                                        0,
-                                        caption_y(
-                                            plan.subtitle_style,
-                                            layer.height,
-                                            round(visual.caption_height * 1920)
-                                            if kind == "face"
-                                            else FOCUS_CAPTION_Y
-                                            if detail_layout and not windowed
-                                            else 1320,
-                                        ),
-                                    ),
-                                    layer,
+                                y = caption_y(
+                                    plan.subtitle_style,
+                                    layer.height,
+                                    round(visual.caption_height * 1920)
+                                    if kind == "face"
+                                    else FOCUS_CAPTION_Y
+                                    if detail_layout and not windowed
+                                    else 1320,
                                 )
+                                ink = layer
+                                if plan.subtitle_style and white_caption_band(
+                                    frame, bounds, y, plan.subtitle_style
+                                ):
+                                    if dark_layer is None:
+                                        dark_layer = caption_image(
+                                            plan,
+                                            group,
+                                            active,
+                                            kind == "face",
+                                            True,
+                                            rise,
+                                            font_paths,
+                                        )
+                                    ink = dark_layer
+                                frame.paste(ink, (0, y), ink)
                             writer.stdin.write(frame.tobytes())
                         if fast_edit and moving is not None:
                             count_after = transition_handle(plan.scenes, idx)
@@ -1011,10 +1047,20 @@ class ReferenceMedia:
         visual = scene.visual
         versions = {}
         if visual.kind == "animation":
-            selected = catalog[visual.template_id]
+            selected = (
+                {
+                    "name": scene.direction or "Custom animation",
+                    **visual.generated.model_dump(),
+                }
+                if visual.generated
+                else catalog[visual.template_id]
+            )
             code = selected["code"]
             params = visual.parameters(selected["config"]["params"])
-            versions = selected["versions"]
+            if not visual.generated:
+                versions = selected.get(
+                    "versions", {"preset": selected.get("document_version")}
+                )
             title = selected["name"]
             english = selected.get("english")
         else:

@@ -6,14 +6,15 @@ from uuid import UUID, uuid4
 
 from app.application.agents.ports import AgentScope
 from app.application.expenses.scope import expense_scope
-from app.application.knowledge.animations import snapshot_animations
 from app.application.knowledge.montage import (
     WORKS_ROLE,
+    install_materials,
     install_template,
     style_folders,
 )
 from app.application.knowledge.music import pin_music
-from app.application.knowledge.subtitles import install_subtitles, subtitle_snapshot
+from app.application.knowledge.style_library import library_snapshot
+from app.application.knowledge.subtitles import subtitle_snapshot
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.presenter_photo import approve_photo
@@ -118,7 +119,9 @@ def pin_montage(settings, nodes, library, repo, store):
             latest[version.node_id] = version
     settings["montage_folder_id"] = str(folder.id)
     settings["subtitles"] = subtitle_snapshot(repo, store, nodes, folder.id)
-    settings["animation_catalog"] = snapshot_animations(repo, store, nodes, folder.id)
+    presets = library_snapshot(repo, store, nodes, folder)
+    settings["animation_catalog"] = presets.pop("animation", {})
+    settings["editing_catalog"] = presets
     settings["montage_slug"] = folder.folder_role.removeprefix("style:")
     settings["montage_title"] = folder.name
     settings["montage_english_title"] = folder.english_name
@@ -202,10 +205,10 @@ class VideoService:
             )
         )
         if folders:
-            install_subtitles(
+            install_materials(
                 folder,
                 nodes,
-                self.montage_default.font_entries,
+                self.montage_default,
                 work.knowledge,
                 self.store,
                 cleanup,

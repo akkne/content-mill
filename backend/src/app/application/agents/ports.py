@@ -30,7 +30,7 @@ class AgentRepository(Protocol):
         limit: int,
     ) -> list[dict]: ...
     def asset(
-        self, project: UUID, version_id: UUID
+        self, project: UUID, version_id: UUID, *, include_archived: bool = False
     ) -> tuple[str, str, DocumentVersion] | None: ...
 
 

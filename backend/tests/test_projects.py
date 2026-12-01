@@ -2782,7 +2782,7 @@ def test_focus_catalog_and_separate_project_copies(login):
             "id"
         ]
         catalog = {row["slug"]: row for row in client.get("/api/v1/montage").json()}
-        assert catalog["focus"]["english_title"] == "In Focus"
+        assert catalog["focus"]["english_title"] == "Fast reel edit with photo inserts"
         base = f"/api/v1/projects/{project}"
         folders = {
             slug: client.post(f"{base}/montage/{slug}").json()["id"]
@@ -2904,6 +2904,30 @@ def test_subtitles_belong_to_style_and_pin_font_versions(login, video_model):
             json={"title": "Caption test", "montage_folder_id": ids["focus"]},
         ).json()
         pinned = order["settings"]["subtitles"]
+        tree = client.get(base + "/nodes/tree").json()["items"]
+        subtitles = next(
+            n
+            for n in tree
+            if n["parent_id"] == ids["focus"] and n["name"] == "Субтитры"
+        )
+        assert {n["name"] for n in tree if n["parent_id"] == subtitles["id"]} == {
+            PRESETS["inter"]["font"],
+            "licenses.txt",
+            "style.json",
+        }
+        for kind, route in (
+            ("transition", "transitions"),
+            ("effect", "effects"),
+            ("animation", "animations"),
+        ):
+            items = (
+                order["settings"]["animation_catalog"]
+                if kind == "animation"
+                else order["settings"]["editing_catalog"][kind]
+            )
+            assert set(items) == {
+                row["slug"] for row in client.get("/api/v1/" + route).json()
+            }
         assert pinned["style"] == style
         assert set(pinned["files"]) == {PRESETS["inter"]["font"], "licenses.txt"}
         assert (

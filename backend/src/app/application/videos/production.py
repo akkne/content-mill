@@ -773,9 +773,13 @@ class VideoProduction:
             work.commit()
             cleanup.pop_all()
 
-    def read(self, project: UUID, version: str) -> tuple[str, bytes]:
+    def read(
+        self, project: UUID, version: str, *, pinned_subtitle=False
+    ) -> tuple[str, bytes]:
         with self.work() as work:
-            asset = work.agent.asset(project, UUID(version))
+            asset = work.agent.asset(
+                project, UUID(version), include_archived=pinned_subtitle
+            )
         if not asset:
             raise ProductionError("missing_source")
         return asset[2].format, self.store.get(asset[2].storage_key)

@@ -12,7 +12,7 @@ type Config = { description: string; category: "insert" | "chart"; frames: numbe
 type Source = { name: string; english: string; code: string; config: Config; preview?: string; versions?: Record<string,string> };
 export type Preset = Source & {slug: string};
 type Named = {id: string; name: string};
-export type Library = {items: (Named & {public_id:string; english:string; preview: string; styles: string[]})[]; styles: (Named & {english:string})[]; references: Named[]};
+export type Library = {items: (Named & {public_id:string; english:string; preview: string; styles: string[]})[]; styles: (Named & {english:string; all_animations:boolean})[]; references: Named[]};
 type Draft = {id?:string; name:string; english:string; code:string; description:string; category:Config["category"]; seconds:number; arrival:number; params:string; versions:Record<string,string>; preview?:string};
 
 export function AnimationStudio({project, projectCode, projects, presets, library}: {project:string;projectCode:string;projects:(Named & {public_id:string})[];presets:Preset[];library:Library}) {
@@ -106,7 +106,7 @@ export function AnimationStudio({project, projectCode, projects, presets, librar
         <button className={secondaryButton} disabled={busy} onClick={()=>run("",async()=>open({...await request("detail",{},item.id),preview:item.preview},item.id))}>{t("Редактировать","Edit")}</button>
         <Link className="text-accent underline" href={`/projects/${projectCode}/knowledge?folder=${item.public_id}`}>{t("Файлы в базе знаний","Knowledge base files")}</Link>
         <fieldset disabled={busy} className="grid gap-2"><legend className="mb-1 font-bold">{t("Использовать в стиле","Use in editing style")}</legend>
-          {library.styles.map(style=><label key={style.id} className="flex items-center gap-2"><input type="checkbox" checked={item.styles.includes(style.id)} onChange={e=>{const enabled=e.target.checked;run("",async()=>{await request("style",{style:style.id,enabled},item.id);router.refresh();});}}/>{t(style.name,style.english || style.name)}</label>)}
+          {library.styles.map(style=><label key={style.id} className="flex items-center gap-2"><input type="checkbox" disabled={style.all_animations} checked={style.all_animations || item.styles.includes(style.id)} onChange={e=>{const enabled=e.target.checked;run("",async()=>{await request("style",{style:style.id,enabled},item.id);router.refresh();});}}/>{t(style.name,style.english || style.name)}</label>)}
           {!library.styles.length&&<Link href={`/montage?project=${projectCode}`}>{t("Добавить стиль монтажа","Add an editing style")}</Link>}
         </fieldset>
       </article>)}</div></section>}

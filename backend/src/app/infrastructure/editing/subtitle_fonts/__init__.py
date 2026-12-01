@@ -13,11 +13,13 @@ def font_path(name):
     ) / name
 
 
-def font_entries():
-    for name in [p["font"] for p in PRESETS.values()] + [REFERENCE_ITALIC]:
+def font_entries(required):
+    for name in sorted(required - {"licenses.txt"}):
         yield ExampleEntry(
             name, None, name, "file", font_path(name).read_bytes(), "font/ttf"
         )
+    if "licenses.txt" not in required:
+        return
     yield ExampleEntry(
         "licenses",
         None,

@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.application.videos.animation_types import AnimationSource
 from app.application.videos.detail_motion import (
     DetailStyle,
     Motion,
@@ -61,13 +62,33 @@ class PhotoSource(Data):
     evidence: str = Field(min_length=1, max_length=12000)
 
 
+Coordinate = Annotated[float, Field(ge=-2, le=3)]
+Polygon = Annotated[
+    list[tuple[Coordinate, Coordinate]], Field(min_length=3, max_length=24)
+]
+
+
+class MovingMask(Data):
+    start: Polygon
+    end: Polygon
+
+    @model_validator(mode="after")
+    def matching_vertices(self):
+        if len(self.start) != len(self.end):
+            raise ValueError("Use matching vertices for the opening and closing masks")
+        return self
+
+
 class Transition(Data):
     version: Literal[1, 2, 3] = 1
-    kind: Literal["swipe", "zoom_in", "zoom_out", "wipe", "dissolve"]
+    kind: Literal["swipe", "zoom_in", "zoom_out", "wipe", "dissolve", "custom"]
+    mask: MovingMask | None = None
     frames: int = Field(default=10, ge=2, le=30)
 
     @model_validator(mode="after")
     def fast_duration(self):
+        if (self.kind == "custom") != bool(self.mask):
+            raise ValueError("Supply a generated mask for a custom cut")
         if self.version == 3 and self.frames > 10:
             raise ValueError("Use 2–10 frames for a fast transition")
         return self
@@ -142,6 +163,7 @@ class Rate(Data):
 class LibraryGraphic(Data):
     kind: Literal["animation"]
     template_id: str = Field(min_length=1, max_length=40)
+    generated: AnimationSource | None = None
     params_json: str = Field(default="{}", max_length=8000)
     category: Literal["chart", "insert"] = "insert"
 
@@ -296,7 +318,7 @@ class ReferencePlan(Data):
             raise ValueError("Choose an edit template that illustrates the script")
         for index, scene in enumerate(self.scenes):
             if isinstance(scene.visual, Card) and scene.visual.transition:
-                if self.template_version < 3:
+                if self.template_version < 3 and self.profile != "edit":
                     raise ValueError(
                         "Choose photographic transitions within the Focus style"
                     )

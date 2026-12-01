@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from importlib.resources import files
+from mimetypes import guess_type
 
 from app.domain.knowledge import ExampleEntry
 from app.infrastructure.editing.subtitle_fonts import font_entries
@@ -19,6 +20,35 @@ class MontageTemplate:
     samples: tuple[tuple[str, str, str], ...] = ()
 
     font_entries = staticmethod(font_entries)
+
+    @staticmethod
+    def reference_entries(kind):
+        if kind == "animation":
+            return []
+        editing = files("app.infrastructure.editing")
+        sources = [editing.joinpath("street_v2", "catalog.json")]
+        sources.extend(editing.joinpath("transitions", "v3", "footage").iterdir())
+        sources.extend(editing.joinpath("street_v2", "assets").iterdir())
+        if kind == "transition":
+            sources.append(editing.joinpath("transitions", "v3", "lamppost.png"))
+        entries = []
+        for source in sources:
+            if source.name.startswith(".") or not source.is_file():
+                continue
+            mime = guess_type(source.name)[0]
+            category = mime.split("/")[0] if mime else "file"
+            document = source.name.endswith(".json")
+            entries.append(
+                ExampleEntry(
+                    source.name,
+                    None,
+                    source.name,
+                    "document" if document else category,
+                    source.read_bytes(),
+                    "plain" if document else mime,
+                )
+            )
+        return entries
 
     def sample_entries(self):
         for title, _, filename in self.samples:
@@ -78,8 +108,8 @@ TEMPLATES = {
         ),
         MontageTemplate(
             "focus",
-            "В фокусе",
-            "In Focus",
+            "Быстрый монтаж рилса с вставкой фото",
+            "Fast reel edit with photo inserts",
             "Четыре выхода ИИ-ведущего, документальные фото и короткая графика в ритме «Братьев Мишлен». Камера ведёт взгляд к детали на слове ведущего.",
             "Four AI presenter appearances, documentary photos and brief graphics follow the Michelin brothers edit. The camera lands on each detail as the presenter names it.",
             "focus.mp4",

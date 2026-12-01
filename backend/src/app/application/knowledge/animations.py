@@ -11,6 +11,7 @@ from app.application.agents.ports import AgentScope
 from app.application.expenses.scope import expense_scope
 from app.application.knowledge.montage import style_folders
 from app.application.knowledge.seed_documents import append_version, create_entry
+from app.application.knowledge.style_library import copy_animation
 from app.application.videos.animation_types import AnimationParams, AnimationSource
 from app.domain.knowledge import (
     ExampleEntry,
@@ -70,20 +71,6 @@ def read_source(repo, store, files):
     return source, {name: str(v[0].id) for name, v in zip(FILES, versions)}
 
 
-def snapshot_animations(repo, store, nodes, style):
-    result = {}
-    for folder in nodes:
-        if folder.folder_role == ANIMATION and str(style) in assigned(folder):
-            source, versions = read_source(repo, store, animation_files(nodes, folder))
-            result[str(folder.id)] = {
-                "name": folder.name,
-                "english": folder.english_name,
-                **source.model_dump(),
-                "versions": versions,
-            }
-    return result
-
-
 class AnimationLibrary:
     def __init__(self, work, store, model, agents, render, preset):
         self.preset = preset
@@ -135,7 +122,12 @@ class AnimationLibrary:
             return {
                 "items": items,
                 "styles": [
-                    {"id": n.id, "name": n.name, "english": n.english_name}
+                    {
+                        "id": n.id,
+                        "name": n.name,
+                        "english": n.english_name,
+                        "all_animations": n.folder_role == "style:focus",
+                    }
                     for n in style_folders(nodes)
                 ],
                 "references": list(refs.values()),
@@ -339,12 +331,16 @@ class AnimationLibrary:
                     if filename in expected:
                         raise RevisionConflict
                     create_entry(project, folder.id, entry, repo, self.store, cleanup)
+            nodes = repo.list(project)
+            folder = self.folder(nodes, folder.id)
+            for style in style_folders(nodes):
+                copy_animation(style, folder, nodes, repo, self.store, cleanup)
             work.commit()
             cleanup.pop_all()
             return folder.id
 
     def assign(self, project, owner, identifier, style, enabled):
-        with self.work() as work:
+        with self.work() as work, ExitStack() as cleanup:
             nodes = self.nodes(work, project, owner)
             folder = self.folder(nodes, identifier)
             if not any(n.id == style for n in style_folders(nodes)):
@@ -361,4 +357,14 @@ class AnimationLibrary:
                 description=" ".join(sorted(styles)),
             ):
                 raise RevisionConflict
+            nodes = work.knowledge.list(project)
+            copy_animation(
+                next(n for n in nodes if n.id == style),
+                self.folder(nodes, identifier),
+                nodes,
+                work.knowledge,
+                self.store,
+                cleanup,
+            )
             work.commit()
+            cleanup.pop_all()

@@ -14,6 +14,7 @@ from app.application.knowledge.ports import (
     KnowledgeUnitOfWorkFactory,
 )
 from app.application.knowledge.seed_documents import create_entry
+from app.application.knowledge.style_library import library_snapshot
 from app.application.knowledge.subtitles import (
     current_config,
     install_subtitles,
@@ -98,11 +99,30 @@ class KnowledgeService:
                 montage, nodes, font_entries, repo, self.store, cleanup
             )
             number = save_style(
-                repo, self.store, repo.list(project), folder, style, version, cleanup
+                repo,
+                self.store,
+                repo.list(project),
+                folder,
+                style,
+                version,
+                font_entries,
+                cleanup,
             )
             work.commit()
             cleanup.pop_all()
             return number
+
+    def editing_reference(self, project, owner, identifier):
+        with self.unit_of_work() as work:
+            self._owned(work, project, owner)
+            repo = work.repository
+            nodes = repo.list(project)
+            style = next((s for s in style_folders(nodes) if s.id == identifier), None)
+            if not style:
+                raise NodeNotFound
+            return library_snapshot(
+                repo, self.store, nodes, style, include_animation_code=False
+            )
 
     def subtitle_reference(self, project, owner, identifier):
         with self.unit_of_work() as work:
