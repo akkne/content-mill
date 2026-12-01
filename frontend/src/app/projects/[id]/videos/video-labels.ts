@@ -2,6 +2,7 @@ import type { Translate } from "@/lib/interface-language";
 
 export const statuses = (t: Translate): Record<string, string> => ({
   all: t("Все", "All"),
+  stopped: t("Генерация остановлена", "Generation stopped"),
   failed: t("Ошибка сборки", "Assembly failed"),
   generating: t("В работе", "In progress"),
   ready: t("Готовы", "Ready"),
@@ -11,6 +12,7 @@ export const statuses = (t: Translate): Record<string, string> => ({
 });
 
 export const badge = (t: Translate): Record<string, string> => ({
+  stopped: t("Генерация остановлена", "Generation stopped"),
   failed: t("Ошибка сборки", "Assembly failed"),
   generating: t("В работе", "In progress"),
   ready: t("Готов", "Ready"),

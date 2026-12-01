@@ -146,6 +146,14 @@ class Video:
 
     public_id: str = ""
 
+    def stop_generation(self, now: datetime) -> None:
+        state = self.settings.get("production", {})
+        state.pop("claim", None)
+        state.pop("stop_requested", None)
+        self.status = "stopped"
+        self.ready_at = None
+        self.generation_finished_at = now
+
     def needs_order_check(self) -> bool:
         state = self.settings.get("production", {})
         failure = state.get("failure", {})
@@ -171,7 +179,7 @@ class Video:
 
     def progress(self) -> int:
         state = self.settings.get("production")
-        if state and self.status in ("generating", "failed"):
+        if state and self.status in ("generating", "failed", "stopped"):
             stage = state["stage"]
             overlays = self.settings.get("generated_overlays")
             if self.settings.get("edit_profile") and stage.startswith("reference_"):

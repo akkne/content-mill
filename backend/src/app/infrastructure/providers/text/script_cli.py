@@ -1,7 +1,11 @@
 import os
 import signal
 import subprocess
+from contextlib import suppress
 from pathlib import Path
+from time import monotonic
+
+from app.application.videos.cancellation import claim_active
 
 
 class CliFailure(RuntimeError):
@@ -36,12 +40,32 @@ def run_cli(
         text=True,
         encoding="utf-8",
     ) as process:
+        active = claim_active.get()
+        deadline = monotonic() + timeout if timeout is not None else None
+        input_text = payload
         try:
-            output, _ = process.communicate(payload, timeout=timeout)
-        except subprocess.TimeoutExpired as error:
-            os.killpg(process.pid, signal.SIGKILL)
+            while True:
+                if active and not active():
+                    raise CliFailure("Video stage stopped", "")
+                remaining = (
+                    max(0, deadline - monotonic()) if deadline is not None else None
+                )
+                interval = remaining
+                if active:
+                    interval = min(2, remaining) if remaining is not None else 2
+                try:
+                    output, _ = process.communicate(input_text, timeout=interval)
+                    break
+                except subprocess.TimeoutExpired:
+                    if deadline is not None and monotonic() >= deadline:
+                        raise subprocess.TimeoutExpired(command, timeout) from None
+                    input_text = None
+        except BaseException as error:
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
             output, _ = process.communicate()
-            error.output = output
+            if isinstance(error, (subprocess.TimeoutExpired, CliFailure)):
+                error.output = output
             raise
         if process.returncode:
             raise CliFailure(

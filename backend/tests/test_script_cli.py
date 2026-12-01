@@ -162,3 +162,22 @@ def test_codex_failure_preserves_completed_turn_usage(monkeypatch):
     assert result == [
         {"input_tokens": 280, "cached_input_tokens": 100, "output_tokens": 54}
     ]
+
+
+def test_stopping_video_terminates_running_cli(tmp_path):
+    from app.application.videos.cancellation import claim_active
+    from app.infrastructure.providers.text.script_cli import CliFailure, run_cli
+
+    active = iter([True, False])
+    token = claim_active.set(lambda: next(active))
+    try:
+        with pytest.raises(CliFailure, match="Video stage stopped"):
+            run_cli(
+                [sys.executable, "-c", "import time; time.sleep(60)"],
+                "brief",
+                tmp_path,
+                {},
+                timeout=5,
+            )
+    finally:
+        claim_active.reset(token)

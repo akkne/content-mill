@@ -3024,3 +3024,54 @@ def test_personal_music_cue_and_reel_snapshot(login, monkeypatch):
         ]
         assert (override["start_ms"], override["volume"]) == (0, 0)
         assert library(owner)["tracks"][0]["start_ms"] == 500
+
+
+def test_stop_generation_and_retry_preserve_stage_and_order(
+    login, video_model, monkeypatch
+):
+    from app.container import video_production
+
+    monkeypatch.setattr(
+        "app.application.videos.production.VideoProduction.run_next", lambda self: False
+    )
+    with TestClient(app, headers=login()) as client:
+        project = client.post("/api/v1/projects", json={"name": "Stop test"}).json()[
+            "id"
+        ]
+        base = f"/api/v1/projects/{project}/videos"
+        saved = client.post(base, json={"title": "Stop test"}).json()
+        identifier = UUID(saved["id"])
+        path = base + "/" + str(identifier)
+        production = video_production()
+        with production.work() as work:
+            video = work.videos.get(UUID(project), identifier, lock=True)
+            video.status = "generating"
+            video.settings["production"] = {"stage": "reference_plan", "claim": "old"}
+            work.videos.save(video)
+            work.commit()
+        for _ in range(2):
+            stopped = client.post(path + "/actions", json={"action": "stop"}).json()
+            assert stopped["status"] == "stopped" and stopped["ready_at"] is None
+        retry = client.post(path + "/actions", json={"action": "assemble"}).json()
+        assert retry["status"] == "generating" and retry["settings"]["production"] == {
+            "stage": "reference_plan"
+        }
+        production.save_step(video, "old", [], 0)
+        assert client.get(path).json()["status"] == "generating"
+        with production.work() as work:
+            video = work.videos.get(UUID(project), identifier, lock=True)
+            video.settings["production"] = {"stage": "frame", "claim": "submit"}
+            work.videos.save(video)
+            work.commit()
+        pending = client.post(path + "/actions", json={"action": "stop"}).json()
+        assert pending["settings"]["production"]["stop_requested"]
+        video.settings["production"].update(stage="collect_frame", operation="order-1")
+        production.save_step(video, "submit", [], 10)
+        state = client.get(path).json()
+        assert state["status"] == "stopped"
+        assert state["settings"]["production"] == {
+            "stage": "collect_frame",
+            "operation": "order-1",
+        }
+        retry = client.post(path + "/actions", json={"action": "assemble"}).json()
+        assert retry["settings"]["production"] == state["settings"]["production"]

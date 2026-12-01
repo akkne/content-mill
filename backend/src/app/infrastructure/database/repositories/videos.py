@@ -136,6 +136,16 @@ class VideoRepository:
             .values(status="ready", ready_at=None)
         )
 
+    def active_claim(self, video: UUID, claim: str) -> bool:
+        return (
+            self.session.scalar(
+                select(VideoModel.settings["production"]["claim"].astext).where(
+                    VideoModel.id == video
+                )
+            )
+            == claim
+        )
+
     def next_production(self, now: datetime) -> Video | None:
         row = self.session.scalar(
             select(VideoModel)

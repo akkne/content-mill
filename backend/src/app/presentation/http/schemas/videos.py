@@ -51,6 +51,7 @@ class VideoInput(BaseModel):
 class VideoAction(BaseModel):
     action: Literal[
         "assemble",
+        "stop",
         "duplicate",
         "delete",
         "script",
