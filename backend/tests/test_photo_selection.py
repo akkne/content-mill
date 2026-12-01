@@ -343,3 +343,56 @@ def test_parallel_catalogue_calls_share_the_same_lookup():
         release.set()
         assert a.result() == b.result() == ["one"]
     assert calls == [True]
+
+
+def test_timeout_persists_visited_images_before_next_query():
+    edit, plan, _, candidate, _ = setup_edit()
+    fetched = []
+
+    def fetch(row):
+        fetched.append(row.image)
+        return b"image"
+
+    def timeout(*args):
+        raise TimeoutError
+
+    edit.job.model.generate = timeout
+    edit.job.photo_catalog.fetch = fetch
+    for _ in range(2):
+        pick_photo(edit, plan)
+    attempts = edit.state["photo_attempts"]["0"]
+    assert (
+        attempts[0]["seen"]
+        and attempts[0]["reason"] == "Модель не успела проверить кадр"
+    )
+    assert attempts[1]["query"] != attempts[0]["query"]
+    assert fetched == [candidate.image]
+
+
+def test_topic_lead_image_requires_a_commons_license():
+    import httpx
+    from app.infrastructure.video.photo_catalog import topic_image
+
+    def respond(request):
+        if request.url.host == "en.wikipedia.org":
+            row = {"pageimage": "Book.jpg"}
+        else:
+            assert request.url.params["titles"] == "File:Book.jpg"
+            row = {
+                "title": "File:Book.jpg",
+                "imageinfo": [
+                    {
+                        "mime": "image/jpeg",
+                        "url": "https://upload.wikimedia.org/book.jpg",
+                        "descriptionurl": "https://commons.wikimedia.org/wiki/File:Book.jpg",
+                        "extmetadata": {
+                            "Artist": {"value": "Archive"},
+                            "LicenseShortName": {"value": "All rights reserved"},
+                        },
+                    }
+                ],
+            }
+        return httpx.Response(200, json={"query": {"pages": {"1": row}}})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        assert not list(topic_image(client, "dictionary"))

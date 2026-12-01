@@ -281,7 +281,7 @@ def pick_photo(edit, plan):
             if len(attempts.get(str(i), [])) < 3
             and not any(a.get("pinned") for a in attempts.get(str(i), []))
             and (plan.scenes[i].visual.reuse_scene or 0) - 1 not in pending
-        ][:3]
+        ][:6]
         if ready:
             return search_batch(edit, plan, ready)
         index = next((i for i in pending if attempts.get(str(i))), pending[0])
@@ -368,7 +368,7 @@ def search_batch(edit, plan, indices):
     state = edit.state
     files = []
     errors = []
-    with ThreadPoolExecutor(max_workers=len(indices)) as pool:
+    with ThreadPoolExecutor(max_workers=min(3, len(indices))) as pool:
         futures = {
             i: pool.submit(
                 copy_context().run, choose_for_scene, edit, plan, plan.scenes[i], i
@@ -580,39 +580,47 @@ def choose_for_scene(edit, plan, scene, index):
                     fmt, original, layouts = edit.job.reference_renderer.photo_trial(
                         plan, scene, sample, candidate.source.credit
                     )
+                reviewed += 1
+                assessment = model_json(
+                    photo_model(edit),
+                    ComparisonReview if second_source else Review,
+                    REVIEW
+                    if not motion
+                    else REVIEW
+                    + """ The two rendered frames here are the start
+                    and result on a 360 px phone. Verify the named detail or quote from actual pixels,
+                    alignment, clean edges and caption clearance. Reject a failed result.
+                    Use detail for the accepted result frame. For a comparison, verify the before state
+                    against source.evidence and the after state against second_source.evidence. Quote
+                    the latter verbatim in second_evidence_quote. Return documented=true only when
+                    both states are supported. Evaluate composition from the shown frames.""",
+                    {
+                        "brief": brief.model_dump(),
+                        "source": candidate.source.model_dump(),
+                        "direction": scene.direction,
+                        "observation": observation,
+                        **(
+                            {"second_source": second_source.model_dump()}
+                            if second_source
+                            else {}
+                        ),
+                        "actual_seconds": (scene.end_frame - scene.start_frame)
+                        / plan.fps,
+                    },
+                    [
+                        base64.b64encode(img).decode()
+                        for img in (original, layouts["whole"], layouts["detail"])
+                    ],
+                )
+            except TimeoutError:
+                reason = (
+                    "Модель не успела проверить кадр"
+                    if plan.language == "ru"
+                    else "Image review timed out"
+                )
+                return brief, attempt(), [], None
             except (OSError, ValueError, InvalidNodeOperation):
                 continue
-            reviewed += 1
-            assessment = model_json(
-                photo_model(edit),
-                ComparisonReview if second_source else Review,
-                REVIEW
-                if not motion
-                else REVIEW
-                + """ The two rendered frames here are the start
-                and result on a 360 px phone. Verify the named detail or quote from actual pixels,
-                alignment, clean edges and caption clearance. Reject a failed result.
-                Use detail for the accepted result frame. For a comparison, verify the before state
-                against source.evidence and the after state against second_source.evidence. Quote
-                the latter verbatim in second_evidence_quote. Return documented=true only when
-                both states are supported. Evaluate composition from the shown frames.""",
-                {
-                    "brief": brief.model_dump(),
-                    "source": candidate.source.model_dump(),
-                    "direction": scene.direction,
-                    "observation": observation,
-                    **(
-                        {"second_source": second_source.model_dump()}
-                        if second_source
-                        else {}
-                    ),
-                    "actual_seconds": (scene.end_frame - scene.start_frame) / plan.fps,
-                },
-                [
-                    base64.b64encode(img).decode()
-                    for img in (original, layouts["whole"], layouts["detail"])
-                ],
-            )
             quotes = [assessment.evidence_quote]
             if brief.era:
                 quotes.append(assessment.era_quote)

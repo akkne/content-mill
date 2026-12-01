@@ -47,58 +47,95 @@ def commons_media(client, query, media_types=("video", "bitmap")):
         except (httpx.HTTPError, ValueError):
             continue
         for page in sorted(pages.values(), key=relevance):
-            for info in page.get("imageinfo", []):
-                mime = info.get("mime")
-                if (
-                    mime
-                    not in {
-                        "video/mp4",
-                        "video/webm",
-                        "video/ogg",
-                        "image/png",
-                        "image/jpeg",
-                        "image/webp",
-                    }
-                    or info.get("size", 0) > 24 * 1024 * 1024
-                ):
-                    continue
-                meta = {
-                    key: unescape(
-                        re.sub(r"<[^>]*>", " ", str(entry.get("value", "")))
-                    ).strip()
-                    for key, entry in info.get("extmetadata", {}).items()
-                }
-                terms = meta.get("LicenseShortName", "")
-                if not re.fullmatch(
-                    r"Public domain|CC0(?: 1\.0)?|CC BY(?:-SA)? [1-4]\.0",
-                    terms,
-                    re.IGNORECASE,
-                ):
-                    continue
-                author = meta.get("Artist", "")[:600]
-                title = page["title"].removeprefix("File:")[:800]
-                evidence = "\n".join(
-                    filter(
-                        None,
-                        [
-                            title,
-                            meta.get("ImageDescription"),
-                            meta.get("DateTimeOriginal"),
-                            meta.get("Categories"),
-                        ],
-                    )
-                )[:12000]
-                if author and info.get("url") and info.get("descriptionurl"):
-                    source = PhotoSource(
-                        title=title,
-                        page=info["descriptionurl"],
-                        author=author,
-                        terms=terms,
-                        license_url=meta.get("LicenseUrl", "")[:1500],
-                        credit=f"{author} · {terms} · Wikimedia Commons",
-                        evidence=evidence,
-                    )
-                    yield Candidate(source, info["url"], evidence, mime=mime)
+            yield from commons_files(page)
+
+
+def topic_image(client, query):
+    """Use the English article's lead photo only when Commons supplies its reuse record."""
+    params = {"format": "json", "action": "query", "redirects": 1, "titles": query}
+    try:
+        response = client.get(
+            "https://en.wikipedia.org/w/api.php",
+            params={
+                **params,
+                "prop": "pageimages",
+                "piprop": "name",
+                "pilicense": "free",
+            },
+        )
+        response.raise_for_status()
+        page = next(
+            iter(response.json().get("query", {}).get("pages", {}).values()), {}
+        )
+        if not (filename := page.get("pageimage")):
+            return
+        response = client.get(
+            COMMONS + "/w/api.php",
+            params={
+                **params,
+                "titles": "File:" + filename,
+                "prop": "imageinfo",
+                "iiprop": "url|mime|size|extmetadata",
+            },
+        )
+        response.raise_for_status()
+        for row in response.json().get("query", {}).get("pages", {}).values():
+            yield from commons_files(row)
+    except (httpx.HTTPError, ValueError):
+        return
+
+
+def commons_files(page):
+    for info in page.get("imageinfo", []):
+        mime = info.get("mime")
+        if (
+            mime
+            not in {
+                "video/mp4",
+                "video/webm",
+                "video/ogg",
+                "image/png",
+                "image/jpeg",
+                "image/webp",
+            }
+            or info.get("size", 0) > 24 * 1024 * 1024
+        ):
+            continue
+        meta = {
+            key: unescape(re.sub(r"<[^>]*>", " ", str(entry.get("value", "")))).strip()
+            for key, entry in info.get("extmetadata", {}).items()
+        }
+        terms = meta.get("LicenseShortName", "")
+        if not re.fullmatch(
+            r"Public domain|CC0(?: 1\.0)?|CC BY(?:-SA)? [1-4]\.0",
+            terms,
+            re.IGNORECASE,
+        ):
+            continue
+        author = meta.get("Artist", "")[:600]
+        title = page["title"].removeprefix("File:")[:800]
+        evidence = "\n".join(
+            filter(
+                None,
+                [
+                    title,
+                    meta.get("ImageDescription"),
+                    meta.get("DateTimeOriginal"),
+                    meta.get("Categories"),
+                ],
+            )
+        )[:12000]
+        if author and info.get("url") and info.get("descriptionurl"):
+            source = PhotoSource(
+                title=title,
+                page=info["descriptionurl"],
+                author=author,
+                terms=terms,
+                license_url=meta.get("LicenseUrl", "")[:1500],
+                credit=f"{author} · {terms} · Wikimedia Commons",
+                evidence=evidence,
+            )
+            yield Candidate(source, info["url"], evidence, mime=mime)
 
 
 class EditorialPhotoCatalog:
@@ -146,6 +183,10 @@ class EditorialPhotoCatalog:
 
     def _search(self, query, media_types):
         with httpx.Client(headers={"User-Agent": AGENT}, timeout=10) as client:
+            if media_types == ("bitmap",):
+                yield from self._lookup(
+                    "topic", query, lambda: topic_image(client, query)
+                )
             for media in media_types:
                 yield from self._lookup(
                     media,
