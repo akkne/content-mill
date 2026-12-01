@@ -14,6 +14,7 @@ from app.application.videos.detail_motion import (
     companions,
 )
 from app.application.videos.reel_media import Word
+from app.domain.subtitles import SubtitleStyle
 
 FPS = 30
 Profile = Literal["edit", "numbers", "story"]
@@ -218,6 +219,7 @@ def transition_handle(scenes: list[Scene], index: int) -> int:
 
 
 class ReferencePlan(Data):
+    subtitle_style: SubtitleStyle | None = None
     schema_version: Literal[1] = 1
     template_version: Literal[1, 2, 3, 4] = 1
     detail_style: DetailStyle | None = None

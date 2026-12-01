@@ -6,6 +6,7 @@ import sys
 from dataclasses import replace
 from uuid import UUID
 
+from app.application.knowledge.subtitles import library_folder
 from app.container import knowledge_service
 from app.infrastructure.database.models import ProjectModel
 from app.infrastructure.database.session import session_factory
@@ -70,6 +71,7 @@ def main():
     nodes = service.list_nodes(args.project, owner)
     entries = list(starter_prompts())
     by_id = {n.id: n for n in nodes}
+    missing_libraries = []
     for template in TEMPLATES.values():
         folder = next(
             (n for n in nodes if n.folder_role == "style:" + template.slug), None
@@ -97,11 +99,15 @@ def main():
             while parent:
                 parts.insert(0, by_id[parent].name)
                 parent = by_id[parent].parent_id
+            if not library_folder(list(by_id.values()), folder.id):
+                missing_libraries.append("/".join([*parts, "Субтитры"]))
+                if args.apply:
+                    service.add_montage(args.project, owner, template)
             entries.extend(
                 replace(e, parent="/".join(parts)) for e in template.documents()
             )
     inputs = (args.project, owner, service, entries, history)
-    pending = sync(*inputs, apply=False)
+    pending = missing_libraries + sync(*inputs, apply=False)
     if args.apply:
         sync(*inputs, apply=True)
         if sync(*inputs, apply=False):

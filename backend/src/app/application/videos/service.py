@@ -12,6 +12,7 @@ from app.application.knowledge.montage import (
     install_template,
     style_folders,
 )
+from app.application.knowledge.subtitles import install_subtitles, subtitle_snapshot
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.presenter_photo import approve_photo
@@ -115,6 +116,7 @@ def pin_montage(settings, nodes, library, repo, store):
         ):
             latest[version.node_id] = version
     settings["montage_folder_id"] = str(folder.id)
+    settings["subtitles"] = subtitle_snapshot(repo, store, nodes, folder.id)
     settings["animation_catalog"] = snapshot_animations(repo, store, nodes, folder.id)
     settings["montage_slug"] = folder.folder_role.removeprefix("style:")
     settings["montage_title"] = folder.name
@@ -181,11 +183,14 @@ class VideoService:
         self.lipsync_available = lipsync_available
 
     def ensure_order_template(self, work, project, owner, settings, cleanup):
-        if settings.get("montage_folder_id"):
-            return
         if not work.knowledge.owns_project(project, owner):
             raise ProjectNotFound
-        folders = style_folders(work.knowledge.list(project))
+        nodes = work.knowledge.list(project)
+        folders = style_folders(nodes)
+        if selected := settings.get("montage_folder_id"):
+            folders = [f for f in folders if str(f.id) == str(selected)]
+            if not folders:
+                raise InvalidVideo("Выберите шаблон монтажа из текущего проекта.")
         if len(folders) > 1:
             raise InvalidVideo("Выберите шаблон монтажа из текущего проекта.")
         folder = (
@@ -195,6 +200,15 @@ class VideoService:
                 project, self.montage_default, work.knowledge, self.store, cleanup
             )
         )
+        if folders:
+            install_subtitles(
+                folder,
+                nodes,
+                self.montage_default.font_entries,
+                work.knowledge,
+                self.store,
+                cleanup,
+            )
         settings["montage_folder_id"] = str(folder.id)
 
     def check_assembly(self, settings):

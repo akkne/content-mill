@@ -39,6 +39,8 @@ include = ["app*"]
 line-length = 88
 
 [tool.setuptools.package-data]
+"app.domain.subtitles" = ["catalog.json"]
+"app.infrastructure.editing.subtitle_fonts" = ["*.ttf", "licenses.txt"]
 "app.infrastructure.examples" = ["*.json", "*.m4a", "*.mp4", "*.png"]
 "app.infrastructure.starter_prompts" = ["*.md", "*.mp4", "michelin-original/*.md", "focus-samples/*.mp4"]
 "app.domain.motion" = ["styles.json", "reels.json"]

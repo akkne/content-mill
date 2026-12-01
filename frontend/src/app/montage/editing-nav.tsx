@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTranslator } from "@/lib/server-language";
 
 export async function EditingNav({ active, project }: {
-  active: "montage" | "animations" | "transitions" | "effects"; project: string;
+  active: "montage" | "animations" | "transitions" | "effects" | "subtitles"; project: string;
 }) {
   const t = await getTranslator();
   const query = project ? "?project=" + encodeURIComponent(project) : "";
@@ -11,6 +11,7 @@ export async function EditingNav({ active, project }: {
     ["animations", t("Анимации", "Animations"), "/montage" + query + (query ? "&" : "?") + "tab=animations"],
     ["transitions", t("Склейки", "Transitions"), "/editing/transitions" + query],
     ["effects", t("Эффекты", "Effects"), "/editing/effects" + query],
+    ["subtitles", t("Субтитры", "Subtitles"), "/montage" + query + (query ? "&" : "?") + "tab=subtitles"],
   ];
   return <nav className="mb-5 flex flex-wrap gap-2 border-b border-line" aria-label={t("Разделы монтажа", "Editing sections")}>
     {items.map(([id, label, href]) => <Link key={id} href={href} aria-current={active === id ? "page" : undefined}

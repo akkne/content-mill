@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 
 from app.domain.knowledge import ExampleEntry
+from app.infrastructure.editing.subtitle_fonts import font_entries
 from app.infrastructure.starter_prompts import MICHELIN
 
 
@@ -16,6 +17,8 @@ class MontageTemplate:
     catalog: tuple[tuple[str, str, str], ...]
 
     samples: tuple[tuple[str, str, str], ...] = ()
+
+    font_entries = staticmethod(font_entries)
 
     def sample_entries(self):
         for title, _, filename in self.samples:

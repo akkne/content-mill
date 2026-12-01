@@ -7,13 +7,20 @@ from uuid import UUID, uuid4
 from zipstream import ZipStream
 
 from app.application.knowledge.folder_zip import folder_zip
-from app.application.knowledge.montage import install_template
+from app.application.knowledge.montage import install_template, style_folders
 from app.application.knowledge.ports import (
     DocumentStore,
     KnowledgeUnitOfWork,
     KnowledgeUnitOfWorkFactory,
 )
 from app.application.knowledge.seed_documents import create_entry
+from app.application.knowledge.subtitles import (
+    current_config,
+    install_subtitles,
+    library_folder,
+    save_style,
+    selected_files,
+)
 from app.domain.knowledge import (
     AVATAR_DESCRIPTION,
     AVATAR_FOLDERS,
@@ -27,6 +34,7 @@ from app.domain.knowledge import (
 )
 from app.domain.media import MAX_MEDIA_BYTES, MEDIA_TYPES, verify_media
 from app.domain.project import ProjectNotFound, RevisionConflict
+from app.domain.subtitles import SubtitleStyle
 
 
 class KnowledgeService:
@@ -51,6 +59,72 @@ class KnowledgeService:
             work.commit()
             cleanup.pop_all()
             return folder
+
+    def subtitle_styles(self, project, owner):
+        with self.unit_of_work() as work:
+            self._owned(work, project, owner)
+            repo = work.repository
+            nodes = repo.list(project)
+            result = []
+            for node in style_folders(nodes):
+                folder = library_folder(nodes, node.id)
+                style, version = SubtitleStyle(), 1
+                if folder:
+                    _, saved, style = current_config(repo, self.store, nodes, folder)
+                    version = saved.version
+                result.append(
+                    {
+                        "id": node.id,
+                        "name": node.name,
+                        "english": node.english_name,
+                        "style": style.model_dump(),
+                        "version": version,
+                    }
+                )
+            return result
+
+    def set_subtitles(self, project, owner, identifier, style, version, font_entries):
+        with self.unit_of_work() as work, ExitStack() as cleanup:
+            self._owned(work, project, owner)
+            repo = work.repository
+            nodes = repo.list(project)
+            montage = next(
+                (n for n in style_folders(nodes) if n.id == identifier), None
+            )
+            if not montage:
+                raise NodeNotFound
+            folder = install_subtitles(
+                montage, nodes, font_entries, repo, self.store, cleanup
+            )
+            number = save_style(
+                repo, self.store, repo.list(project), folder, style, version, cleanup
+            )
+            work.commit()
+            cleanup.pop_all()
+            return number
+
+    def subtitle_reference(self, project, owner, identifier):
+        with self.unit_of_work() as work:
+            self._owned(work, project, owner)
+            repo = work.repository
+            nodes = repo.list(project)
+            folder = library_folder(nodes, identifier)
+            if not folder:
+                return None
+            _, version, style = current_config(repo, self.store, nodes, folder)
+            files = selected_files(repo, nodes, folder, style)
+            return {
+                "style": style.model_dump(),
+                "version": str(version.id),
+                "files": [
+                    {
+                        "name": name,
+                        "sha256": font.sha256,
+                        "url": self.store.download_url(font.storage_key),
+                    }
+                    for name, font in files.items()
+                ],
+            }
 
     def list_nodes(self, project_id: UUID, owner_id: UUID) -> list[KnowledgeNode]:
         with self.unit_of_work() as work:

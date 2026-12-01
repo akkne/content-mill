@@ -1,0 +1,182 @@
+[
+  {
+    "slug": "michelin",
+    "family": "DejaVu Sans + Serif Italic",
+    "font": "DejaVuSans-Bold.ttf",
+    "accent": "#E5FF51"
+  },
+  {
+    "slug": "roboto",
+    "family": "Roboto",
+    "font": "Roboto[wdth,wght].ttf",
+    "accent": "#FFC76B"
+  },
+  {
+    "slug": "opensans",
+    "family": "Open Sans",
+    "font": "OpenSans[wdth,wght].ttf",
+    "accent": "#69DEFF"
+  },
+  {
+    "slug": "inter",
+    "family": "Inter",
+    "font": "Inter[opsz,wght].ttf",
+    "accent": "#FFA1A6"
+  },
+  {
+    "slug": "montserrat",
+    "family": "Montserrat",
+    "font": "Montserrat[wght].ttf",
+    "accent": "#91EDAD"
+  },
+  {
+    "slug": "robotocondensed",
+    "family": "Roboto Condensed",
+    "font": "RobotoCondensed[wght].ttf",
+    "accent": "#F8D668"
+  },
+  {
+    "slug": "arimo",
+    "family": "Arimo",
+    "font": "Arimo[wght].ttf",
+    "accent": "#A5C8FF"
+  },
+  {
+    "slug": "robotomono",
+    "family": "Roboto Mono",
+    "font": "RobotoMono[wght].ttf",
+    "accent": "#DDAFFF"
+  },
+  {
+    "slug": "oswald",
+    "family": "Oswald",
+    "font": "Oswald[wght].ttf",
+    "accent": "#FFB287"
+  },
+  {
+    "slug": "notosans",
+    "family": "Noto Sans",
+    "font": "NotoSans[wdth,wght].ttf",
+    "accent": "#B6E881"
+  },
+  {
+    "slug": "nunitosans",
+    "family": "Nunito Sans",
+    "font": "NunitoSans[YTLC,opsz,wdth,wght].ttf",
+    "accent": "#7FE7DB"
+  },
+  {
+    "slug": "playfairdisplay",
+    "family": "Playfair Display",
+    "font": "PlayfairDisplay[wght].ttf",
+    "accent": "#F4B8CF"
+  },
+  {
+    "slug": "nunito",
+    "family": "Nunito",
+    "font": "Nunito[wght].ttf",
+    "accent": "#B9C2FF"
+  },
+  {
+    "slug": "raleway",
+    "family": "Raleway",
+    "font": "Raleway[wght].ttf",
+    "accent": "#F8CF91"
+  },
+  {
+    "slug": "manrope",
+    "family": "Manrope",
+    "font": "Manrope[wght].ttf",
+    "accent": "#99E3C5"
+  },
+  {
+    "slug": "robotoslab",
+    "family": "Roboto Slab",
+    "font": "RobotoSlab[wght].ttf",
+    "accent": "#F5AB88"
+  },
+  {
+    "slug": "rubik",
+    "family": "Rubik",
+    "font": "Rubik[wght].ttf",
+    "accent": "#B7DDF9"
+  },
+  {
+    "slug": "lora",
+    "family": "Lora",
+    "font": "Lora[wght].ttf",
+    "accent": "#E8CB92"
+  },
+  {
+    "slug": "merriweather",
+    "family": "Merriweather",
+    "font": "Merriweather[opsz,wdth,wght].ttf",
+    "accent": "#FFADBD"
+  },
+  {
+    "slug": "jetbrainsmono",
+    "family": "JetBrains Mono",
+    "font": "JetBrainsMono[wght].ttf",
+    "accent": "#91DFF5"
+  },
+  {
+    "slug": "jost",
+    "family": "Jost",
+    "font": "Jost[wght].ttf",
+    "accent": "#DEBDFF"
+  },
+  {
+    "slug": "ibmplexsans",
+    "family": "IBM Plex Sans",
+    "font": "IBMPlexSans[wdth,wght].ttf",
+    "accent": "#C1E78F"
+  },
+  {
+    "slug": "sourcesans3",
+    "family": "Source Sans 3",
+    "font": "SourceSans3[wght].ttf",
+    "accent": "#FFCAAE"
+  },
+  {
+    "slug": "mulish",
+    "family": "Mulish",
+    "font": "Mulish[wght].ttf",
+    "accent": "#9CD7FF"
+  },
+  {
+    "slug": "ptsans",
+    "family": "PT Sans",
+    "font": "PT_Sans-Web-Bold.ttf",
+    "accent": "#F4D28E"
+  },
+  {
+    "slug": "cormorantgaramond",
+    "family": "Cormorant Garamond",
+    "font": "CormorantGaramond[wght].ttf",
+    "accent": "#E9B9EE"
+  },
+  {
+    "slug": "ibmplexmono",
+    "family": "IBM Plex Mono",
+    "font": "IBMPlexMono-Bold.ttf",
+    "accent": "#9FE3E6"
+  },
+  {
+    "slug": "firasans",
+    "family": "Fira Sans",
+    "font": "FiraSans-Bold.ttf",
+    "accent": "#FFC0B5"
+  },
+  {
+    "slug": "ptserif",
+    "family": "PT Serif",
+    "font": "PT_Serif-Web-Bold.ttf",
+    "accent": "#C9DFA1"
+  },
+  {
+    "slug": "caveat",
+    "family": "Caveat",
+    "font": "Caveat[wght].ttf",
+    "accent": "#F8C0D6"
+  }
+]

@@ -2847,3 +2847,58 @@ def test_transition_library_serves_python_photos_and_seekable_previews(login):
                 == "image/jpeg"
             )
         assert client.get("/api/v1/transitions/nonexistent/preview").status_code == 404
+
+
+def test_subtitles_belong_to_style_and_pin_font_versions(login, video_model):
+    from app.domain.subtitles import PRESETS
+
+    with TestClient(app, headers=login()) as client:
+        project = client.post("/api/v1/projects", json={"name": "Subtitles"}).json()[
+            "id"
+        ]
+        base = f"/api/v1/projects/{project}"
+        ids = {
+            slug: client.post(f"{base}/montage/{slug}").json()["id"]
+            for slug in ("focus", "michelin")
+        }
+        path = f"{base}/montage/{ids['focus']}/subtitles"
+        catalog = client.get("/api/v1/subtitles").json()
+        assert len(catalog) == len({row["accent"] for row in catalog}) == 30
+        preset = next(p for p in catalog if p["preset"] == "inter")
+        style = {k: v for k, v in preset.items() if k != "family"} | {"finish": "depth"}
+        change = {"style": style, "version": 1}
+        assert client.put(path, json=change).json() == {"version": 2}
+        assert client.put(path, json=change).status_code == 409
+        rows = {r["id"]: r for r in client.get(base + "/subtitles").json()}
+        assert rows[ids["focus"]]["style"] == style
+        assert rows[ids["michelin"]]["style"]["preset"] == "michelin"
+        for language in ("ru", "en"):
+            preview = client.get(
+                "/api/v1/subtitles/preview", params=style | {"language": language}
+            )
+            preview.raise_for_status()
+            image = Image.open(BytesIO(preview.content))
+            assert image.size == (1080, 260)
+        assert (
+            client.get(
+                "/api/v1/subtitles/preview", params={"preset": "../font"}
+            ).status_code
+            == 422
+        )
+        order = client.post(
+            base + "/videos",
+            json={"title": "Caption test", "montage_folder_id": ids["focus"]},
+        ).json()
+        pinned = order["settings"]["subtitles"]
+        assert pinned["style"] == style
+        assert set(pinned["files"]) == {PRESETS["inter"]["font"], "licenses.txt"}
+        assert (
+            client.put(
+                path, json={"style": {"preset": "roboto"}, "version": 2}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.get(base + "/videos/" + order["id"]).json()["settings"]["subtitles"]
+            == pinned
+        )
