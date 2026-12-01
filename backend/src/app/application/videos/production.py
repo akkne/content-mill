@@ -240,6 +240,10 @@ class Timeline(BaseModel):
 
 
 class MontageModel(ScriptModel, Protocol):
+    def generate_word_plan(
+        self, instructions: str, text: str, images: list[str]
+    ) -> str: ...
+
     def generate_storyboard(
         self,
         instructions: str,
@@ -439,12 +443,15 @@ def document(name: str, value: object) -> tuple[str, str, str, bytes]:
     return name, "document", "plain", json_text(value).encode()
 
 
-def model_json(generate, schema, instruction, payload, images, *media):
+def model_json(generate, schema, instruction, payload, images, *media, compact=False):
     if (active := claim_active.get()) and not active():
         raise RuntimeError("Video stage stopped")
+    request = {**payload, "schema": schema.model_json_schema()}
     result = generate(
         instruction,
-        json_text({**payload, "schema": schema.model_json_schema()}),
+        json.dumps(request, ensure_ascii=False, default=str, separators=(",", ":"))
+        if compact
+        else json_text(request),
         images,
         *media,
     )

@@ -3,6 +3,7 @@ import signal
 import subprocess
 from contextlib import suppress
 from pathlib import Path
+from tempfile import TemporaryFile
 from time import monotonic
 
 from app.application.videos.cancellation import claim_active
@@ -29,12 +30,21 @@ def run_cli(
         "TMPDIR": str(directory),
         **key_env,
     }
+    # Polling communicate() can time out before a child has drained a stdin pipe.
+    # A seekable input lets even a slow-starting CLI read the complete prompt.
+    with TemporaryFile(dir=directory) as source:
+        source.write(payload.encode("utf-8"))
+        source.seek(0)
+        return _run(command, source, directory, env, timeout)
+
+
+def _run(command, source, directory, env, timeout):
     with subprocess.Popen(
         command,
         cwd=directory,
         env=env,
         start_new_session=True,
-        stdin=subprocess.PIPE,
+        stdin=source,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -42,7 +52,6 @@ def run_cli(
     ) as process:
         active = claim_active.get()
         deadline = monotonic() + timeout if timeout is not None else None
-        input_text = payload
         try:
             while True:
                 if active and not active():
@@ -54,12 +63,11 @@ def run_cli(
                 if active:
                     interval = min(2, remaining) if remaining is not None else 2
                 try:
-                    output, _ = process.communicate(input_text, timeout=interval)
+                    output, _ = process.communicate(timeout=interval)
                     break
                 except subprocess.TimeoutExpired:
                     if deadline is not None and monotonic() >= deadline:
                         raise subprocess.TimeoutExpired(command, timeout) from None
-                    input_text = None
         except BaseException as error:
             with suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)

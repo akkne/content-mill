@@ -181,3 +181,37 @@ def test_stopping_video_terminates_running_cli(tmp_path):
             )
     finally:
         claim_active.reset(token)
+
+
+def test_slow_reader_receives_large_prompt_after_cancellation_poll(tmp_path):
+    from app.application.videos.cancellation import claim_active
+    from app.infrastructure.providers.text.script_cli import run_cli
+
+    payload = "слово" * 100000
+    token = claim_active.set(lambda: True)
+    try:
+        output = run_cli(
+            [
+                sys.executable,
+                "-c",
+                "import sys,time; time.sleep(2.2); print(len(sys.stdin.read()))",
+            ],
+            payload,
+            tmp_path,
+            {},
+            timeout=8,
+        )
+        assert int(output) == len(payload)
+    finally:
+        claim_active.reset(token)
+
+
+def test_codex_word_plan_has_its_own_budget(monkeypatch):
+    def run(command, text, directory, env, *, timeout):
+        assert timeout == 1200
+        assert 'model_reasoning_effort="medium"' in command
+        assert 'model_reasoning_effort="high"' not in command
+        Path(command[command.index("--output-last-message") + 1]).write_text("plan")
+
+    monkeypatch.setattr("app.infrastructure.providers.text.codex_script.run_cli", run)
+    assert AstraCli("test").generate_word_plan("plan", "words", []) == "plan"
