@@ -181,12 +181,26 @@ class EditorialPhotoCatalog:
     def stills(self, query):
         return self._search(query, ("bitmap",))
 
-    def _search(self, query, media_types):
+    def illustrations(self, query):
+        return self._search(query, ("bitmap",), broader_topic=True)
+
+    def _search(self, query, media_types, broader_topic=False):
         with httpx.Client(headers={"User-Agent": AGENT}, timeout=10) as client:
             if media_types == ("bitmap",):
-                yield from self._lookup(
-                    "topic", query, lambda: topic_image(client, query)
-                )
+                words = query.split()
+                phrases = [query]
+                if broader_topic:
+                    # An old brief may append a pose or a second object to the subject.
+                    phrases.extend(
+                        " ".join(words[:n]) for n in range(len(words) - 1, 0, -1)
+                    )
+                for phrase in phrases:
+                    candidates = self._lookup(
+                        "topic", phrase, lambda q=phrase: topic_image(client, q)
+                    )
+                    if candidates:
+                        yield from candidates
+                        break
             for media in media_types:
                 yield from self._lookup(
                     media,

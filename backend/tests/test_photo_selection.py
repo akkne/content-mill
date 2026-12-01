@@ -118,15 +118,27 @@ def test_independent_scenes_search_concurrently_and_checkpoint_their_results():
 
     def search(query):
         barrier.wait()
-        return [candidate]
+        return [
+            candidate,
+            Candidate(
+                candidate.source.model_copy(
+                    update={"page": "https://example.org/other"}
+                ),
+                "second",
+                "other record",
+            ),
+        ]
 
     edit.job.photo_catalog.search = search
+    edit.job.photo_catalog.fetch = lambda row: row.image.encode()
     files, _ = pick_photo(edit, plan)
     assert [f[0] for f in files if f[0].endswith(".photo.json")] == [
         "photo-01.photo.json",
         "photo-02.photo.json",
     ]
-    assert set(edit.state["selected_photos"]) == {"0", "1"}
+    chosen = edit.state["selected_photos"]
+    assert set(chosen) == {"0", "1"}
+    assert chosen["0"]["sha256"] != chosen["1"]["sha256"]
 
 
 def test_miss_requests_a_simpler_query_and_keeps_documentary_evidence():
@@ -240,7 +252,7 @@ def test_all_missing_cutaways_do_not_become_an_approved_text_only_sequence():
     assert len(edit.state["photo_issue"]["reasons"]) == 3
     for attempts in edit.state["photo_attempts"].values():
         assert [a["query"] for a in attempts] == ["kiosk", "Riga kiosk", "newsstand"]
-        assert sum(len(a["seen"]) for a in attempts) == 2
+        assert sum(len(a["seen"]) for a in attempts) <= 2
 
 
 def test_commons_api_offers_reusable_footage_with_source_evidence():

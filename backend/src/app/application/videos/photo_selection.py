@@ -10,6 +10,7 @@ from contextvars import copy_context
 from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from threading import Lock
 from time import monotonic
 from typing import Literal, Protocol
 from urllib.parse import unquote, urlsplit
@@ -363,15 +364,42 @@ def pick_photo(edit, plan):
     ], 0
 
 
+class SceneImages:
+    """Assign overlapping search results to one independent scene per batch."""
+
+    def __init__(self, selected):
+        self.lock = Lock()
+        self.owners = {
+            key: -1
+            for record in selected.values()
+            for key in (record["sha256"], record["source"].get("page"))
+            if key
+        }
+
+    def reserve(self, index, *keys):
+        with self.lock:
+            if any(k and self.owners.get(k, index) != index for k in keys):
+                return False
+            self.owners.update((k, index) for k in keys if k)
+            return True
+
+
 def search_batch(edit, plan, indices):
     """Only this thread updates the claim. Reuse waits for a committed source file."""
     state = edit.state
     files = []
     errors = []
+    images = SceneImages(state["selected_photos"])
     with ThreadPoolExecutor(max_workers=min(3, len(indices))) as pool:
         futures = {
             i: pool.submit(
-                copy_context().run, choose_for_scene, edit, plan, plan.scenes[i], i
+                copy_context().run,
+                choose_for_scene,
+                edit,
+                plan,
+                plan.scenes[i],
+                i,
+                images,
             )
             for i in indices
         }
@@ -394,7 +422,7 @@ def search_batch(edit, plan, indices):
     return files, 0
 
 
-def choose_for_scene(edit, plan, scene, index):
+def choose_for_scene(edit, plan, scene, index, images):
     started = monotonic()
     history = edit.state["photo_attempts"].get(str(index), [])
     brief = scene.visual.brief
@@ -447,6 +475,12 @@ def choose_for_scene(edit, plan, scene, index):
             if scene.visual.intent and getattr(plan, "template_version", 1) >= 3
             else catalog.search
         )
+        if (
+            brief.image_type == "illustrative"
+            and scene.visual.intent
+            and getattr(plan, "template_version", 1) >= 3
+        ):
+            lookup = getattr(catalog, "illustrations", lookup)
         stages.extend(
             [
                 ("catalog", lambda: lookup(brief.query)),
@@ -523,7 +557,15 @@ def choose_for_scene(edit, plan, scene, index):
                 if origin in {"catalog", "chromium"}
                 else candidate.image
             )
-            if identity in seen:
+            independent = (
+                external
+                and origin in {"catalog", "chromium", "collection"}
+                and candidate.image != preferred
+            )
+            if identity in seen or (
+                independent
+                and not images.reserve(index, identity, candidate.source.page)
+            ):
                 continue
             seen.add(identity)
             visited.append(identity)
@@ -539,7 +581,7 @@ def choose_for_scene(edit, plan, scene, index):
             ):
                 continue
             digest = hashlib.sha256(data).hexdigest()
-            if digest in seen:
+            if digest in seen or (independent and not images.reserve(index, digest)):
                 continue
             seen.add(digest)
             visited.append(digest)
