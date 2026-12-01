@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { optionLabel } from "../video-labels";
 import { useTranslator } from "@/app/interface-language";
+import { EditingMaterials } from "../editing-materials";
 import { MaterialPicker, resolveMaterials } from "./material-picker";
 import { useState, useTransition } from "react";
 import {
@@ -46,6 +47,9 @@ export function Wizard({
   };
   const [montage, setMontage] = useState(data.montages.find(m => m.id === initialMontage)?.id ?? data.montages[0]?.id ?? "");
   const selectedStyle = data.montages.find(m => m.id === montage);
+  const styleName = selectedStyle
+    ? t(selectedStyle.name, selectedStyle.english ?? selectedStyle.name)
+    : t("Братья Мишлен (при запуске)", "Michelin brothers (on launch)");
   const [cast,setCast] = useState<CastRow[]>([]);
   const [uploadedSources, setUploadedSources] = useState<VideoOptions["sources"]>([]);
   const savedIds = new Set(data.sources.map(source => source.id));
@@ -89,6 +93,7 @@ export function Wizard({
   const saving = pending || opening;
   const selectedVersions = resolveMaterials(selection, data.folders, sources, avatarFolders);
   const attachments = sources.filter(source => selectedVersions.has(source.id));
+  const materialCount = attachments.length + 1 + Number(!!music);
   const photos = attachments.filter(source => source.format?.startsWith("image/"));
   const selectedPhoto = photos.find(photo => photo.id === productPhoto);
   const castFaces = photos.filter(photo => photo.character_id && avatarFolders.has(photo.character_id) && photo.path?.includes("/Лицо крупным планом/"));
@@ -272,7 +277,7 @@ export function Wizard({
                 />
                 {uploading && <span role="status">{t("Загрузка файлов…", "Uploading files…")}</span>}
               </label>
-              <MaterialPicker project={data.project} folders={data.folders} sources={sources}
+              <MaterialPicker styleName={styleName} trackName={music?.track.name} project={data.project} folders={data.folders} sources={sources}
                 selection={selection} avatarFolders={avatarFolders} onChange={changeSelection} disabled={saving || uploading} />
               {recordings.length > 0 && <label className={fieldLabel}>
                 {t("Готовая запись ведущего", "Full presenter recording")}
@@ -355,7 +360,7 @@ export function Wizard({
                 ],
                 [t("Фоновая музыка", "Background music"), music ? `${music.track.name} · ${music.start_ms / 1000} ${t("с", "s")} · ${Math.round(music.volume * 100)}%` : t("Без музыки", "No music")],
                 ...(selectedPhoto ? [[t("Фотовставка", "Photo cutaway"), selectedPhoto.name]] : []),
-                [t("Материалы", "Materials"), attachments.length + t(" файлов", " files")],
+                [t("Материалы", "Materials"), materialCount],
               ].map(([k, v]) => (
                 <p
                   key={String(k)}
@@ -365,8 +370,8 @@ export function Wizard({
                   <strong>{String(v)}</strong>
                 </p>
               ))}
-              {attachments.length>0 && <details><summary className="cursor-pointer font-bold">{t("Файлы для агента","Files for the agent")}</summary>
-                <ul className="mt-2 grid max-h-52 gap-1 overflow-auto text-sm">{attachments.map(file=><li key={file.id}>{file.path??file.name} · v{file.version}</li>)}</ul>
+              {materialCount > 0 && <details><summary className="cursor-pointer font-bold">{t("Материалы для ролика","Materials for the reel")}</summary>
+                <ul className="mt-2 grid max-h-52 gap-1 overflow-auto text-sm"><EditingMaterials styleName={styleName} trackName={music?.track.name} />{attachments.map(file=><li key={file.id}>{file.path??file.name} · v{file.version}</li>)}</ul>
               </details>}
               <p className="text-muted">
                 {recording ? t("Используем всю запись ведущего. Склейки, титры и графика привязаны к словам.", "The full presenter recording sets the timing for cuts, captions and graphics.") : t("Одна озвучка задаёт таймкоды для титров и графики. После утверждения черновика HeyGen создаст четыре коротких фрагмента ведущего и отдельно синхронизирует губы.", "One narration track sets the timing for captions and graphics. After you approve the preview, HeyGen creates four short presenter clips and lip-syncs each one.")}

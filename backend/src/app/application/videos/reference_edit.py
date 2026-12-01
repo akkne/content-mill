@@ -281,6 +281,10 @@ class ReferenceEdit:
                     }
                     and s["format"] in {"plain", "markdown"}
                 ]
+        if music := self.settings.get("music"):
+            payload["background_music"] = {
+                key: music[key] for key in ("name", "version_id", "start_ms", "volume")
+            }
         catalog = self.settings.get("animation_catalog", {})
         subtitles = self.settings.get("subtitles")
         if subtitles:

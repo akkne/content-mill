@@ -6,6 +6,8 @@ import { primaryButton, secondaryButton } from "@/app/ui-styles";
 import type { VideoOptions, VideoSource } from "@/lib/videos";
 import { FileIcon, FolderIcon } from "../../knowledge/file-icons";
 
+import { EditingMaterials } from "../editing-materials";
+
 type Folders = VideoOptions["folders"];
 
 export function resolveMaterials(selection: string[], folders: Folders, sources: VideoSource[], avatarFolders: Set<string>) {
@@ -31,7 +33,9 @@ export function resolveMaterials(selection: string[], folders: Folders, sources:
   return versions;
 }
 
-export function MaterialPicker({ project, folders, sources, selection, avatarFolders, onChange, disabled }: {
+export function MaterialPicker({ styleName, trackName, project, folders, sources, selection, avatarFolders, onChange, disabled }: {
+  styleName?: string;
+  trackName?: string;
   project: string;
   folders: Folders;
   sources: VideoSource[];
@@ -93,7 +97,8 @@ export function MaterialPicker({ project, folders, sources, selection, avatarFol
         dialog.current?.showModal();
       }}>{t("Открыть базу знаний", "Open knowledge base")}</button>
     </div>
-    {selection.length > 0 && <ul className="mt-3 flex max-h-40 flex-wrap gap-2 overflow-auto">
+    {(styleName || trackName || selection.length > 0) && <ul className="mt-3 flex max-h-40 flex-wrap gap-2 overflow-auto">
+      <EditingMaterials styleName={styleName} trackName={trackName} />
       {selection.map(id => {
         const entry = byId.get(id);
         if (!entry) return null;

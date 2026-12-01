@@ -51,6 +51,7 @@ export type ProjectVideo = Omit<VideoCard, "duration" | "platform"> & {
   settings: {
     edit_profile?: "edit" | "numbers" | "story";
     montage_title?: string;
+    music?: { name: string } | null;
     montage_english_title?: string | null;
     narration_first?: boolean;
     narrator?: {name: string} | null;
