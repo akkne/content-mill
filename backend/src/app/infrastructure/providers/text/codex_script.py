@@ -64,6 +64,18 @@ class CodexCli:
     def generate(self, instructions: str, text: str, images: list[str]) -> str:
         return self._session(instructions, text, images, [], ())
 
+    def generate_word_plan(
+        self, instructions: str, text: str, images: list[str]
+    ) -> str:
+        return self._session(
+            instructions,
+            text,
+            images,
+            [],
+            timeout=1200,
+            config_args=("-c", 'model_reasoning_effort="medium"'),
+        )
+
     def generate_storyboard(
         self,
         instructions: str,
@@ -92,6 +104,7 @@ class CodexCli:
         materials: Iterable[tuple[str, str, bytes]] = (),
         *,
         timeout: int | None = 600,
+        config_args: tuple[str, ...] | None = None,
     ) -> str:
         with TemporaryDirectory(prefix="cm-codex-") as folder:
             directory = Path(folder)
@@ -120,7 +133,7 @@ class CodexCli:
                 "--skip-git-repo-check",
                 "--model",
                 self.model_id,
-                *self.config_args,
+                *(self.config_args if config_args is None else config_args),
                 "-c",
                 "project_doc_max_bytes=0",
                 "-c",

@@ -414,6 +414,11 @@ class ReferencePlan(Data):
         return self
 
 
+def word_frame(milliseconds: int, focus: bool) -> int:
+    frames = milliseconds * FPS / 1000
+    return floor(frames) if focus else round(frames)
+
+
 def build_plan(
     decisions: Decisions,
     words: list[Word],
@@ -430,9 +435,9 @@ def build_plan(
         for s in decisions.scenes
     ):
         raise ValueError("Unknown word index")
-    frame_at = floor if detail_style else round
+    focus = detail_style is not None
     boundaries = [
-        frame_at(words[s.start_word].start_ms * FPS / 1000) + s.offset_frames
+        word_frame(words[s.start_word].start_ms, focus) + s.offset_frames
         for s in decisions.scenes
     ]
     boundaries[0] = 0
@@ -467,7 +472,7 @@ def build_plan(
             raise ValueError(
                 "For a return, name an earlier image scene and the new information"
             )
-        result = max(start, frame_at(words[decision.result_word].start_ms * FPS / 1000))
+        result = max(start, word_frame(words[decision.result_word].start_ms, focus))
         scenes.append(
             Scene(
                 **decision.model_dump(),

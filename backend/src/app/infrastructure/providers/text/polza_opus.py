@@ -28,6 +28,11 @@ class PolzaOpus:
     def generate(self, instructions: str, text: str, images: list[str]) -> str:
         return self.generate_edit(instructions, text, images, [])
 
+    def generate_word_plan(
+        self, instructions: str, text: str, images: list[str]
+    ) -> str:
+        return self.generate(instructions, text, images)
+
     def generate_storyboard(
         self,
         instructions: str,

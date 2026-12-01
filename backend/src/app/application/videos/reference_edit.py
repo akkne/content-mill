@@ -26,6 +26,7 @@ from app.application.videos.reference_plan import (
     LibraryGraphic,
     ReferencePlan,
     build_plan,
+    word_frame,
 )
 from app.application.videos.service import edit_folders
 from app.application.videos.storyboard import (
@@ -231,6 +232,7 @@ class ReferenceEdit:
             if s["format"].startswith("video/")
             and s["id"] != self.settings.get("speaker_source_id")
         }
+        focus = self.settings.get("montage_slug") == "focus"
         payload = {
             "video_ids": clips,
             "profile": self.settings["edit_profile"],
@@ -247,7 +249,11 @@ class ReferenceEdit:
             "product_photo_id": self.settings.get("product_photo_id"),
             "editorial_context": EDITORIAL_CONTEXT,
             "duration_frames": (samples * 30 + rate - 1) // rate,
-            "words": [dict(id=i, **w.model_dump()) for i, w in enumerate(words)],
+            "word_columns": ["id", "text", "start_frame", "end_frame"],
+            "words": [
+                [i, w.text, word_frame(w.start_ms, focus), word_frame(w.end_ms, False)]
+                for i, w in enumerate(words)
+            ],
         }
         with self.job.work() as work:
             payload["project_context"] = asdict(
@@ -289,18 +295,34 @@ class ReferenceEdit:
         subtitles = self.settings.get("subtitles")
         if subtitles:
             payload["subtitle_style"] = subtitles["style"]
-        payload["editing_catalog"] = self.settings.get("editing_catalog", {})
+        payload["editing_catalog"] = {
+            k: v
+            for k, v in self.settings.get("editing_catalog", {}).items()
+            if k != "files"
+        }
         payload["animation_catalog"] = [
             {"template_id": key, "name": item["name"], **item["config"]}
             for key, item in catalog.items()
         ]
         payload["project_directions"] = {
-            s["name"]: self.asset(s["id"]).decode() for s in directions
+            s["name"]: self.asset(s["id"]).decode()
+            for s in directions
+            if s["name"]
+            not in {
+                "Рабочая папка v2.md",
+                "Сохранение и ссылка.md",
+                "Проверка рендера.md",
+                "Монтажный лист.md",
+                "Образ персонажа и одежда.md",
+            }
         }
-        focus = self.settings.get("montage_slug") == "focus"
         instruction = (
             DIRECTION
-            + """ Review the saved editing_catalog and animation_catalog for each beat.
+            + """ Use the supplied word_columns and frame positions directly. For a cut at a word,
+start_frame + offset_frames is the boundary; the next cut (or duration_frames) ends the shot.
+Use only fields needed by the selected visual and omit optional defaults.
+If given previous_plan and correction, repair that plan while preserving valid decisions.
+Review the saved editing_catalog and animation_catalog for each beat.
 If the context calls for a different cut, transition or animation, generate your own for that scene.
 For a custom cut between cutaways use transition.kind=custom and supply start/end polygons of a moving reveal mask
 in normalized frame coordinates with corresponding vertices. For a custom graphic use kind=animation,
@@ -324,7 +346,7 @@ switch white lettering to black over white. """
                 "editorial_rule": "Keep the measured Michelin mix. Split the six graphic percentage points between chart and insert according to the evidence.",
             }
             instruction += """ Build the same presenter-led reel as Michelin: preserve the approved
-character, four face windows, photographic evidence, and project photo search. Budget standalone
+character, four face windows, photographic evidence, and project photo search. The four face windows must total 25–30% of duration_frames. Budget standalone
 artwork under insert. First plan the cuts and source photos, then direct movement inside these windows.
 Choose detail_style from project directions, using caption_face=project for Michelin typography. Use intent on stills and give exact additional image
 IDs in references for a second state or registered foreground and clean plate. The photo editor
@@ -339,13 +361,15 @@ for a readable detail with 60–120 frames before the cue, followed by a steady 
 Finish before or on its result word. Keep a straight cut when it reads better.
 Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""
         for attempt in range(3):
+            choice = None
             try:
                 choice = model_json(
-                    self.job.model.generate,
+                    self.job.model.generate_word_plan,
                     FocusDecisions if focus else StoryboardDecisions,
                     instruction,
                     payload,
                     [],
+                    compact=True,
                 )
                 plan = build_plan(
                     choice,
@@ -410,6 +434,8 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                 if attempt == 2:
                     raise
                 payload["correction"] = str(error)[:800]
+                if choice is not None:
+                    payload["previous_plan"] = choice.model_dump(exclude_defaults=True)
         photos = any(isinstance(s.visual, Card) for s in plan.scenes)
         self.state.update(
             stage="reference_photo_search" if photos else "reference_draft",

@@ -2130,7 +2130,7 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             "script_application": "ведущий",
         }
     )
-    worker.model.generate.return_value = json.dumps(
+    worker.model.generate_word_plan.return_value = json.dumps(
         {
             "target_percent": {"presenter": 20, "photo": 0, "chart": 25, "insert": 55},
             "mix_reason": "Условный расчёт и два уточнения",
@@ -2245,7 +2245,10 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             assert "edit-draft.mp4" in state["files"]
             item = client.get(path).json()
             assert item["settings"]["edit_profile"] == "edit"
-            context = json.loads(worker.model.generate.call_args.args[1])
+            context = json.loads(worker.model.generate_word_plan.call_args.args[1])
+            assert context["word_columns"][2:] == ["start_frame", "end_frame"]
+            assert "files" not in context["editing_catalog"]
+            assert "Проверка рендера.md" not in context["project_directions"]
             assert (
                 context["editorial_context"]["default_screen_time_percent"]["photo"]
                 == 50
