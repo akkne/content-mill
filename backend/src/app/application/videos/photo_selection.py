@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 from copy import copy
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Literal, Protocol
 from urllib.parse import unquote, urlsplit
@@ -223,6 +224,7 @@ def companion_source(edit, brief, key, data):
 def pick_photo(edit, plan):
     state = edit.state
     selected = state.setdefault("selected_photos", {})
+    state.setdefault("photo_search_started_at", datetime.now(UTC).isoformat())
     pending = []
     attempts = state.setdefault("photo_attempts", {})
     for index, scene in enumerate(plan.scenes):
@@ -298,6 +300,10 @@ def pick_photo(edit, plan):
         edit.video.status = "draft"
         return [], 0
     state["stage"] = "reference_draft"
+    finished = datetime.now(UTC)
+    state["photo_search_finished_at"] = finished.isoformat()
+    if state.pop("pause_after_photo_search", False):
+        edit.video.stop_generation(finished)
     credits = []
     for scene in plan.scenes:
         card = scene.visual
