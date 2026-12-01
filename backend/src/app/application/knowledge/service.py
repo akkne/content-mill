@@ -33,6 +33,7 @@ from app.domain.knowledge import (
     NodeNotFound,
 )
 from app.domain.media import MAX_MEDIA_BYTES, MEDIA_TYPES, verify_media
+from app.domain.music import mp3_duration_ms
 from app.domain.project import ProjectNotFound, RevisionConflict
 from app.domain.subtitles import SubtitleStyle
 
@@ -167,6 +168,7 @@ class KnowledgeService:
             "photos": "image",
             "outfit": "image",
             "voice": "audio",
+            "music": "audio",
         }
         required = allowed.get(parent.folder_role)
         if required and kind != required:
@@ -486,6 +488,25 @@ class KnowledgeService:
                     "Размер или контрольная сумма файла не совпали"
                 )
             verify_media(data, upload.mime_type)
+            parent = (
+                work.repository.get(project_id, node.parent_id)
+                if node.parent_id
+                else None
+            )
+            if parent and parent.folder_role == "music":
+                if upload.mime_type != "audio/mpeg":
+                    raise InvalidNodeOperation("Выберите MP3-файл.")
+                duration = mp3_duration_ms(data)
+                start = node.music_start_ms or 0
+                node = work.repository.change(
+                    project_id,
+                    node.id,
+                    node.revision,
+                    music_duration_ms=duration,
+                    music_start_ms=start if start < duration else 0,
+                )
+                if node is None:
+                    raise RevisionConflict
             key = f"projects/{project_id}/nodes/{node.id}/versions/{uuid4()}"
             self.store.put(key, data, upload.mime_type)
             try:

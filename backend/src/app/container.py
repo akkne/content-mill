@@ -12,6 +12,7 @@ from app.application.auth.service import AuthService
 from app.application.avatars.library import AvatarLibrary
 from app.application.expenses.reports import ExpenseReader
 from app.application.expenses.scope import expense_scope
+from app.application.knowledge.music import MusicLibrary
 from app.application.knowledge.service import KnowledgeService
 from app.application.model_health import ModelHealth, ModelProbe
 from app.application.projects.admin import ClientAdministration
@@ -181,6 +182,10 @@ def video_production() -> VideoProduction:
         lipsync=HeyGenAvatar6(os.getenv("HEYGEN_API_KEY", "").strip()),
         describe_error=describe_video_error,
     )
+
+
+def music_library() -> MusicLibrary:
+    return MusicLibrary(SqlAlchemyProjectUnitOfWork)
 
 
 def avatar_library() -> AvatarLibrary:

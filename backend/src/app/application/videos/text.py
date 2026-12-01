@@ -111,6 +111,7 @@ class VideoTextGenerator:
             # The legacy narrator setting applies only to videos without a cast.
             # Describe cast voices by name and keep technical IDs out of the copy.
             script_settings = dict(settings)
+            script_settings.pop("music", None)
             cast = settings.get("characters") or []
             if cast:
                 script_settings.pop("voice", None)

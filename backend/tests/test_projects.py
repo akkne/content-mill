@@ -2902,3 +2902,87 @@ def test_subtitles_belong_to_style_and_pin_font_versions(login, video_model):
             client.get(base + "/videos/" + order["id"]).json()["settings"]["subtitles"]
             == pinned
         )
+
+
+def test_personal_music_cue_and_reel_snapshot(login, monkeypatch):
+    from io import BytesIO
+
+    import av
+    import numpy as np
+    from app.application.videos.text import VideoTextGenerator
+
+    # An actual MP3 exercises the decoded duration and the standard media upload.
+    data = BytesIO()
+    with av.open(data, "w", format="mp3") as media:
+        stream = media.add_stream("libmp3lame", rate=44100)
+        frame = av.AudioFrame.from_ndarray(
+            np.zeros((1, 44100), dtype=np.int16), format="s16", layout="mono"
+        )
+        frame.sample_rate = 44100
+        for packet in (*stream.encode(frame), *stream.encode(None)):
+            media.mux(packet)
+    body = data.getvalue()
+    monkeypatch.setattr(S3DocumentStore, "upload_url", lambda *args: "test://upload")
+    monkeypatch.setattr(S3DocumentStore, "read_upload", lambda *args: body)
+    monkeypatch.setattr(VideoTextGenerator, "prepare", lambda *args: ("script", "", []))
+    owner, stranger = login(), login()
+    with TestClient(app) as client:
+
+        def library(headers):
+            return client.post("/api/v1/music/workspace", headers=headers).json()
+
+        def project(headers):
+            return client.post(
+                "/api/v1/projects", headers=headers, json={"name": "Music"}
+            ).json()["id"]
+
+        workspace = library(owner)
+        base = f"/api/v1/projects/{workspace['project']}/files/uploads"
+        upload = client.post(
+            base,
+            headers=owner,
+            json={
+                "parent_id": workspace["folder"],
+                "name": "track.mp3",
+                "size_bytes": len(body),
+                "sha256": sha256(body).hexdigest(),
+                "mime_type": "audio/mpeg",
+            },
+        ).json()
+        assert (
+            client.post(
+                f"{base}/{upload['upload_id']}/complete", headers=owner
+            ).status_code
+            == 200
+        )
+        (track,) = library(owner)["tracks"]
+        assert track["duration_ms"] == 1000
+        assert library(stranger)["tracks"] == []
+        start_url = f"/api/v1/music/{track['id']}/start"
+        cue = {"revision": track["revision"], "start_ms": 500}
+        assert client.put(start_url, json=cue, headers=stranger).status_code == 404
+        assert (
+            client.put(
+                start_url, json=cue | {"start_ms": 1000}, headers=owner
+            ).status_code
+            == 422
+        )
+        assert client.put(start_url, json=cue, headers=owner).status_code == 204
+        assert client.put(start_url, json=cue, headers=owner).status_code == 409
+        request = {
+            "title": "Music test",
+            "music": {"track_id": track["id"], "version_id": track["version_id"]},
+        }
+        videos = f"/api/v1/projects/{project(owner)}/videos"
+        other = f"/api/v1/projects/{project(stranger)}/videos"
+        assert client.post(other, json=request, headers=stranger).status_code == 422
+        default = client.post(videos, json=request, headers=owner)
+        assert default.status_code == 201
+        mix = default.json()["settings"]["music"]
+        assert (mix["start_ms"], mix["volume"]) == (500, workspace["default_volume"])
+        request["music"].update(start_ms=0, volume=0)
+        override = client.post(videos, json=request, headers=owner).json()["settings"][
+            "music"
+        ]
+        assert (override["start_ms"], override["volume"]) == (0, 0)
+        assert library(owner)["tracks"][0]["start_ms"] == 500

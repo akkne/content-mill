@@ -5,6 +5,7 @@ import { projectRequest } from "./projects";
 
 export type KnowledgeNode = {
   public_id: string;
+  music_duration_ms?: number | null;
   id: string;
   project_id: string;
   parent_id: string | null;

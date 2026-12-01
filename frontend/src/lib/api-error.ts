@@ -1,6 +1,11 @@
 import type { Translate } from "./interface-language";
 
 const messages: Record<string, string> = {
+  "Выберите трек из личной библиотеки.": "Choose a track from your personal library.",
+  "Трек изменился. Выберите его снова.": "The track has changed. Select it again.",
+  "Выберите MP3-файл.": "Choose an MP3 file.",
+  "Не удалось прочитать MP3-файл.": "Could not read the MP3 file.",
+  "Время начала должно быть в пределах трека.": "The start time must be within the track.",
   "Для генерации анимаций подключите Codex.": "Connect Codex to generate animations.",
   "В папке анимации нужны animation.py и params.json.": "The animation folder must contain animation.py and params.json.",
   "Проверьте animation.py и params.json в папке анимации.": "Check animation.py and params.json in the animation folder.",

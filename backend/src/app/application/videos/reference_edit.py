@@ -54,6 +54,8 @@ class ReferenceRenderer(Protocol):
         images: dict[str, bytes],
         faces: dict[str, tuple[bytes, int]],
         draft: bool,
+        *,
+        music: tuple[dict, bytes] | None = None,
     ) -> tuple[bytes, dict]: ...
     def animation_files(self, scene, catalog, accent, language): ...
     def phone_review(self, film: bytes, plan: ReferencePlan) -> dict[str, bytes]: ...
@@ -89,7 +91,7 @@ def clock(audio):
         return f.getnframes(), f.getframerate()
 
 
-def edit_archive(plan, audio, images, faces, extras=None):
+def edit_archive(plan, audio, images, faces, extras=None, *, music=None):
     output = BytesIO()
     with ZipFile(output, "w") as archive:
         archive.writestr("edit-plan.json", plan.model_dump_json(indent=2))
@@ -99,6 +101,10 @@ def edit_archive(plan, audio, images, faces, extras=None):
             filename = key if key.startswith("subtitle/") else f"images/{index}"
             manifest["images"][key] = filename
             archive.writestr(filename, image)
+        if music:
+            mix, track = music
+            archive.writestr("music.mp3", track)
+            manifest["music"] = mix
         stored = set()
         for key, (data, offset) in faces.items():
             filename = f"presenter/{hashlib.sha256(data).hexdigest()}.mp4"
@@ -590,8 +596,15 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                 i: (self.job.store.get(r["storage"]), r["offset_ms"])
                 for i, r in windows.items()
             }
+        music = None
+        if selected := self.settings.get("music"):
+            mix = {
+                key: selected[key]
+                for key in ("name", "version_id", "start_ms", "volume")
+            }
+            music = (mix, self.job.store.get(selected["storage_key"]))
         film, report = self.job.reference_renderer.render(
-            plan, audio, images, faces, draft
+            plan, audio, images, faces, draft, music=music
         )
         if fallbacks := self.state.get("photo_fallbacks"):
             report["photo_fallbacks"] = [
@@ -661,6 +674,7 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                         )
                     }
                     | sheets,
+                    music=music,
                 ),
             ),
         ], 0

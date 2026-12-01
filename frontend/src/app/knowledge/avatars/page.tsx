@@ -32,6 +32,7 @@ export default async function AvatarsPage() {
     listSaved(),
     loadProject(project_id),
   ]);
+  const musicRoot = nodes.find(node => node.folder_role === "music");
   return (
     <AppShell userName={user.display_name} section="База знаний">
       <main className={content} id="main-content">
@@ -53,7 +54,7 @@ export default async function AvatarsPage() {
           <LibraryIllustration kind="avatar" />
         </header>
         <KnowledgeBrowser
-          initial={nodes}
+          initial={nodes.filter(node => !musicRoot || (node.id !== musicRoot.id && node.parent_id !== musicRoot.id))}
           projectId={project_id}
           projectCode={workspace.public_id}
           projectName={t("Моя библиотека", "My library")}

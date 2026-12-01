@@ -37,6 +37,8 @@ class KnowledgeNode:
     library_avatar_id: UUID | None = None
     english_name: str | None = None
     public_id: str = ""
+    music_duration_ms: int | None = None
+    music_start_ms: int | None = None
 
 
 @dataclass(frozen=True)
