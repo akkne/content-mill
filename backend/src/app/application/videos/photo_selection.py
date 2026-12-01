@@ -313,10 +313,6 @@ def pick_photo(edit, plan):
         edit.video.status = "draft"
         return [], 0
     state["stage"] = "reference_draft"
-    finished = datetime.now(UTC)
-    state["photo_search_finished_at"] = finished.isoformat()
-    if state.pop("pause_after_photo_search", False):
-        edit.video.stop_generation(finished)
     credits = []
     for scene in plan.scenes:
         card = scene.visual

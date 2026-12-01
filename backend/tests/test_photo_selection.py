@@ -423,3 +423,34 @@ def test_illustration_review_drops_superseded_documentary_staging():
 
     edit.job.model.generate = review
     assert pick_photo(edit, plan)[0][0][0] == "photo-01.jpg"
+
+
+def test_image_only_rerun_releases_claim_after_checkpoint():
+    from copy import deepcopy
+    from datetime import UTC, datetime
+
+    from app.application.videos.production import VideoProduction
+    from app.domain.video import Video
+
+    state = {
+        "stage": "reference_draft",
+        "claim": "claim",
+        "pause_after_photo_search": True,
+    }
+    video = Obj(project_id=1, id=1, status="generating", settings={"production": state})
+    video.stop_generation = lambda now: Video.stop_generation(video, now)
+    locked = deepcopy(video)
+    locked.settings["production"]["stage"] = "reference_photo_search"
+    saved = []
+    work = Obj(
+        videos=Obj(get=lambda *args, **kwargs: locked, save=saved.append),
+        commit=lambda: None,
+    )
+    VideoProduction.save_step(
+        Obj(work=lambda: nullcontext(work)), video, "claim", [], 0
+    )
+    assert saved == [video] and video.status == "stopped" and video.ready_at is None
+    assert "claim" not in state and "pause_after_photo_search" not in state
+    assert datetime.fromisoformat(state["photo_search_finished_at"]) <= datetime.now(
+        UTC
+    )
