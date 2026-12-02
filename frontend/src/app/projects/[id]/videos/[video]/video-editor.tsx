@@ -309,6 +309,10 @@ export function VideoEditor({
             <h2 className="text-xl font-bold">
               {draft ? t("Черновик готов к работе", "Draft ready") : t("Сценарий ролика", "Video script")}
             </h2>
+            {draft && production?.narration_measurement && <p role="status">
+              {t("Длительность озвучки", "Recorded narration")} · {(production.narration_measurement.recorded_ms / 1000).toLocaleString(locale)} {t("с", "s")} / {item.settings.duration} {t("с", "s")}.
+              {" "}{t("Для выбранной длительности скорректируйте текст примерно до", "For the requested duration, adjust the script to about")} {production.narration_measurement.target_words} {t("слов.", "words.")}
+            </p>}
             {draft && recording ? <p>{item.settings.edit_profile ? t("Монтаж будет построен по всей речи ведущего.", "The edit will follow the entire presenter recording.") : t("При сборке GPT выберет отрывок из записи. Здесь появится расшифровка выбранной речи.", "During assembly, GPT selects a short from the recording. Its transcript will appear here.")}</p> : <label className={fieldLabel}>
               {recording ? t("Расшифровка", "Transcript") : t("Сценарий", "Script")}
               <textarea

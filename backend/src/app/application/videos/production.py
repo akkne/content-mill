@@ -827,12 +827,19 @@ class VideoProduction:
         if scope is None or len(sources) != len(source_ids):
             raise ProductionError("missing_source")
         settings = {k: v for k, v in video.settings.items() if k != "production"}
+        state = video.settings["production"]
+        if "narration_measurement" in state:
+            settings["narration_revision"] = {
+                **state["narration_measurement"],
+                "previous_script": video.script,
+            }
         video.script, video.caption, video.journal = self.script_generator.prepare(
             scope, video.title, settings, context, sources
         )
         if "script_beats" in settings:
             video.settings["script_beats"] = settings["script_beats"]
-        video.settings["production"]["stage"] = (
+        state["allow_narration_revision"] = "narration_revision" not in settings
+        state["stage"] = (
             "narration" if settings.get("narration_first") else planning_stage(settings)
         )
         return [], 0
