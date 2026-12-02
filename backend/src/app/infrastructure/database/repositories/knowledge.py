@@ -10,11 +10,11 @@ from app.domain.knowledge import DocumentVersion, KnowledgeNode, MediaUpload
 from app.domain.public_links import public_id
 from app.infrastructure.database.models import (
     DocumentVersionModel,
-    EditingCatalogModel,
     KnowledgeNodeModel,
     MediaUploadModel,
     ProjectModel,
 )
+from app.infrastructure.starter_prompts.templates import load_catalog
 
 
 def as_node(model: KnowledgeNodeModel) -> KnowledgeNode:
@@ -62,38 +62,14 @@ class SqlAlchemyKnowledgeRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def editing_presets(self, kind):
-        rows = self.session.scalars(
-            select(EditingCatalogModel)
-            .where(EditingCatalogModel.kind == kind)
-            .order_by(EditingCatalogModel.slug)
-        )
-        for row in rows:
-            yield (
-                row.slug,
-                {
-                    "slug": row.slug,
-                    "name": row.name,
-                    "english": row.english,
-                    **row.source,
-                },
-                row.preview,
-            )
-
-    def montage_titles(self, slug: str) -> tuple[str, str]:
-        row = self.session.execute(
-            select(EditingCatalogModel.name, EditingCatalogModel.english).where(
-                EditingCatalogModel.kind == "montage", EditingCatalogModel.slug == slug
-            )
-        ).one()
-        return row.name, row.english
-
     def preset_english(self, code: str) -> str | None:
-        return self.session.scalar(
-            select(EditingCatalogModel.english).where(
-                EditingCatalogModel.kind == "animation",
-                EditingCatalogModel.source["code"].astext == code,
-            )
+        return next(
+            (
+                row["english"]
+                for row in load_catalog().presets("animation")
+                if row["code"] == code
+            ),
+            None,
         )
 
     def owns_project(self, project_id: UUID, owner_id: UUID) -> bool:

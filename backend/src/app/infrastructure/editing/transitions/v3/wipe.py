@@ -1,14 +1,16 @@
 from functools import lru_cache
-from pathlib import Path
+from io import BytesIO
 
 import numpy as np
 from PIL import Image, ImageFilter
+
+from app.infrastructure.starter_prompts.templates import load_catalog
 
 
 @lru_cache(maxsize=4)
 def foreground(size):
     w, h = size
-    with Image.open(Path(__file__).with_name("lamppost.png")) as source:
+    with Image.open(BytesIO(load_catalog().read("references/lamppost.png"))) as source:
         width = max(1, round(h * source.width / source.height))
         # Blur premultiplied colour so the defocused contour has no dark fringe.
         rgb = source.convert("RGBa").resize((width, h), Image.Resampling.BICUBIC)

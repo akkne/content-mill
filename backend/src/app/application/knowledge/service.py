@@ -121,7 +121,12 @@ class KnowledgeService:
             if not style:
                 raise NodeNotFound
             return library_snapshot(
-                repo, self.store, nodes, style, include_animation_code=False
+                repo,
+                self.store,
+                nodes,
+                style,
+                include_animation_code=False,
+                download_urls=True,
             )
 
     def subtitle_reference(self, project, owner, identifier):

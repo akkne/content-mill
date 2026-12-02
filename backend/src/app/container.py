@@ -55,8 +55,8 @@ from app.infrastructure.providers.text.polza_opus import PolzaOpus
 from app.infrastructure.providers.text.sol_script import SolCli
 from app.infrastructure.security.passwords import Argon2Passwords
 from app.infrastructure.security.tokens import SecureTokens
-from app.infrastructure.starter_prompts import starter_prompts
-from app.infrastructure.starter_prompts.templates import TEMPLATES
+from app.infrastructure.starter_prompts.legacy_motion import montage_direction
+from app.infrastructure.starter_prompts.templates import load_catalog
 from app.infrastructure.storage.s3_documents import S3DocumentStore
 from app.infrastructure.video.asset_preview import AssetPreview
 from app.infrastructure.video.openmotion import OpenMotion
@@ -84,7 +84,9 @@ def client_administration() -> ClientAdministration:
 
 def project_service() -> ProjectService:
     return ProjectService(
-        SqlAlchemyProjectUnitOfWork, starter_prompts(), S3DocumentStore()
+        SqlAlchemyProjectUnitOfWork,
+        lambda: load_catalog().starter_prompts(),
+        S3DocumentStore(),
     )
 
 
@@ -104,12 +106,11 @@ def voice_library() -> VoiceLibrary:
 
 
 def read_style_guide(project: UUID, style: str) -> bytes | None:
-    folder = os.getenv("CONTENT_MILL_STYLE_GUIDES")
     name = {FACTS_STYLE: "facts.jpg", STORY_STYLE: "story.jpg"}.get(style)
-    if folder and name:
-        path = Path(folder) / str(project) / name
-        if path.is_file():
-            return path.read_bytes()
+    if name:
+        return S3DocumentStore().get_optional(
+            f"projects/{project}/editing-guides/{name}"
+        )
     return None
 
 
@@ -136,9 +137,11 @@ def video_service() -> VideoService:
     }
     return VideoService(
         SqlAlchemyProjectUnitOfWork,
-        VideoTextGenerator(models.get(selected), agent_files(), read_style_guide),
+        VideoTextGenerator(
+            models.get(selected), agent_files(), read_style_guide, montage_direction
+        ),
         "" if montage else errors[missing],
-        montage_default=TEMPLATES["michelin"],
+        montage_template=lambda slug: load_catalog().template(slug),
         store=S3DocumentStore(),
         media_error=""
         if all(
@@ -169,7 +172,7 @@ def video_production() -> VideoProduction:
         photo_catalog=EditorialPhotoCatalog(),
         timing_model=cast(AstraCli | None, models.get(AstraCli.model)),
         script_generator=VideoTextGenerator(
-            models.get(selected), agent_files(), read_style_guide
+            models.get(selected), agent_files(), read_style_guide, montage_direction
         ),
         missing_model_error=missing,
         legacy_clip_result=partial(
@@ -178,6 +181,7 @@ def video_production() -> VideoProduction:
         reel_media=ReelMediaEditor(),
         motion=OpenMotion(os.environ.get("OPENMOTION_URL", "http://localhost:4173")),
         style_guide=read_style_guide,
+        direction=montage_direction,
         precision=HeyGenLipSync(os.getenv("HEYGEN_API_KEY", "").strip()),
         lipsync=HeyGenAvatar6(os.getenv("HEYGEN_API_KEY", "").strip()),
         describe_error=describe_video_error,

@@ -1,11 +1,14 @@
 from app.application.videos.production import Cut, Timeline
-from app.domain.motion import DEFAULT_STYLE, STYLES
-from app.domain.video import editing_direction
+from app.domain.motion import DEFAULT_STYLE
+from app.infrastructure.starter_prompts.legacy_motion import (
+    montage_direction,
+    motion_guide,
+)
 from app.infrastructure.video.openmotion import composition
 
 
 def test_reel_and_separate_inserts_share_one_timeline():
-    style = STYLES[DEFAULT_STYLE]
+    style = motion_guide("styles", DEFAULT_STYLE)
     timeline = Timeline(cuts=[Cut(scene=1, start_ms=0, end_ms=20000)])
     args = (
         style,
@@ -23,6 +26,6 @@ def test_reel_and_separate_inserts_share_one_timeline():
     assert 'data-composition-id="guide" data-start="8.0" data-duration="3"' in combined
     assert 'data-composition-id="outro" data-start="17" data-duration="3"' in combined
     assert "demos/cm-outro.js" in combined
-    assert editing_direction({"reel_format": "reel-story"}) != editing_direction(
+    assert montage_direction({"reel_format": "reel-story"}) != montage_direction(
         {"reel_format": "reel-pulse"}
     )

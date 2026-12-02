@@ -4,8 +4,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Header, HTTPException, Query, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 
@@ -13,9 +12,7 @@ from app.application.knowledge.montage import style_folders
 from app.domain.knowledge import DocumentStorageError, NodeConflict
 from app.domain.project import RevisionConflict
 from app.domain.subtitles import PRESETS, SubtitleStyle
-from app.infrastructure.database.repositories.editing_catalog import catalog_entries
-from app.infrastructure.editing.subtitle_fonts import font_entries
-from app.infrastructure.starter_prompts.templates import TEMPLATES
+from app.infrastructure.starter_prompts.templates import load_catalog
 from app.infrastructure.video.subtitle_layer import (
     caption_y,
     styled_layer,
@@ -23,23 +20,26 @@ from app.infrastructure.video.subtitle_layer import (
 )
 from app.presentation.http.dependencies import CurrentUser, KnowledgeServiceDependency
 from app.presentation.http.errors import translate
+from app.presentation.http.routers.animations import video_response
 
 router = APIRouter(prefix="/api/v1")
 
 
 def get_template(slug):
-    if slug not in TEMPLATES:
+    catalog = load_catalog()
+    if slug not in catalog.definition["styles"]:
         raise HTTPException(404, "Шаблон монтажа не найден")
-    return TEMPLATES[slug]
+    return catalog.template(slug)
 
 
 @router.get("/montage")
 def catalog(user: CurrentUser):
+    catalog = load_catalog()
     return [
         {
             "slug": t.slug,
-            "title": row["name"],
-            "english_title": row["english"],
+            "title": t.title,
+            "english_title": t.english_title,
             "description": t.description,
             "english_description": t.english_description,
             "samples": [
@@ -50,23 +50,27 @@ def catalog(user: CurrentUser):
                 {"name": e.name, "text": e.content.decode()} for e in t.documents()
             ],
         }
-        for row in catalog_entries("montage")
-        for t in [get_template(row["slug"])]
+        for slug in catalog.definition["styles"]
+        for t in [catalog.template(slug)]
     ]
 
 
 @router.get("/montage/{slug}/preview")
-def preview(slug: str, user: CurrentUser, sample: str | None = None):
+def preview(
+    slug: str,
+    user: CurrentUser,
+    sample: str | None = None,
+    range_: Annotated[str | None, Header(alias="Range")] = None,
+):
     template = get_template(slug)
-    path = Path(str(template.preview_path()))
+    filename = None
     if sample is not None:
         filename = next(
             (name for _, _, name in template.samples if Path(name).stem == sample), None
         )
         if filename is None:
             raise HTTPException(404, "Пример монтажа не найден")
-        path = path.parent / (template.slug + "-samples") / filename
-    return FileResponse(path, media_type="video/mp4")
+    return video_response(template.preview(filename), range_)
 
 
 @router.post("/projects/{project_id}/montage/{slug}")
@@ -197,7 +201,7 @@ def select_subtitles(
             folder,
             selection.style,
             selection.version,
-            font_entries,
+            load_catalog().font_entries,
         )
     except (NodeConflict, DocumentStorageError, RevisionConflict) as exc:
         raise translate(exc) from exc

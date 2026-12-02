@@ -59,6 +59,18 @@ class S3DocumentStore:
         except (BotoCoreError, ClientError) as error:
             raise DocumentStorageError("Документ недоступен") from error
 
+    def get_optional(self, key: str) -> bytes | None:
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=key)
+            with response["Body"] as body:
+                return body.read()
+        except ClientError as error:
+            if error.response["Error"]["Code"] in {"NoSuchKey", "NotFound", "404"}:
+                return None
+            raise DocumentStorageError("Документ недоступен") from error
+        except BotoCoreError as error:
+            raise DocumentStorageError("Хранилище документов недоступно") from error
+
     def delete(self, key: str) -> None:
         try:
             self.client.delete_object(Bucket=self.bucket, Key=key)

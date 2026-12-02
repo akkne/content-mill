@@ -16,7 +16,7 @@ from starlette.types import Receive, Scope, Send
 from app.application.agents.ports import AgentScope
 from app.application.knowledge.montage import prompt_documents, style_folders
 from app.container import agent_files, knowledge_service
-from app.infrastructure.starter_prompts import montage_workflow
+from app.infrastructure.starter_prompts.templates import load_catalog
 
 current_scope: ContextVar[AgentScope] = ContextVar("mcp_project")
 Kind = Literal["document", "image", "video", "audio", "file"]
@@ -59,7 +59,12 @@ def create_mcp() -> FastMCP:
         nodes = service.list_nodes(scope.project_id, scope.owner_id)
         styles = style_folders(nodes)
         if not template_folder and not styles:
-            return montage_workflow()
+            release = load_catalog()
+            return (
+                release.workflow()
+                + "\n\nСхемы и материалы\n"
+                + json.dumps(release.workflow_materials(), ensure_ascii=False)
+            )
         if not template_folder and len(styles) == 1:
             template_folder = styles[0].id
         if not any(n.id == template_folder for n in styles):

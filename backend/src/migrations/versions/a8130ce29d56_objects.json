@@ -1,0 +1,86 @@
+{
+  "down": [
+    {
+      "english": "Film burn",
+      "kind": "transition",
+      "name": "Плёночная засветка",
+      "preview": "e90abf0d8b18860984df1dbad4f5e5bde02e302de21844e517efa8fe86751d4e",
+      "slug": "dissolve",
+      "source": "1bd70426a0f96013e6a0f38b43dbfebfd8673c5653aed7a68b516081fa8b88d6"
+    },
+    {
+      "english": "Prism slide",
+      "kind": "transition",
+      "name": "Призматический сдвиг",
+      "preview": "cd550593b448d28dafd38a51d925cbc82d43e56d0609312361f037c3f238b276",
+      "slug": "swipe",
+      "source": "f285eee29206a309b2393714b9436a43cf2aae2333325cdb9b826fe9b97d63a6"
+    },
+    {
+      "english": "Satin wave",
+      "kind": "transition",
+      "name": "Атласная волна",
+      "preview": "626fbea4baec13333e1d9ec4bcc426bfc492c4a3a63e91300f589647c8320a59",
+      "slug": "wipe",
+      "source": "d81a1d03b4454f569d7594562d5dee6f5bd20dd85b5fdd4cfd3cf284f2a6f8bf"
+    },
+    {
+      "english": "Through the lens",
+      "kind": "transition",
+      "name": "Сквозь объектив",
+      "preview": "75f169f7c8e2e340d5612cb499ae7c47e4740ec5e2dfa9a0f0757bee4e8ee461",
+      "slug": "zoom_in",
+      "source": "b7712f9bfc662007221221a110ad807bd9614e86e07a1ab003781a543c61bdcd"
+    },
+    {
+      "english": "Print stack",
+      "kind": "transition",
+      "name": "Стопка отпечатков",
+      "preview": "98e441039a62943f17e018fb82339eb349cdbed00b12ce306477ce1e963151f2",
+      "slug": "zoom_out",
+      "source": "a5139cc3a4a576091d4599c178beb5556707fcda1e75548739fffe0b87a06a75"
+    }
+  ],
+  "up": [
+    {
+      "english": "Cross dissolve",
+      "kind": "transition",
+      "name": "Мягкий наплыв",
+      "preview": "a0b5c2775b095d9d6e5c56b45bfb6f4d63d6b0128a3051d4b2e9be9593c618f4",
+      "slug": "dissolve",
+      "source": "a2b4a09f8ca82a963e51a2276a8698c5ea6676fbea8249b4a977393df7029b22"
+    },
+    {
+      "english": "Horizontal swipe",
+      "kind": "transition",
+      "name": "Горизонтальный свайп",
+      "preview": "c3a394fc306f544cd4a979d5659b70853429572e58db858b77f10909a1596566",
+      "slug": "swipe",
+      "source": "c0ea2ad5a055465951d9d98451c21c4b602cffb9cea5de882af78ac7002b1554"
+    },
+    {
+      "english": "Foreground wipe",
+      "kind": "transition",
+      "name": "Маска переднего плана",
+      "preview": "b2e76c4300a7bb54ef731123a0ad44d805f0b605f7f3a11d63a10b1c1be723bd",
+      "slug": "wipe",
+      "source": "279ccaf2024dc08e20537f69c172d59fa8fda2c84cb889a52fd089a2bf7aca2b"
+    },
+    {
+      "english": "Push in",
+      "kind": "transition",
+      "name": "Склейка с приближением",
+      "preview": "3fe043f6155784d4803704c2ab012f54585dfeac52ad920c39148bfda6078cf6",
+      "slug": "zoom_in",
+      "source": "9745884f6ec39fad319e2c56ae90e21aec8c73d77dee3d6472fef952f5c67502"
+    },
+    {
+      "english": "Pull back",
+      "kind": "transition",
+      "name": "Склейка с отдалением",
+      "preview": "1b30d38faf11f1c137db7e8a9831229079b5b29b846f35d9021ebc6a28b4167c",
+      "slug": "zoom_out",
+      "source": "f490d02fbd286fc154391b4453eef0d6a2e6769128e4be9357addc45ae25d812"
+    }
+  ]
+}

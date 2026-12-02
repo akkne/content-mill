@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
-from app.domain.motion import REELS, STYLES
 from app.domain.video_references import reference_filename, visual_references
 
 MOCK_SECONDS = 12
@@ -12,7 +11,7 @@ FACTS_STYLE = "История в цифрах"
 STORY_STYLE = "История через детали"
 REEL_EDIT_STYLE = "Монтаж по озвучке"
 EDITING_DIRECTIONS = {
-    REEL_EDIT_STYLE: "Привяжи шаблоны docs/edit, четыре окна ведущего и титры к словам мастер-озвучки.",
+    REEL_EDIT_STYLE: "Привяжи шаблоны выбранного монтажного стиля, четыре окна ведущего и титры к словам мастер-озвучки.",
     DEFAULT_EDITING_STYLE: "Следуй указаниям брифа и утверждённого сценария.",
     FACTS_STYLE: (
         "Открой рассказ конкретным фактом из брифа или вопросом, на который отвечает этот факт. "
@@ -41,9 +40,8 @@ EDITING_DIRECTIONS = {
 }
 
 
-def editing_direction(settings: dict) -> str:
-    style = STYLES.get(settings.get("motion_template"))
-    if reel := REELS.get(settings.get("reel_format")):
+def editing_direction(settings: dict, *, style=None, reel=None, outro=None) -> str:
+    if reel:
         text = reel["ru"]
         direction = text["beats"] + ". " + text["description"]
         if settings.get("short_shots"):
@@ -62,7 +60,7 @@ def editing_direction(settings: dict) -> str:
             direction += (
                 " Отдельная анимированная вставка: " + style["ru"]["description"]
             )
-        if outro := STYLES.get(settings.get("outro_template")):
+        if outro:
             direction += " Финальная вставка: " + outro["ru"]["description"]
         return direction
     if style:

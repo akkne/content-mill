@@ -2,21 +2,24 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
+from io import BytesIO
 from math import ceil, cos, radians, sin
 from pathlib import Path
 from unicodedata import combining, normalize
 
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 
-from app.infrastructure.editing.subtitle_fonts import font_path
+from app.infrastructure.editing.subtitle_fonts import font_data
 
 SCALE = 3
 WIDTH = 1080
 
 
 @lru_cache(maxsize=96)
-def face(path: Path, size: int, weight: int):
-    font = ImageFont.truetype(str(path), size * SCALE)
+def face(path: Path | bytes, size: int, weight: int):
+    font = ImageFont.truetype(
+        BytesIO(path) if isinstance(path, bytes) else str(path), size * SCALE
+    )
     try:
         axes = font.get_variation_axes()
     except OSError:
@@ -188,7 +191,7 @@ def stroke_ring(expanded, glyph, inset):
 
 def subtitle_masks(parts, style, paths=None, accent_rise=0):
     """Background, then body/accent pairs for shadow, depth, stroke and fill."""
-    paths = paths or {name: font_path(name) for name in style.font_names()}
+    paths = paths or {name: font_data(name) for name in style.font_names()}
     dx = round(cos(radians(style.shadow_angle)) * style.shadow_distance)
     dy = round(sin(radians(style.shadow_angle)) * style.shadow_distance)
     reach = style.shadow_spread + ceil(3 * style.shadow_blur) if style.has_shadow else 0

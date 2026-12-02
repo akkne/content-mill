@@ -48,8 +48,8 @@ def migrated_database():
 
 
 @pytest.fixture
-def login(migrated_database, monkeypatch):
-    objects = {}
+def login(migrated_database, monkeypatch, catalog_objects):
+    objects = catalog_objects.copy()
     monkeypatch.setattr(
         S3DocumentStore,
         "put",
@@ -1379,19 +1379,10 @@ def test_project_mcp_tools_and_scope(login, monkeypatch):
             for item in rpc(token, "tools/list", {}).json()["result"]["tools"]
         } == {"find_assets", "read_document", "preview_asset", "get_montage_workflow"}
         workflow = call(token, "get_montage_workflow")["content"][0]["text"]
-        steps = [
-            "v2 init",
-            "Какой ролик нужно сделать?",
-            "v2 import",
-            "out/final.mp4",
-            "ffprobe",
-            "v2 save",
-            "v2 push",
-            "v2 login",
-            "новое название",
-        ]
-        positions = [workflow.index(step) for step in steps]
-        assert positions == sorted(positions)
+        from app.infrastructure.starter_prompts.templates import load_catalog
+
+        assert workflow.startswith(load_catalog().workflow())
+        assert "Схемы и материалы" in workflow
         reply = call(token, "find_assets", query="Промпты", limit=1)
         assert not reply["isError"], reply
         result = reply["structuredContent"]
@@ -2278,7 +2269,10 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             state = advance(video_id, "reference_approve")
             if use_avatar:
                 worker.frames.submit.assert_called_once()
-                assert "дуба" in worker.frames.submit.call_args.args[0]
+                assert (
+                    worker.frames.submit.call_args.args[0]
+                    == worker.read(UUID(project), state["office"]["prompt"])[1].decode()
+                )
                 assert (
                     worker.reference_renderer.render.call_args.args[2][
                         "presenter-office"
@@ -2871,7 +2865,9 @@ def test_focus_catalog_and_separate_project_copies(login):
             }
 
 
-def test_transition_library_serves_python_photos_and_seekable_previews(login):
+def test_transition_library_serves_python_photos_and_seekable_previews(
+    login, published_release
+):
     from app.application.videos.storyboard import DirectedScene
     from app.infrastructure.editing.transitions import EFFECTS
 

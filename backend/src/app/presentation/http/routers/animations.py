@@ -1,11 +1,9 @@
 import base64
 import re
-from importlib.resources import files
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app.application.knowledge.animations import AnimationLibrary
@@ -15,6 +13,7 @@ from app.infrastructure.database.repositories.editing_catalog import (
     catalog_entries,
     catalog_preview,
 )
+from app.infrastructure.starter_prompts.templates import load_catalog
 from app.presentation.http.dependencies import CurrentUser
 from app.presentation.http.schemas.knowledge import NodeInput
 
@@ -79,10 +78,21 @@ def transitions(user: CurrentUser):
     return catalog_entries("transition")
 
 
+@router.get("/editing/artwork/{section}/{filename}")
+def gallery_artwork(
+    section: Literal["transitions", "effects"], filename: str, user: CurrentUser
+):
+    catalog = load_catalog()
+    key = f"gallery/{section}/{filename}"
+    if key not in catalog.files:
+        raise HTTPException(404)
+    mime = "image/png" if filename.endswith(".png") else "image/webp"
+    return Response(catalog.read(key), media_type=mime)
+
+
 @router.get("/transitions/photos/{name}")
 def transition_photo(name: Literal["rocket", "hubble"], user: CurrentUser):
-    photo = files("app.infrastructure.editing.transitions").joinpath(name + ".jpg")
-    return FileResponse(str(photo), media_type="image/jpeg")
+    return Response(load_catalog().read(f"photos/{name}.jpg"), media_type="image/jpeg")
 
 
 @router.get("/transitions/{slug}/preview")
@@ -107,6 +117,10 @@ def preview_response(kind, slug, range_):
     data = catalog_preview(kind, slug)
     if data is None:
         raise HTTPException(404)
+    return video_response(data, range_)
+
+
+def video_response(data, range_):
     size = len(data)
     headers = {"Accept-Ranges": "bytes"}
     match = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", range_ or "")

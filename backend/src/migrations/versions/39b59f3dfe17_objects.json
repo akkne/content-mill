@@ -1,0 +1,210 @@
+{
+  "down": [
+    {
+      "kind": "effect",
+      "remove": true,
+      "slug": "book_parallax"
+    },
+    {
+      "kind": "effect",
+      "remove": true,
+      "slug": "focus_dim"
+    },
+    {
+      "kind": "effect",
+      "remove": true,
+      "slug": "focus_marker"
+    },
+    {
+      "kind": "effect",
+      "remove": true,
+      "slug": "focus_outline"
+    },
+    {
+      "kind": "effect",
+      "remove": true,
+      "slug": "route_trace"
+    },
+    {
+      "english": "Photo parallax",
+      "kind": "transition",
+      "name": "Параллакс фотографии",
+      "preview": "b2c61b1ed91fc8761791ee5b3837f6a14e3d35ef02cf9f99a6f6e455c272146a",
+      "slug": "book_parallax",
+      "source": "69609611cbe02c90429b75645a21292e0af7f799d7a3da55ac3810ba261e45ab"
+    },
+    {
+      "english": "Spoken word highlight",
+      "kind": "transition",
+      "name": "Подсветка слова в субтитрах",
+      "preview": "c56e1034b359f2e5f1a9ce9e259d6013e79a7863a02d67ee7dec409d517b58f0",
+      "slug": "caption_accent",
+      "source": "74cf5a305a423d9e950537a17934e4f0f5dd3005f2259bddaad4ada8cb34ac43"
+    },
+    {
+      "english": "Selective focus",
+      "kind": "transition",
+      "name": "Подсветка фрагмента",
+      "preview": "bf8ea90dbacab5fd9e8405b3f6ed3629d5e8c6c9a98bdec9dba20b5542afd14e",
+      "slug": "focus_dim",
+      "source": "7284e8559b9538a6de34199d0703247b633ecad18d5cbc9e93df347717fad405"
+    },
+    {
+      "english": "Marker highlight",
+      "kind": "transition",
+      "name": "Подсветка маркером",
+      "preview": "4edb52869ad49c0b313a9e925fdc970fa6d626cb4d98d12d43c88b4dedaeb2e1",
+      "slug": "focus_marker",
+      "source": "a96bef7d19d5f6db73e78ba079e410a0639e0dfca8738073e70a797a8f4815c4"
+    },
+    {
+      "english": "Outline highlight",
+      "kind": "transition",
+      "name": "Подсветка контуром",
+      "preview": "cce11cbb0dfd95878f0b6debcb0b1303b225bd8a57e52caea7ab2d6e0c08136d",
+      "slug": "focus_outline",
+      "source": "109774ed89680b934bde1b27ed8c3504b6b16ad1444d3c401140a35458569b73"
+    },
+    {
+      "english": "Fast push-in",
+      "kind": "transition",
+      "name": "Быстрый наезд",
+      "preview": "b64d5ef09466529257e1b96946ae3b670177bbba517f840fa86a12581c2057f3",
+      "slug": "push_fast",
+      "source": "ac2494fbcd9c75accb4d8b588942a92664d2133c33a337d2c75a33b83c1bd140"
+    },
+    {
+      "english": "Slow push-in",
+      "kind": "transition",
+      "name": "Медленный наезд",
+      "preview": "2bd72ee0e9c28bf170b362eb0a51bbc58a2176f42951a7dc54619c11eea3cb2c",
+      "slug": "push_slow",
+      "source": "9e7db4c2a10b57c0819370201744724ce8e8f2adf4a624af950a5c82f7fa3668"
+    },
+    {
+      "english": "Registered reveal",
+      "kind": "transition",
+      "name": "Проявление детали",
+      "preview": "15c2806fb64c25ea553566e731e7dea3e7f84ba6711f36d8cc5dea922750cd26",
+      "slug": "registered_reveal",
+      "source": "5d4f6b268041009624888806e47a58c03c26ba7fea2a956a2180d0383b48164a"
+    },
+    {
+      "english": "Route trace",
+      "kind": "transition",
+      "name": "Прорисовка маршрута",
+      "preview": "52a901b44f382817d197fcbaa2892e29ab3765eb8e57441e72df278b4a8df76f",
+      "slug": "route_trace",
+      "source": "728d55c09184cd0706a43601ea7d048764b1719d7037870ac72883da2dc7e983"
+    },
+    {
+      "english": "Year counter",
+      "kind": "transition",
+      "name": "Счётчик года",
+      "preview": "ab3e7a4aaf269cdd9aba5b06873c9e3f6236eac0ca19384cbaf60aab4516887a",
+      "slug": "year_counter",
+      "source": "c68b5eaf865d0fc71b8b69e767a4381278610772986abdfd52740c625de681dd"
+    }
+  ],
+  "up": [
+    {
+      "english": "Photo parallax",
+      "kind": "effect",
+      "name": "Параллакс фотографии",
+      "preview": "7f3bd86d2682bd02469df3d0120205b6189df999fe924832c95a4ef5f136c390",
+      "slug": "book_parallax",
+      "source": "fcc120ee54a56f622d7ad48120b297393b58381cbe67939217a396ac826e65f7"
+    },
+    {
+      "english": "Selective focus",
+      "kind": "effect",
+      "name": "Подсветка фрагмента",
+      "preview": "08d4a9485053660bc124430adcda6ec0ac8a09044a6ebf64f372903a2b96edce",
+      "slug": "focus_dim",
+      "source": "7c55e948f0b489907c3838dcdba6b63f18562a9e96dee6c8dfad3b370bc44313"
+    },
+    {
+      "english": "Marker highlight",
+      "kind": "effect",
+      "name": "Подсветка маркером",
+      "preview": "a9ab4b24c5bdd49bdaafc5b3a959325fce12e8ff2d73457372ea6951615f14a5",
+      "slug": "focus_marker",
+      "source": "0a77931a106556568f313b2df349e4e972f7bf90fe930a63dcf2126c12d89881"
+    },
+    {
+      "english": "Outline highlight",
+      "kind": "effect",
+      "name": "Подсветка контуром",
+      "preview": "2f07a2ddd5d4a7e5165de2dfcb7638087670a15a22c29a97b68b52797bccbf1c",
+      "slug": "focus_outline",
+      "source": "e7fb07c6a78b5e99073d7e1d32a76bcad6f8ada01832bd689b71269eac696604"
+    },
+    {
+      "english": "Route trace",
+      "kind": "effect",
+      "name": "Прорисовка маршрута",
+      "preview": "9aec68bf3ba45c577d0290c19ae938bd95cc7231584e1a27bd61c95edadc7d76",
+      "slug": "route_trace",
+      "source": "5fe2673efd017f33cbafce1ec5dbb6b9797e7dd6a6358261862ac7a0a5352554"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "book_parallax"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "caption_accent"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "focus_dim"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "focus_marker"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "focus_outline"
+    },
+    {
+      "english": "Fast push-in",
+      "kind": "transition",
+      "name": "Быстрый наезд",
+      "preview": "fe93f9606ca94a636713e5d4f53cd172af572784605f8bc165ae68415c2a8650",
+      "slug": "push_fast",
+      "source": "f3810924e562eb3173a1a7466d5d5df8a94c33228fbd19f88fd55369e7a523a6"
+    },
+    {
+      "english": "Slow push-in",
+      "kind": "transition",
+      "name": "Медленный наезд",
+      "preview": "f8a20a14ddff2a6ebbe9ef58e58baadadfd491c42da32333c701e0e89dfcdeba",
+      "slug": "push_slow",
+      "source": "3a8bc3d3b6eb1b733a4ce6ded0c369d7150ad9ccbe892d01cd6c2b0e3d406bd4"
+    },
+    {
+      "english": "Registered reveal",
+      "kind": "transition",
+      "name": "Проявление детали",
+      "preview": "0dc95b0edf19369f81710cbc563737818f4ffcfb0af2aaf952c0f92d9202588d",
+      "slug": "registered_reveal",
+      "source": "cdcccf1b59555febea2fb8b5435d45d513081c9e9ac7c100bb32b9f840666c21"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "route_trace"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "year_counter"
+    }
+  ]
+}

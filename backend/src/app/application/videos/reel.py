@@ -25,7 +25,7 @@ from app.application.videos.production import (
 )
 from app.application.videos.reel_media import Index, Word
 from app.application.videos.references import APPLY, planning_stage
-from app.domain.video import Video, editing_direction
+from app.domain.video import Video
 
 Prompt = Annotated[str, Field(min_length=1, max_length=650)]
 
@@ -334,7 +334,7 @@ class ReelEdit:
         payload = {
             "captions": [p.model_dump() for p in phrases],
             "design_reference_choices_in_image_order": reference_ids,
-            "direction": editing_direction(self.settings),
+            "direction": self.job.direction(self.settings),
             "brand": brand,
             "documents": notes,
             "brief": self.settings["brief"],

@@ -1,37 +1,15 @@
-"""Published templates are read from PostgreSQL. Project copies have independent versions."""
+"""Gallery readers for the published S3 release."""
 
-from sqlalchemy import select
-
-from app.infrastructure.database.models import EditingCatalogModel as Entry
-from app.infrastructure.database.session import session_factory
+from app.infrastructure.starter_prompts.templates import load_catalog
 
 
-def catalog_entries(kind: str) -> list[dict]:
-    with session_factory()() as session:
-        rows = session.scalars(
-            select(Entry).where(Entry.kind == kind).order_by(Entry.slug)
-        )
-        return [
-            {
-                "slug": row.slug,
-                "name": row.name,
-                "english": row.english,
-                **(row.source or {}),
-            }
-            for row in rows
-        ]
+def catalog_entries(kind):
+    return load_catalog().presets(kind)
 
 
-def animation_entry(slug: str) -> dict:
-    with session_factory()() as session:
-        row = session.get(Entry, ("animation", slug))
-        if row is None:
-            raise KeyError(slug)
-        return {"name": row.name, "english": row.english, **row.source}
+def animation_entry(slug):
+    return load_catalog().preset("animation", slug)
 
 
-def catalog_preview(kind: str, slug: str) -> bytes | None:
-    with session_factory()() as session:
-        return session.scalar(
-            select(Entry.preview).where(Entry.kind == kind, Entry.slug == slug)
-        )
+def catalog_preview(kind, slug):
+    return load_catalog().preview(kind, slug)

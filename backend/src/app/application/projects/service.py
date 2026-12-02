@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import replace
 from uuid import UUID
@@ -42,7 +43,7 @@ class ProjectService:
     def __init__(
         self,
         unit_of_work: ProjectUnitOfWorkFactory,
-        prompts: tuple[ExampleEntry, ...],
+        prompts: Callable[[], tuple[ExampleEntry, ...]],
         store: DocumentStore,
     ) -> None:
         self.unit_of_work = unit_of_work
@@ -85,7 +86,7 @@ class ProjectService:
                 "document",
                 AVATAR_DESCRIPTION,
             )
-            for entry in self.prompts:
+            for entry in self.prompts():
                 stage = entry.parent
                 if stage is None:
                     raise ValueError("Starter prompt requires a stage folder")

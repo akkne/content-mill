@@ -5,15 +5,15 @@ from app.application.videos.detail_motion import DetailStyle, Motion
 from app.application.videos.reel_media import Word
 from app.application.videos.reference_plan import ReferencePlan, build_plan
 from app.application.videos.storyboard import FocusDecisions
-from app.infrastructure.starter_prompts.templates import TEMPLATES
+from app.infrastructure.starter_prompts.templates import load_catalog
 from app.infrastructure.video.detail_motion import DetailPicture
 from PIL import Image, ImageDraw
 from pydantic import TypeAdapter
 
 
-def test_focus_preserves_michelin_catalog_and_shared_instructions():
-    base = TEMPLATES["michelin"].documents()
-    focus = TEMPLATES["focus"].documents()
+def test_focus_preserves_michelin_catalog_and_shared_instructions(published_release):
+    base = load_catalog().template("michelin").documents()
+    focus = load_catalog().template("focus").documents()
     assert [(doc.name, doc.parent) for doc in focus] == [
         (doc.name, doc.parent) for doc in base
     ]
@@ -92,11 +92,11 @@ def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold(
         )
 
 
-def test_archived_voiceover_plan_remains_renderable():
-    from pathlib import Path
+def test_archived_voiceover_plan_remains_renderable(published_release):
+    from io import BytesIO
     from zipfile import ZipFile
 
-    path = Path(__file__).resolve().parents[2] / "docs/edit/focus/print-register.zip"
+    path = BytesIO(load_catalog().read("materials/focus/print-register.zip"))
     with ZipFile(path) as archive:
         plan = ReferencePlan.model_validate_json(archive.read("edit-plan.json"))
     assert plan.template_version == 2 and all(

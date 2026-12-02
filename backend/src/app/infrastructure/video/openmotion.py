@@ -12,7 +12,8 @@ from uuid import UUID
 import httpx
 
 from app.application.videos.production import ProductionError, Timeline
-from app.domain.motion import DEFAULT_STYLE, STYLES
+from app.domain.motion import DEFAULT_STYLE
+from app.infrastructure.starter_prompts.legacy_motion import motion_guide
 from app.infrastructure.video.video_edit import ffmpeg, track_info
 
 
@@ -256,7 +257,9 @@ class OpenMotion:
         outro_template=None,
         overlays=None,
     ):
-        style = STYLES[template or DEFAULT_STYLE]
+        style = motion_guide("styles", template or DEFAULT_STYLE)
+        if style is None:
+            raise KeyError(template or DEFAULT_STYLE)
         key = "cm-" + str(video_id)
         project = self.call(
             "create_project",
@@ -382,7 +385,7 @@ class OpenMotion:
             paths = {i["itemId"]: i["path"] for i in result["items"]}
         finally:
             shutil.rmtree(folder, ignore_errors=True)
-        outro = STYLES.get(outro_template)
+        outro = motion_guide("styles", outro_template)
         files_to_edit = []
         if outro:
             files_to_edit.append(

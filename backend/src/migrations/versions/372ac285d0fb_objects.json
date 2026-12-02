@@ -1,0 +1,19 @@
+{
+  "down": [
+    {
+      "kind": "effect",
+      "remove": true,
+      "slug": "black_window"
+    }
+  ],
+  "up": [
+    {
+      "english": "Black frame",
+      "kind": "effect",
+      "name": "Видео в чёрной рамке",
+      "preview": "fd6bb592ed8785a5cc88079d40eb52310dd84f1d585eeb8ace5a4920f3346dd3",
+      "slug": "black_window",
+      "source": "2e9efb767f8d8c4dcdab1787d9033fc9ff3810b202766392c770a321733bea7d"
+    }
+  ]
+}

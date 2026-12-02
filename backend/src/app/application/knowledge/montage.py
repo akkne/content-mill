@@ -118,9 +118,49 @@ def organize_style(style, nodes, template, repo):
     return prompts
 
 
+MATERIALS = "montage_materials"
+
+
+def install_style_materials(style, nodes, template, repo, store, cleanup):
+    by_name = {(n.parent_id, n.name): n for n in nodes}
+    root = next(
+        (n for n in nodes if n.parent_id == style.id and n.folder_role == MATERIALS),
+        None,
+    )
+    if not root:
+        root = repo.create(
+            style.project_id,
+            style.id,
+            "folder",
+            "Схемы и материалы",
+            MATERIALS,
+            english_name="Specifications and materials",
+        )
+    for path in template.material_paths():
+        parent = root
+        *directories, name = path.removeprefix("materials/").split("/")
+        for part in directories:
+            key = parent.id, part
+            if key not in by_name:
+                by_name[key] = repo.create(style.project_id, parent.id, "folder", part)
+            parent = by_name[key]
+            if parent.kind != "folder":
+                raise NodeConflict
+        if (parent.id, name) not in by_name:
+            create_entry(
+                style.project_id,
+                parent.id,
+                template.material_entry(path),
+                repo,
+                store,
+                cleanup,
+            )
+
+
 def install_materials(folder, nodes, template, repo, store, cleanup):
+    install_style_materials(folder, nodes, template, repo, store, cleanup)
     install_subtitles(folder, nodes, template.font_entries, repo, store, cleanup)
-    install_library(folder, nodes, repo, store, cleanup, template.reference_entries)
+    install_library(folder, nodes, repo, store, cleanup, template)
     nodes = repo.list(folder.project_id)
     for animation in nodes:
         if animation.folder_role == "animation_template":
@@ -143,7 +183,7 @@ def install_template(project, template, repo, store, cleanup):
         raise NodeConflict
     if not root:
         root = repo.create(project, None, "folder", "Монтаж", "montage")
-    title, english = repo.montage_titles(template.slug)
+    title, english = template.title, template.english_title
     if (root.id, title.casefold()) in children:
         raise NodeConflict
     folder = repo.create(
@@ -192,7 +232,7 @@ def install_template(project, template, repo, store, cleanup):
         None,
         "Пример.mp4",
         "video",
-        template.preview_path().read_bytes(),
+        template.preview(),
         "video/mp4",
     )
     create_entry(project, folder.id, preview, repo, store, cleanup)
