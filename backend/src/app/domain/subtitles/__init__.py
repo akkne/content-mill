@@ -1,14 +1,41 @@
 """Font presets and the portable caption styling contract."""
 
-import json
-from importlib.resources import files
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-PRESETS = {
-    row["slug"]: row
-    for row in json.loads(files(__package__).joinpath("catalog.json").read_text())
+# Stable font identifiers used by stored subtitle settings and offline renders.
+FONT_FILES = {
+    "michelin": "DejaVuSans-Bold.ttf",
+    "roboto": "Roboto[wdth,wght].ttf",
+    "opensans": "OpenSans[wdth,wght].ttf",
+    "inter": "Inter[opsz,wght].ttf",
+    "montserrat": "Montserrat[wght].ttf",
+    "robotocondensed": "RobotoCondensed[wght].ttf",
+    "arimo": "Arimo[wght].ttf",
+    "robotomono": "RobotoMono[wght].ttf",
+    "oswald": "Oswald[wght].ttf",
+    "notosans": "NotoSans[wdth,wght].ttf",
+    "nunitosans": "NunitoSans[YTLC,opsz,wdth,wght].ttf",
+    "playfairdisplay": "PlayfairDisplay[wght].ttf",
+    "nunito": "Nunito[wght].ttf",
+    "raleway": "Raleway[wght].ttf",
+    "manrope": "Manrope[wght].ttf",
+    "robotoslab": "RobotoSlab[wght].ttf",
+    "rubik": "Rubik[wght].ttf",
+    "lora": "Lora[wght].ttf",
+    "merriweather": "Merriweather[opsz,wdth,wght].ttf",
+    "jetbrainsmono": "JetBrainsMono[wght].ttf",
+    "jost": "Jost[wght].ttf",
+    "ibmplexsans": "IBMPlexSans[wdth,wght].ttf",
+    "sourcesans3": "SourceSans3[wght].ttf",
+    "mulish": "Mulish[wght].ttf",
+    "ptsans": "PT_Sans-Web-Bold.ttf",
+    "cormorantgaramond": "CormorantGaramond[wght].ttf",
+    "ibmplexmono": "IBMPlexMono-Bold.ttf",
+    "firasans": "FiraSans-Bold.ttf",
+    "ptserif": "PT_Serif-Web-Bold.ttf",
+    "caveat": "Caveat[wght].ttf",
 }
 REFERENCE_ITALIC = "DejaVuSerif-Italic.ttf"
 Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
@@ -66,10 +93,10 @@ class SubtitleStyle(BaseModel):
     @field_validator("preset")
     @classmethod
     def known_font(cls, value):
-        if value not in PRESETS:
+        if value not in FONT_FILES:
             raise ValueError("Unknown subtitle font")
         return value
 
     def font_names(self) -> tuple[str, ...]:
-        body = PRESETS[self.preset]["font"]
+        body = FONT_FILES[self.preset]
         return (body, REFERENCE_ITALIC) if self.preset == "michelin" else (body,)

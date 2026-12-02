@@ -2917,7 +2917,7 @@ def test_transition_library_serves_python_photos_and_seekable_previews(
 
 
 def test_subtitles_belong_to_style_and_pin_font_versions(login, video_model):
-    from app.domain.subtitles import PRESETS
+    from app.domain.subtitles import FONT_FILES
 
     with TestClient(app, headers=login()) as client:
         project = client.post("/api/v1/projects", json={"name": "Subtitles"}).json()[
@@ -2978,7 +2978,7 @@ def test_subtitles_belong_to_style_and_pin_font_versions(login, video_model):
             if n["parent_id"] == ids["focus"] and n["name"] == "Субтитры"
         )
         assert {n["name"] for n in tree if n["parent_id"] == subtitles["id"]} == {
-            PRESETS["inter"]["font"],
+            FONT_FILES["inter"],
             "licenses.txt",
             "style.json",
         }
@@ -2996,7 +2996,7 @@ def test_subtitles_belong_to_style_and_pin_font_versions(login, video_model):
                 row["slug"] for row in client.get("/api/v1/" + route).json()
             }
         assert pinned["style"] == style
-        assert set(pinned["files"]) == {PRESETS["inter"]["font"], "licenses.txt"}
+        assert set(pinned["files"]) == {FONT_FILES["inter"], "licenses.txt"}
         assert (
             client.put(
                 path, json={"style": {"preset": "roboto"}, "version": 2}
