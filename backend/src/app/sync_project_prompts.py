@@ -6,6 +6,7 @@ import sys
 from dataclasses import replace
 from uuid import UUID
 
+from app.application.knowledge.montage import loose_style_files, prompt_folder
 from app.application.knowledge.style_library import SECTIONS, section
 from app.application.knowledge.subtitles import library_folder
 from app.container import knowledge_service
@@ -105,6 +106,13 @@ def main():
             for kind, (name, _) in SECTIONS.items():
                 if not section(list(by_id.values()), folder, kind):
                     missing_libraries.append("/".join([*parts, name]))
+            current_nodes = list(by_id.values())
+            prompts = prompt_folder(current_nodes, folder.id)
+            missing_libraries.extend(
+                "/".join([*parts, n.name])
+                for n in loose_style_files(current_nodes, folder.id)
+            )
+            parts.append(prompts.name if prompts else "Промпты")
             if args.apply:
                 service.add_montage(args.project, owner, template)
             entries.extend(

@@ -806,20 +806,32 @@ def test_starter_folders_and_reusable_voice(login, video_model):
         assert client.post(install).json()["id"] == folder_id
         tree = client.get(f"{base}/tree").json()["items"]
         packed = {n["name"]: n for n in tree if n["parent_id"] == folder_id}
-        assert {
+        assert {n["name"] for n in packed.values() if n["kind"] != "folder"} == {
             "Пример.mp4",
             "Готовые работы.md",
-            "Монтажный лист.md",
-            "Хронометраж примера.md",
-        } <= packed.keys()
-        assert not {"Подготовка речи.md", "Сценарий и реплики.md"} & packed.keys()
-        prompt = packed["Монтажный лист.md"]
+        }
+        prompts = {
+            n["name"]: n for n in tree if n["parent_id"] == packed["Промпты"]["id"]
+        }
+        assert {"Монтажный лист.md", "Хронометраж примера.md"} <= prompts.keys()
+        assert not {"Подготовка речи.md", "Сценарий и реплики.md"} & prompts.keys()
+        prompt = prompts["Монтажный лист.md"]
+        moved = client.post(
+            f"{base}/{prompt['id']}/move",
+            headers={"If-Match": str(prompt["revision"])},
+            json={"new_parent_id": folder_id},
+        )
+        moved.raise_for_status()
+        prompt = moved.json()
         client.put(
             f"{base}/{prompt['id']}/content",
             headers={"If-Match": str(prompt["revision"])},
             json={"format": "markdown", "content": "Мой монтаж"},
         ).raise_for_status()
         client.post(install).raise_for_status()
+        tree = client.get(f"{base}/tree").json()["items"]
+        restored = next(n for n in tree if n["id"] == prompt["id"])
+        assert restored["parent_id"] == packed["Промпты"]["id"]
         assert (
             client.get(f"{base}/{prompt['id']}/content").json()["content"]
             == "Мой монтаж"
@@ -2843,11 +2855,19 @@ def test_focus_catalog_and_separate_project_copies(login):
         nodes = client.get(f"{base}/nodes/tree").json()["items"]
         for slug, folder in folders.items():
             children = {n["name"]: n for n in nodes if n["parent_id"] == folder}
+            docs = {
+                n["name"]: n
+                for n in nodes
+                if n["parent_id"] == children["Промпты"]["id"]
+            }
             prompt = client.get(
-                f"{base}/nodes/{children['Персонажи и сцены.md']['id']}/content"
+                f"{base}/nodes/{docs['Персонажи и сцены.md']['id']}/content"
             ).json()
             assert ("visual.reuse_scene" in prompt["content"]) == (slug == "focus")
-            assert ("Параллакс фотографии.mp4" in children) == (slug == "focus")
+            assert {n["name"] for n in children.values() if n["kind"] != "folder"} == {
+                "Пример.mp4",
+                "Готовые работы.md",
+            }
 
 
 def test_transition_library_serves_python_photos_and_seekable_previews(login):

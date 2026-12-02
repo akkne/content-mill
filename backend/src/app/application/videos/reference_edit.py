@@ -10,7 +10,7 @@ from typing import Protocol
 from uuid import uuid4
 from zipfile import ZipFile
 
-from app.application.knowledge.montage import style_folders
+from app.application.knowledge.montage import prompt_documents, style_folders
 from app.application.videos.detail_motion import companions
 from app.application.videos.photo_selection import pick_photo
 from app.application.videos.presenter_photo import prepare_photo
@@ -291,7 +291,8 @@ class ReferenceEdit:
                         and n.folder_role == "style:michelin"
                     )
                 }
-                prompt_nodes.update(n.id for n in nodes if n.parent_id in styles)
+                for style_id in styles:
+                    prompt_nodes.update(n.id for n in prompt_documents(nodes, style_id))
                 prompt_ids = {str(node) for node in prompt_nodes}
                 directions = [
                     s
