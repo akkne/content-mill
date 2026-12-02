@@ -14,7 +14,7 @@ from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
 from app.application.agents.ports import AgentScope
-from app.application.knowledge.montage import WORKS_ROLE, style_folders
+from app.application.knowledge.montage import prompt_documents, style_folders
 from app.container import agent_files, knowledge_service
 from app.infrastructure.starter_prompts import montage_workflow
 
@@ -66,10 +66,7 @@ def create_mcp() -> FastMCP:
             raise ValueError("Выберите шаблон монтажа из текущего проекта.")
         prompts = "\n\n".join(
             service.document_content(scope.project_id, scope.owner_id, n.id)[2]
-            for n in nodes
-            if n.parent_id == template_folder
-            and n.kind == "document"
-            and n.folder_role != WORKS_ROLE
+            for n in prompt_documents(nodes, template_folder)
         )
 
         catalog = service.editing_reference(

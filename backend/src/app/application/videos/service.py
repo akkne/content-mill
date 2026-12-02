@@ -7,9 +7,9 @@ from uuid import UUID, uuid4
 from app.application.agents.ports import AgentScope
 from app.application.expenses.scope import expense_scope
 from app.application.knowledge.montage import (
-    WORKS_ROLE,
     install_materials,
     install_template,
+    prompt_documents,
     style_folders,
 )
 from app.application.knowledge.music import pin_music
@@ -105,13 +105,7 @@ def pin_montage(settings, nodes, library, repo, store):
     folder = next((n for n in folders if str(n.id) == str(selected)), None)
     if not folder:
         raise InvalidVideo("Выберите шаблон монтажа из текущего проекта.")
-    documents = {
-        n.id
-        for n in nodes
-        if n.parent_id == folder.id
-        and n.kind == "document"
-        and n.folder_role != WORKS_ROLE
-    }
+    documents = {n.id for n in prompt_documents(nodes, folder.id)}
     latest = {}
     for version in library:
         if version.node_id in documents and (

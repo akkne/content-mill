@@ -57,7 +57,14 @@ def prepare_photo(work, video):
         document = nodes.get(UUID(source["node_id"]))
         stage = nodes.get(document.parent_id) if document else None
         root = nodes.get(stage.parent_id) if stage else None
-        if stage and (stage.folder_role or "").startswith("style:"):
+        if stage and (
+            (stage.folder_role or "").startswith("style:")
+            or (
+                stage.name == "Промпты"
+                and root
+                and (root.folder_role or "").startswith("style:")
+            )
+        ):
             prompt = source
             break
         if (

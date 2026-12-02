@@ -31,6 +31,93 @@ def style_folders(nodes):
     ]
 
 
+def prompt_folder(nodes, style_id):
+    return next(
+        (
+            n
+            for n in nodes
+            if n.parent_id == style_id
+            and n.kind == "folder"
+            and (n.folder_role == "montage_prompts" or n.name.casefold() == "промпты")
+        ),
+        None,
+    )
+
+
+def prompt_documents(nodes, style_id):
+    parents = {style_id}
+    if folder := prompt_folder(nodes, style_id):
+        parents.add(folder.id)
+    return [
+        n
+        for n in nodes
+        if n.parent_id in parents
+        and n.kind == "document"
+        and n.folder_role != WORKS_ROLE
+    ]
+
+
+def loose_style_files(nodes, style_id):
+    return [
+        n
+        for n in nodes
+        if n.parent_id == style_id
+        and n.kind != "folder"
+        and n.folder_role != WORKS_ROLE
+        and not (n.kind == "video" and n.name == "Пример.mp4")
+    ]
+
+
+def organize_style(style, nodes, template, repo):
+    project = style.project_id
+    prompts = prompt_folder(nodes, style.id) or repo.create(
+        project,
+        style.id,
+        "folder",
+        "Промпты",
+        "montage_prompts",
+        english_name="Prompts",
+    )
+    loose = loose_style_files(nodes, style.id)
+    samples = (
+        {e.name: sha256(e.content).hexdigest() for e in template.sample_entries()}
+        if any(n.kind == "video" for n in loose)
+        else {}
+    )
+    materials = next(
+        (
+            n
+            for n in nodes
+            if n.parent_id == style.id
+            and n.kind == "folder"
+            and n.name.casefold() == "материалы"
+        ),
+        None,
+    )
+    for node in loose:
+        if node.kind == "video" and node.name in samples:
+            versions = repo.versions(node.id)
+            if len(versions) == 1 and versions[0].sha256 == samples[node.name]:
+                if not repo.archive(project, [], node.id, node.revision):
+                    raise RevisionConflict
+                continue
+        target = prompts
+        if node.kind != "document":
+            if not materials:
+                materials = repo.create(
+                    project, style.id, "folder", "Материалы", english_name="Materials"
+                )
+            target = materials
+        if any(
+            n.parent_id == target.id and n.name.casefold() == node.name.casefold()
+            for n in nodes
+        ):
+            raise NodeConflict
+        if not repo.change(project, node.id, node.revision, parent_id=target.id):
+            raise RevisionConflict
+    return prompts
+
+
 def install_materials(folder, nodes, template, repo, store, cleanup):
     install_subtitles(folder, nodes, template.font_entries, repo, store, cleanup)
     install_library(folder, nodes, repo, store, cleanup, template.reference_entries)
@@ -45,6 +132,7 @@ def install_template(project, template, repo, store, cleanup):
     role = "style:" + template.slug
     existing = next((n for n in style_folders(nodes) if n.folder_role == role), None)
     if existing:
+        organize_style(existing, nodes, template, repo)
         install_materials(existing, nodes, template, repo, store, cleanup)
         return existing
     children = {(n.parent_id, n.name.casefold()): n for n in nodes}
@@ -66,6 +154,7 @@ def install_template(project, template, repo, store, cleanup):
         role,
         english_name=english,
     )
+    prompts = organize_style(folder, nodes, template, repo)
     legacy = children.get((None, "промпты"))
     moved = set()
     old_stages = {}
@@ -77,7 +166,7 @@ def install_template(project, template, repo, store, cleanup):
         )
         old = children.get((stage.id, entry.name.casefold())) if stage else None
         if old and old.kind == "document":
-            if not repo.change(project, old.id, old.revision, parent_id=folder.id):
+            if not repo.change(project, old.id, old.revision, parent_id=prompts.id):
                 raise RevisionConflict
             moved.add(old.id)
             old_stages[stage.id] = stage
@@ -85,7 +174,7 @@ def install_template(project, template, repo, store, cleanup):
             original = template.original(entry)
             node = create_entry(
                 project,
-                folder.id,
+                prompts.id,
                 replace(entry, content=original or entry.content),
                 repo,
                 store,
@@ -107,8 +196,6 @@ def install_template(project, template, repo, store, cleanup):
         "video/mp4",
     )
     create_entry(project, folder.id, preview, repo, store, cleanup)
-    for sample in template.sample_entries():
-        create_entry(project, folder.id, sample, repo, store, cleanup)
     repo.create(project, folder.id, "folder", "Готовые работы", OUTPUT_ROLE)
     create_entry(project, folder.id, WORKS, repo, store, cleanup, WORKS_ROLE)
     install_materials(folder, nodes, template, repo, store, cleanup)

@@ -170,8 +170,15 @@ def library_snapshot(repo, store, nodes, style, *, include_animation_code=True):
             if node.folder_role in {
                 "montage_outputs",
                 "montage_works",
+                "montage_prompts",
                 "subtitle_library",
             }:
+                continue
+            if (
+                node.parent_id == style.id
+                and node.kind == "folder"
+                and node.name.casefold() == "промпты"
+            ):
                 continue
             name = path + node.name
             if node.kind == "folder":
