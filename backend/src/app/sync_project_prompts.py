@@ -13,6 +13,7 @@ from app.application.knowledge.seed_documents import append_version, create_entr
 from app.application.knowledge.style_library import SECTIONS, section
 from app.application.knowledge.subtitles import library_folder
 from app.container import knowledge_service
+from app.editing_catalog import validate_content
 from app.infrastructure.database.models import ProjectModel
 from app.infrastructure.database.session import session_factory
 from app.infrastructure.starter_prompts.templates import load_catalog
@@ -60,7 +61,7 @@ def sync(project, owner, service, entries, history, apply):
     return pending
 
 
-def sync_style_files(project, owner, service, style, template, apply):
+def sync_style_files(project, owner, service, style, template, apply, overrides):
     catalog = template.catalog
     paths = {("Пример.mp4",): template.style["preview"]}
     for path in template.material_paths():
@@ -100,15 +101,15 @@ def sync_style_files(project, owner, service, style, template, apply):
             versions = repo.versions(node.id)
             if versions:
                 current = versions[0]
-                if (
-                    sha256(service.store.get(current.storage_key)).hexdigest()
-                    != current.sha256
-                ):
+                body = service.store.get(current.storage_key)
+                if sha256(body).hexdigest() != current.sha256:
                     raise ValueError(f"Не совпала контрольная сумма: {display}")
                 if current.sha256 == catalog.files[path]:
                     continue
                 if current.sha256 not in catalog.definition["history"].get(path, []):
-                    raise ValueError(f"Файл изменён редактором: {display}")
+                    validate_content(display, body)
+                    overrides.add(display)
+                    continue
             pending.append(display)
             if apply:
                 append_version(
@@ -142,6 +143,7 @@ def main():
     entries = list(catalog.starter_prompts())
     by_id = {n.id: n for n in nodes}
     missing_libraries = []
+    overrides = set()
     for slug in catalog.definition["styles"]:
         template = catalog.template(slug)
         folder = next(
@@ -183,13 +185,17 @@ def main():
             )
             parts.append(prompts.name if prompts else "Промпты")
             missing_libraries.extend(
-                sync_style_files(args.project, owner, service, folder, template, False)
+                sync_style_files(
+                    args.project, owner, service, folder, template, False, overrides
+                )
             )
             if args.apply:
                 service.add_montage(args.project, owner, template)
-                sync_style_files(args.project, owner, service, folder, template, True)
+                sync_style_files(
+                    args.project, owner, service, folder, template, True, overrides
+                )
                 if sync_style_files(
-                    args.project, owner, service, folder, template, False
+                    args.project, owner, service, folder, template, False, overrides
                 ):
                     raise RuntimeError("Остались отличия в материалах стиля")
             entries.extend(
@@ -205,6 +211,7 @@ def main():
         json.dumps(
             {
                 "project": str(args.project),
+                "project_variants": sorted(overrides),
                 "changed" if args.apply else "pending": pending,
             },
             ensure_ascii=False,

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from app.domain.motion import DEFAULT_STYLE
-from app.domain.subtitles import PRESETS, REFERENCE_ITALIC
+from app.domain.subtitles import FONT_FILES, REFERENCE_ITALIC
 from app.infrastructure.starter_prompts.templates import BLOBS, INDEX
 from app.infrastructure.storage.s3_documents import S3DocumentStore
 from PIL import Image
@@ -84,11 +84,22 @@ def sample_package():
     reference = (
         Path(__file__).parents[1] / "src/app/infrastructure/video/reference_fonts"
     )
-    for name in {p["font"] for p in PRESETS.values()} | {REFERENCE_ITALIC}:
+    for name in set(FONT_FILES.values()) | {REFERENCE_ITALIC}:
         files["fonts/" + name] = (
             reference
             / (name if (reference / name).is_file() else "DejaVuSans-Bold.ttf")
         ).read_bytes()
+    files["fonts/presets.json"] = json.dumps(
+        [
+            {
+                "slug": slug,
+                "font": filename,
+                "family": slug.title(),
+                "accent": f"#{i:06X}",
+            }
+            for i, (slug, filename) in enumerate(FONT_FILES.items())
+        ]
+    ).encode()
     files["fonts/licenses.txt"] = b"Test font"
     buf = BytesIO()
     Image.new("RGBA", (12, 160), (90, 110, 110, 255)).save(buf, "PNG")

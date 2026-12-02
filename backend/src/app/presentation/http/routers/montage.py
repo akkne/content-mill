@@ -1,3 +1,4 @@
+import json
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -11,7 +12,7 @@ from pydantic import BaseModel, Field
 from app.application.knowledge.montage import style_folders
 from app.domain.knowledge import DocumentStorageError, NodeConflict
 from app.domain.project import RevisionConflict
-from app.domain.subtitles import PRESETS, SubtitleStyle
+from app.domain.subtitles import SubtitleStyle
 from app.infrastructure.starter_prompts.templates import load_catalog
 from app.infrastructure.video.subtitle_layer import (
     caption_y,
@@ -105,7 +106,7 @@ def subtitle_catalog(user: CurrentUser):
             "family": p["family"],
             **SubtitleStyle(preset=p["slug"], accent=p["accent"]).model_dump(),
         }
-        for p in PRESETS.values()
+        for p in json.loads(load_catalog().read("fonts/presets.json"))
     ]
 
 

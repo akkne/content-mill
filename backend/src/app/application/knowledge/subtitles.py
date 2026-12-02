@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from app.application.knowledge.seed_documents import append_version, create_entry
 from app.domain.knowledge import ExampleEntry, InvalidNodeOperation, NodeConflict
 from app.domain.project import RevisionConflict
-from app.domain.subtitles import PRESETS, REFERENCE_ITALIC, SubtitleStyle
+from app.domain.subtitles import FONT_FILES, REFERENCE_ITALIC, SubtitleStyle
 
 ROLE = "subtitle_library"
 CONFIG = "style.json"
@@ -30,7 +30,7 @@ def config_entry(style):
 
 def sync_fonts(repo, store, nodes, folder, style, font_entries, cleanup):
     required = {*style.font_names(), "licenses.txt"}
-    packaged_fonts = {p["font"] for p in PRESETS.values()} | {REFERENCE_ITALIC}
+    packaged_fonts = set(FONT_FILES.values()) | {REFERENCE_ITALIC}
     present = set()
     for node in nodes:
         if node.parent_id != folder.id or node.kind != "file":
