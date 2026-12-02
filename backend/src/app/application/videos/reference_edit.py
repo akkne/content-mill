@@ -253,7 +253,19 @@ class ReferenceEdit:
                 else {}
             ),
             "product_photo_id": self.settings.get("product_photo_id"),
-            "editorial_context": EDITORIAL_CONTEXT,
+            "editorial_context": (
+                {
+                    "default_screen_time_percent": {
+                        "presenter": 25,
+                        "photo": 12.5,
+                        "chart": 25,
+                        "insert": 37.5,
+                    },
+                    "editorial_rule": "Keep the presenter and photo budgets fixed. Divide animation time between chart and insert according to the narration.",
+                }
+                if focus
+                else EDITORIAL_CONTEXT
+            ),
             "duration_frames": (samples * 30 + rate - 1) // rate,
             "word_columns": ["id", "text", "start_frame", "end_frame"],
             "words": [
@@ -326,14 +338,15 @@ start_frame + offset_frames is the boundary; the next cut (or duration_frames) e
 Use only fields needed by the selected visual and omit optional defaults.
 If given previous_plan and correction, repair that plan while preserving valid decisions.
 Use the editing_catalog for cuts and photographic effects. For a custom cut between cutaways use
-transition.kind=custom with corresponding start/end mask vertices. At the default 25% graphic budget aim for
-three distinct illustrated beats per 30 seconds; scale with graphic time. Allow a lead-in to result_word
+transition.kind=custom with corresponding start/end mask vertices. Allow a lead-in to result_word
 and hold the resolved pose, at least six frames each. Apply the selected subtitle style;
 switch white lettering to black over white. """
         )
         if focus:
             instruction += """ Build the same presenter-led reel as Michelin: preserve the approved
-character, four face windows, photographic evidence, and project photo search. The four face windows target 25% of duration_frames. Set photo=50, split the remaining 25 between chart and insert. Count a photographed artwork as photo. First plan the cuts and source photos, then direct movement inside these windows.
+character, four face windows, photographic evidence, and project photo search. The four face windows target 25% of duration_frames. Set photo=12.5 and divide 62.5 between chart and insert in half-point increments.
+Use short, distinct shots: typically 0.5–0.8 s per photo and 1.5–2 s per animated action.
+Choose the number of cuts from the time budget and spoken cues, preserving readable holds. Count a photographed artwork as photo. First plan the cuts and source photos, then direct movement inside these windows.
 Choose detail_style from project directions, using caption_face=project for Michelin typography. Use intent on stills and give exact additional image
 IDs in references for a second state or registered foreground and clean plate. The photo editor
 sets motion geometry after opening the originals. For diagrams supplied as artwork set artwork=true.
@@ -346,6 +359,8 @@ Omit sliding cards, decorative badges and film burns. Place photos and archival 
 for a readable detail with 60–120 frames before the cue, followed by a steady hold.
 Finish before or on its result word. Keep a straight cut when it reads better.
 Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""
+        else:
+            instruction += " At the default 25% graphic budget aim for three distinct illustrated beats per 30 seconds; scale with graphic time."
         for attempt in range(3):
             choice = None
             try:

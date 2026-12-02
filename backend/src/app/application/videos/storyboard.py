@@ -79,7 +79,9 @@ class StoryboardDecisions(Decisions):
 
 class FocusScreenTime(ScreenTime):
     presenter: Literal[25]
-    photo: Literal[50]
+    photo: float = Field(ge=12.5, le=12.5)
+    chart: float = Field(ge=0, le=62.5, multiple_of=0.5)
+    insert: float = Field(ge=0, le=62.5, multiple_of=0.5)
 
 
 class FocusDecisions(StoryboardDecisions):

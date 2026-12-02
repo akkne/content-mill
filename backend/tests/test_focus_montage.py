@@ -11,14 +11,17 @@ from PIL import Image, ImageDraw
 from pydantic import TypeAdapter
 
 
-def test_focus_preserves_every_michelin_document_in_full():
+def test_focus_preserves_michelin_catalog_and_shared_instructions():
     base = TEMPLATES["michelin"].documents()
     focus = TEMPLATES["focus"].documents()
     assert [(doc.name, doc.parent) for doc in focus] == [
         (doc.name, doc.parent) for doc in base
     ]
     for doc, original in zip(focus, base, strict=True):
-        assert doc.content.startswith(original.content)
+        if doc.id == "focus-scenes.md":
+            assert b"12,5%" in doc.content and b"62,5%" in doc.content
+        else:
+            assert doc.content.startswith(original.content)
 
 
 def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold():
@@ -45,7 +48,7 @@ def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold(
         ]
     ]
     params = {
-        "target_percent": {"presenter": 25, "photo": 50, "chart": 10, "insert": 15},
+        "target_percent": {"presenter": 25, "photo": 12.5, "chart": 25, "insert": 37.5},
         "mix_reason": "Хронометраж Мишлен",
         "detail_style": {},
         "scenes": scenes,
