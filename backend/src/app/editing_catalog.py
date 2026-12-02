@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
+from app.application.videos.storyboard import FocusScreenTime, ScreenTime
 from app.domain.video import EDITING_STYLES
 from app.editing_resources import RUNTIME_KEYS
 from app.infrastructure.starter_prompts.templates import BLOBS, INDEX, EditingCatalog
@@ -73,6 +74,36 @@ def validate_content(name, data):
                     validate_content(f"{name}/{item.filename}", archive.read(item))
 
 
+def installed_files(definition, style):
+    files = {
+        "Промпты/" + row["name"]: (row["path"], row["id"])
+        for row in [*definition.get("shared_documents", ()), *style["documents"]]
+    }
+    for path in [*definition.get("shared_materials", ()), *style["materials"]]:
+        files["Схемы и материалы/" + path.removeprefix("materials/")] = (path, path)
+    return files
+
+
+def record_install_history(definition, prior):
+    old = prior["catalog"]
+    history = definition["history"]
+    for slug, style in definition["styles"].items():
+        if slug not in old["styles"]:
+            continue
+        active = installed_files(definition, style)
+        retired = dict(old["styles"][slug].get("retired", {}))
+        for name, (path, key) in installed_files(old, old["styles"][slug]).items():
+            digests = {prior["files"][path], *history.get(key, ())}
+            if name in active:
+                new_key = active[name][1]
+                history[new_key] = sorted(digests | set(history.get(new_key, ())))
+            else:
+                retired[name] = sorted(digests | set(retired.get(name, ())))
+        style["retired"] = {
+            name: v for name, v in retired.items() if name not in active
+        }
+
+
 def publish(store, folder, previous):
     metadata = (folder / "catalog.json").read_bytes()
     validate_content("catalog.json", metadata)
@@ -104,14 +135,37 @@ def publish(store, folder, previous):
         or set(EDITING_STYLES) - instructions["style.directions"].keys()
     ):
         raise ValueError("Неполный комплект инструкций автоматического монтажа")
-    documents = list(definition["general"])
+    shared = definition["shared_documents"]
+    common_materials = definition["shared_materials"]
+    if not shared or any(not p.startswith("materials/") for p in common_materials):
+        raise ValueError("Проверьте общие этапы и пути схем")
+    required.extend(common_materials)
+    documents = [*definition["general"], *shared]
+    if len(definition["workflow"]) != len(documents) or set(definition["workflow"]) != {
+        d["path"] for d in documents
+    }:
+        raise ValueError("В общий процесс должны входить все общие этапы и только они")
     for slug, style in definition["styles"].items():
         if slug != style["slug"] or not style["documents"]:
             raise ValueError(f"Неполное описание стиля {slug}")
+        rows = [*shared, *style["documents"]]
+        if len({r["name"].casefold() for r in rows}) != len(rows):
+            raise ValueError(f"Повтор имени промпта в {slug}")
+        if any(not r["path"].startswith(f"styles/{slug}/") for r in style["documents"]):
+            raise ValueError(f"У стиля {slug} должны быть собственные инструкции")
+        planner = style["planner"]
+        schemas = {"storyboard": ScreenTime, "detail": FocusScreenTime}
+        schemas[planner["schema"]].model_validate(
+            planner["context"]["default_screen_time_percent"]
+        )
         required.extend(
             [style["preview"], *style["originals"].values(), *style["materials"]]
         )
-        if any(not p.startswith("materials/") for p in style["materials"]):
+        if any(
+            not p.startswith("materials/")
+            or not (p.endswith(".schema.json") or p == "materials/editing-runtime.zip")
+            for p in [*common_materials, *style["materials"]]
+        ):
             raise ValueError(f"Неверный путь материала в {slug}")
         required.extend(row[2] for row in style["samples"])
         documents.extend(style["documents"])
@@ -138,6 +192,7 @@ def publish(store, folder, previous):
             digest = prior["files"][row["path"]]
             if digest not in known:
                 known.append(digest)
+        record_install_history(definition, prior)
     index = json.dumps(
         {"catalog": definition, "files": files}, ensure_ascii=False, sort_keys=True
     ).encode()

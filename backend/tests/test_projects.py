@@ -813,7 +813,7 @@ def test_starter_folders_and_reusable_voice(login, video_model):
         prompts = {
             n["name"]: n for n in tree if n["parent_id"] == packed["Промпты"]["id"]
         }
-        assert {"Монтажный лист.md", "Хронометраж примера.md"} <= prompts.keys()
+        assert {"Монтажный лист.md", "Правила стиля.md"} <= prompts.keys()
         assert not {"Подготовка речи.md", "Сценарий и реплики.md"} & prompts.keys()
         prompt = prompts["Монтажный лист.md"]
         moved = client.post(
@@ -1417,6 +1417,19 @@ def test_project_mcp_tools_and_scope(login, monkeypatch):
             ][0]
             assert block["type"] == "image" and block["mimeType"] == "image/jpeg"
             assert max(Image.open(BytesIO(b64decode(block["data"]))).size) <= 768
+        installed = client.post(f"{project}/montage/focus", headers=owner)
+        installed.raise_for_status()
+        styled = call(
+            token, "get_montage_workflow", template_folder=installed.json()["id"]
+        )
+        styled_text = styled["content"][0]["text"]
+        assert not styled.get("isError") and "visual.reuse_scene" in styled_text
+        assert (
+            load_catalog().starter_prompts()[0].content.decode().strip() in styled_text
+        )
+        assert (
+            "Пример.mp4" not in styled_text and "motion_samples.mp4" not in styled_text
+        )
         replacement = issue(project)
         assert rpc(token, "tools/list", {}).status_code == 401
         assert client.delete(endpoint, headers=admin).status_code == 204
@@ -2868,7 +2881,7 @@ def test_focus_catalog_and_separate_project_copies(login):
                 if n["parent_id"] == children["Промпты"]["id"]
             }
             prompt = client.get(
-                f"{base}/nodes/{docs['Персонажи и сцены.md']['id']}/content"
+                f"{base}/nodes/{docs['Правила стиля.md']['id']}/content"
             ).json()
             assert ("visual.reuse_scene" in prompt["content"]) == (slug == "focus")
             assert {n["name"] for n in children.values() if n["kind"] != "folder"} == {

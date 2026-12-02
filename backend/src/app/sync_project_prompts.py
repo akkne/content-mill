@@ -13,6 +13,7 @@ from app.application.knowledge.seed_documents import append_version, create_entr
 from app.application.knowledge.style_library import SECTIONS, section
 from app.application.knowledge.subtitles import library_folder
 from app.container import knowledge_service
+from app.domain.project import RevisionConflict
 from app.editing_catalog import validate_content
 from app.infrastructure.database.models import ProjectModel
 from app.infrastructure.database.session import session_factory
@@ -80,6 +81,51 @@ def sync_style_files(project, owner, service, style, template, apply, overrides)
         repo = work.repository
         service._owned(work, project, owner)
         nodes = {(n.parent_id, n.name): n for n in repo.list(project)}
+        # Retire only former stock paths with a known published checksum.
+        # A project may have kept a different file under the same name.
+        empty_candidates = {}
+        for relative, digests in template.style.get("retired", {}).items():
+            parent = style
+            for part in relative.split("/"):
+                node = nodes.get((parent.id, part))
+                if not node:
+                    break
+                if parent.folder_role is None and parent.kind == "folder":
+                    empty_candidates[parent.id] = parent
+                parent = node
+            else:
+                versions = repo.versions(node.id)
+                display = f"{style.name}/{relative}"
+                pending.append(display)
+                if not versions or versions[0].sha256 not in digests:
+                    # Keep editor-owned versions visible outside the active inputs.
+                    overrides.add(display)
+                    if apply:
+                        archive = style
+                        for part in ["Архив шаблона", *relative.split("/")[:-1]]:
+                            key = (archive.id, part)
+                            if key not in nodes:
+                                nodes[key] = repo.create(
+                                    project, archive.id, "folder", part
+                                )
+                            archive = nodes[key]
+                            if archive.kind != "folder":
+                                raise ValueError(f"Путь архива занят: {part}")
+                        if (archive.id, node.name) in nodes:
+                            raise ValueError(f"В архиве уже есть файл: {display}")
+                        if not repo.change(
+                            project, node.id, node.revision, parent_id=archive.id
+                        ):
+                            raise RevisionConflict
+                elif apply and not repo.archive(project, [], node.id, node.revision):
+                    raise RevisionConflict
+        if apply and empty_candidates:
+            remaining = repo.list(project)
+            for folder in reversed(list(empty_candidates.values())):
+                if not any(n.parent_id == folder.id for n in remaining):
+                    if not repo.archive(project, [], folder.id, folder.revision):
+                        raise RevisionConflict
+                    remaining = [n for n in remaining if n.id != folder.id]
         for parts, path in paths.items():
             parent = style
             for name in parts[:-1]:

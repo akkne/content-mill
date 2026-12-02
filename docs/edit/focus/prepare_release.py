@@ -1,0 +1,272 @@
+"""Rebuild the Michelin edit decisions and ink artwork in an unpacked release folder."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
+
+from app.application.videos.reference_plan import ReferencePlan
+from app.infrastructure.editing.transitions.focus.year_counter import write_calendar
+from app.infrastructure.video.reference_graphics import font
+
+SIZE = (720, 1280)
+INK = "#763126"
+PAPER = "#efe8d8"
+
+
+def save_json(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+
+
+def box(left, top, right, bottom):
+    return dict(left=left, top=top, right=right, bottom=bottom)
+
+
+WHOLE = box(0, 0, 1, 1)
+
+
+def area(rect, size):
+    return box(*(value / size[i % 2] for i, value in enumerate(rect)))
+
+
+def prepare(folder):
+    assets = json.loads((folder / "assets.json").read_text())
+    plan = json.loads((folder / "edit-plan.json").read_text())
+    board = json.loads((folder / "storyboard.json").read_text())
+    scenes = plan["scenes"]
+    assert [(s["start_frame"], s["end_frame"]) for s in scenes] == list(
+        zip(
+            (0, 39, 143, 226, 250, 328, 354, 405, 451, 500, 572, 619),
+            (39, 143, 226, 250, 328, 354, 405, 451, 500, 572, 619, 757),
+            strict=True,
+        )
+    )
+
+    def read(key):
+        with Image.open(folder / assets["images"][key]) as source:
+            return source.convert("RGB")
+
+    def record(key, pic):
+        name = f"images/{key}.png"
+        pic.save(folder / name)
+        assets["images"][key] = name
+        return key
+
+    def shot(n, key, motion, direction, word, start, refs=()):
+        scene = scenes[n - 1]
+        scene.update(
+            direction=direction,
+            result_word=word,
+            result_frame=plan["words"][word]["start_ms"] * 30 // 1000,
+        )
+        scene["visual"].update(
+            asset=key,
+            motion=motion,
+            intent=motion["kind"],
+            motion_start=start,
+            references=list(refs),
+            sha256=hashlib.sha256(
+                (folder / assets["images"][key]).read_bytes()
+            ).hexdigest(),
+        )
+
+    cover, page = (read(k) for k in ("guide-1900", "page-106"))
+    for number in (2, 3, 5, 7, 8, 10):
+        scenes[number - 1]["visual"]["photo_window"] = True
+    scenes[10]["visual"]["photo_window"] = False
+    plan["template_version"] = 4
+    plan["detail_style"].update(layout="portrait", line_width=8)
+    shot(
+        2,
+        "guide-1900",
+        dict(
+            kind="zoom",
+            pace="slow",
+            start_crop=area((0, 90, 760, 695), cover.size),
+            end_crop=area((134, 238, 625, 629), cover.size),
+            region=box(0.28, 0.318, 0.72, 0.53),
+        ),
+        "От верхней дуги GUIDE MICHELIN медленно войти в надпись на обложке. На «книжку» остановиться и дать прочитать строки.",
+        10,
+        0,
+    )
+    scenes[1]["visual"]["brief"]["cue"] = "маленькую красную книжку."
+    scenes[2]["visual"].update(
+        framing="detail", transition=dict(kind="wipe", version=3, frames=10)
+    )
+    scenes[2]["direction"] = (
+        "Фонарь проходит у объектива. За его кромкой сразу движется хроника парижской улицы."
+    )
+    shot(
+        5,
+        "page-106",
+        dict(
+            kind="zoom",
+            pace="fast",
+            start_crop=area((0, 0, 952, 758), page.size),
+            end_crop=area((43, 210, 546, 610), page.size),
+            region=area((131, 345, 304, 378), page.size),
+        ),
+        "Удержать страницу. За восемь кадров войти в Chambly (Oise) и остановиться на слове «адреса».",
+        22,
+        43,
+    )
+    points = [
+        (453, 435),
+        (457, 472),
+        (461, 510),
+        (472, 519),
+        (491, 521),
+        (509, 517),
+        (528, 503),
+        (548, 484),
+        (562, 466),
+        (578, 464),
+        (600, 467),
+    ]
+    shot(
+        7,
+        "angouleme",
+        dict(
+            kind="trace",
+            crop=area((126, 128, 876, 725), (952, 758)),
+            ink=INK,
+            points=[[x / 952, y / 758] for x, y in points],
+            reverse=False,
+            line="solid",
+            illustrative=True,
+        ),
+        "Провести тонкую линию по видимой дороге на карте Ангулема. Конец на «ездить». Это пример движения по карте.",
+        29,
+        3,
+    )
+
+    shot(
+        8,
+        "tyre-section",
+        dict(
+            kind="highlight",
+            crop=WHOLE,
+            region=box(0.22, 0.01, 0.81, 0.44),
+            mode="dim",
+        ),
+        "На пике свайпа сменить карту на разрез шины. Слово «шины» выделяет верхнюю дугу мягким переводом фокуса.",
+        33,
+        9,
+    )
+    scenes[7]["visual"]["transition"] = dict(kind="swipe", version=3, frames=9)
+
+    # Keep the 1926 editorial notation separate from the photographic evidence of 1900.
+    card = Image.new("RGB", SIZE, PAPER)
+    extract = ImageOps.fit(page, (720, 540), centering=(0.5, 0.57))
+    card.paste(extract)
+    dr = ImageDraw.Draw(card)
+    dr.text((59, 597), "РЕСТОРАННЫЙ ГИД", font=font(27), fill=INK)
+    dr.text((55, 656), "1926", font=font(122), fill=INK)
+    before = record("year-before", card)
+    old = read("star-key-after").crop((683, 357, 874, 536))
+    mark = np.asarray(old).astype(float)
+    alpha = Image.fromarray(
+        np.uint8(np.clip((mark[:, :, 0] - mark[:, :, 1] - 20) * 3.3, 0, 255))
+    )
+    alpha = alpha.crop(alpha.getbbox()).resize((122, 122), Image.Resampling.LANCZOS)
+    card.paste(INK, (524, 676, 646, 798), alpha)
+    after = record("year-after", card)
+    shot(
+        10,
+        before,
+        dict(
+            kind="compare",
+            crop=area((0, 300, 720, 873), SIZE),
+            region=box(0.72, 0.52, 0.91, 0.63),
+            second_asset=after,
+            anchor=[0.5, 0.5],
+            second_anchor=[0.5, 0.5],
+            second_scale=1,
+            transition="wipe",
+        ),
+        "Страница и год стоят на месте. За семь кадров проявить редакционный знак издания 1926 года; он полностью виден на слове «звезда».",
+        44,
+        35,
+        [after],
+    )
+    scenes[9]["visual"]["brief"]["subject"] = (
+        "Архивная строка и отдельное редакционное обозначение года первой звезды"
+    )
+
+    # Isolate the red cover against the photographed dark background, preserving its edges.
+    colors = np.asarray(cover).astype(float)
+    matte = Image.fromarray(
+        np.uint8(np.clip((colors[:, :, 0] - colors[:, :, 1] - 6) * 7, 0, 255))
+    )
+    # Printed dark letters belong to the book too. Fill between its left and right edge.
+    mask = np.array(matte)
+    for row in mask:
+        indices = np.flatnonzero(row > 110)
+        if len(indices) > 1:
+            row[indices[0] : indices[-1]] = 255
+    cover_rgba = cover.convert("RGBA")
+    cover_rgba.putalpha(Image.fromarray(mask).filter(ImageFilter.GaussianBlur(0.7)))
+    bg = ImageOps.fit(page, SIZE).filter(ImageFilter.GaussianBlur(3))
+    bg = Image.blend(Image.new("RGB", SIZE, PAPER), bg, 0.20).convert("RGBA")
+    book = Image.new("RGBA", SIZE)
+    cover_rgba.thumbnail((505, 730), Image.Resampling.LANCZOS)
+    book.alpha_composite(cover_rgba, ((720 - cover_rgba.width) // 2, 170))
+    shadow = Image.new("RGBA", SIZE, (42, 22, 10))
+    shadow.putalpha(
+        book.getchannel("A")
+        .filter(ImageFilter.GaussianBlur(13))
+        .point(lambda a: a * 0.26)
+    )
+    fg = Image.new("RGBA", SIZE)
+    fg.alpha_composite(shadow, (6, 10))
+    fg.alpha_composite(book)
+    photo = record("book-on-page", Image.alpha_composite(bg, fg))
+    near = record("book-foreground", fg)
+    far = record("book-paper", bg)
+    shot(
+        11,
+        photo,
+        dict(
+            kind="parallax",
+            foreground=near,
+            background=far,
+            direction="right",
+            margin=0.055,
+        ),
+        "Вернуть обложку целиком. Слабый боковой параллакс отделяет её от архивной бумаги и останавливается на фамилии «Мишлен».",
+        47,
+        0,
+        [near, far],
+    )
+    scenes[10]["visual"].pop("reuse_scene", None)
+    scenes[10]["visual"].update(transition=dict(kind="dissolve", version=3, frames=5))
+    scenes[10].pop("return_reveal", None)
+    credits = folder / "photo-credits.txt"
+    attribution = "Маска фонаря — кадр 04:29 фильма Tears of Steel, © Blender Foundation (2012), кадрирование и альфа-маска Content Mill. https://mango.blender.org/about/ · https://creativecommons.org/licenses/by/3.0/"
+    if attribution not in credits.read_text():
+        credits.write_text(credits.read_text().rstrip() + "\n\n" + attribution + "\n")
+    scenes[8]["direction"] = (
+        "Прямой стык на крупные цифры на архивной бумаге. Барабаны прокручивают 1900–1926, на слове «шестом» останавливаются на 1926 и держат значение до конца окна."
+    )
+    write_calendar(folder / "calendar-years.mov", page)
+    ReferencePlan.model_validate(plan)
+    board["detail_style"] = plan["detail_style"]
+    for s, task in zip(scenes, board["scenes"], strict=True):
+        task.update(s)
+        task["result_cue"] = plan["words"][s["result_word"]]["text"]
+        for field in ("return_reveal",):
+            if field not in s:
+                task.pop(field, None)
+    save_json(folder / "edit-plan.json", plan)
+    save_json(folder / "storyboard.json", board)
+    save_json(folder / "assets.json", assets)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    prepare(parser.parse_args().folder)

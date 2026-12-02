@@ -1,0 +1,1220 @@
+{
+  "$defs": {
+    "Age": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "age",
+          "title": "Kind",
+          "type": "string"
+        },
+        "first": {
+          "title": "First",
+          "type": "integer"
+        },
+        "last": {
+          "title": "Last",
+          "type": "integer"
+        },
+        "units": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            }
+          ],
+          "title": "Units",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "first",
+        "last",
+        "units"
+      ],
+      "title": "Age",
+      "type": "object"
+    },
+    "Box": {
+      "additionalProperties": false,
+      "description": "Edges in the EXIF-oriented original, from top left to bottom right.",
+      "properties": {
+        "left": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Left",
+          "type": "number"
+        },
+        "top": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Top",
+          "type": "number"
+        },
+        "right": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Right",
+          "type": "number"
+        },
+        "bottom": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Bottom",
+          "type": "number"
+        }
+      },
+      "title": "Box",
+      "type": "object"
+    },
+    "Calendar": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "calendar",
+          "title": "Kind",
+          "type": "string"
+        },
+        "header": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Header",
+          "type": "string"
+        },
+        "first": {
+          "maximum": 31,
+          "minimum": 1,
+          "title": "First",
+          "type": "integer"
+        },
+        "last": {
+          "maximum": 31,
+          "minimum": 1,
+          "title": "Last",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "header",
+        "first",
+        "last"
+      ],
+      "title": "Calendar",
+      "type": "object"
+    },
+    "CaptionPhrase": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "minimum": 0,
+          "title": "First",
+          "type": "integer"
+        },
+        "last": {
+          "minimum": 0,
+          "title": "Last",
+          "type": "integer"
+        },
+        "accent_word": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accent Word"
+        }
+      },
+      "required": [
+        "first",
+        "last"
+      ],
+      "title": "CaptionPhrase",
+      "type": "object"
+    },
+    "Card": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "photo",
+            "reveal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "asset": {
+          "default": "",
+          "title": "Asset",
+          "type": "string"
+        },
+        "media_type": {
+          "default": "image",
+          "enum": [
+            "image",
+            "video"
+          ],
+          "title": "Media Type",
+          "type": "string"
+        },
+        "brief": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhotoBrief"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhotoSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sha256": {
+          "default": "",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "enum": [
+                "zoom",
+                "highlight",
+                "trace",
+                "compare",
+                "parallax",
+                "still"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "compare": "#/$defs/Compare",
+                  "highlight": "#/$defs/Highlight",
+                  "parallax": "#/$defs/Parallax",
+                  "still": "#/$defs/Still",
+                  "trace": "#/$defs/Trace",
+                  "zoom": "#/$defs/Zoom"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Still"
+                },
+                {
+                  "$ref": "#/$defs/Zoom"
+                },
+                {
+                  "$ref": "#/$defs/Highlight"
+                },
+                {
+                  "$ref": "#/$defs/Trace"
+                },
+                {
+                  "$ref": "#/$defs/Compare"
+                },
+                {
+                  "$ref": "#/$defs/Parallax"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Motion"
+        },
+        "references": {
+          "items": {
+            "maxLength": 110,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "References",
+          "type": "array"
+        },
+        "reuse_scene": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reuse Scene"
+        },
+        "motion_start": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Motion Start",
+          "type": "integer"
+        },
+        "artwork": {
+          "default": false,
+          "title": "Artwork",
+          "type": "boolean"
+        },
+        "framing": {
+          "default": "whole",
+          "enum": [
+            "whole",
+            "detail"
+          ],
+          "title": "Framing",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Card",
+      "type": "object"
+    },
+    "Compare": {
+      "additionalProperties": false,
+      "properties": {
+        "crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "region": {
+          "$ref": "#/$defs/Box"
+        },
+        "kind": {
+          "const": "compare",
+          "title": "Kind",
+          "type": "string"
+        },
+        "second_asset": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Second Asset",
+          "type": "string"
+        },
+        "anchor": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Anchor",
+          "type": "array"
+        },
+        "second_anchor": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Second Anchor",
+          "type": "array"
+        },
+        "second_scale": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 0.25,
+          "title": "Second Scale",
+          "type": "number"
+        },
+        "transition": {
+          "enum": [
+            "cut",
+            "wipe"
+          ],
+          "title": "Transition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "kind",
+        "second_asset",
+        "anchor",
+        "second_anchor",
+        "transition"
+      ],
+      "title": "Compare",
+      "type": "object"
+    },
+    "DirectedScene": {
+      "additionalProperties": false,
+      "properties": {
+        "sequence": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sequence"
+        },
+        "return_reveal": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Return Reveal"
+        },
+        "start_word": {
+          "minimum": 0,
+          "title": "Start Word",
+          "type": "integer"
+        },
+        "offset_frames": {
+          "default": 0,
+          "maximum": 24,
+          "minimum": -24,
+          "title": "Offset Frames",
+          "type": "integer"
+        },
+        "result_word": {
+          "minimum": 0,
+          "title": "Result Word",
+          "type": "integer"
+        },
+        "visual": {
+          "discriminator": {
+            "mapping": {
+              "age": "#/$defs/Age",
+              "animation": "#/$defs/LibraryGraphic",
+              "calendar": "#/$defs/Calendar",
+              "face": "#/$defs/Face",
+              "money": "#/$defs/Money",
+              "paths": "#/$defs/Paths",
+              "photo": "#/$defs/Card",
+              "rate": "#/$defs/Rate",
+              "reveal": "#/$defs/Card",
+              "share": "#/$defs/Share",
+              "statement": "#/$defs/Statement"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/LibraryGraphic"
+            },
+            {
+              "$ref": "#/$defs/Face"
+            },
+            {
+              "$ref": "#/$defs/Card"
+            },
+            {
+              "$ref": "#/$defs/Statement"
+            },
+            {
+              "$ref": "#/$defs/Share"
+            },
+            {
+              "$ref": "#/$defs/Calendar"
+            },
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "$ref": "#/$defs/Age"
+            },
+            {
+              "$ref": "#/$defs/Paths"
+            },
+            {
+              "$ref": "#/$defs/Rate"
+            }
+          ],
+          "title": "Visual"
+        },
+        "source": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "direction": {
+          "maxLength": 900,
+          "minLength": 1,
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_word",
+        "result_word",
+        "visual",
+        "source",
+        "direction"
+      ],
+      "title": "DirectedScene",
+      "type": "object"
+    },
+    "DisplayNumber": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "minimum": 0,
+          "title": "First",
+          "type": "integer"
+        },
+        "last": {
+          "minimum": 0,
+          "title": "Last",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 35,
+          "minLength": 1,
+          "pattern": ".*\\d.*",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "first",
+        "last",
+        "text"
+      ],
+      "title": "DisplayNumber",
+      "type": "object"
+    },
+    "Face": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "face",
+          "title": "Kind",
+          "type": "string"
+        },
+        "caption_height": {
+          "default": 0.5,
+          "maximum": 0.75,
+          "minimum": 0.45,
+          "title": "Caption Height",
+          "type": "number"
+        },
+        "crop": {
+          "default": "medium",
+          "enum": [
+            "medium",
+            "close"
+          ],
+          "title": "Crop",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Face",
+      "type": "object"
+    },
+    "Highlight": {
+      "additionalProperties": false,
+      "properties": {
+        "crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "region": {
+          "$ref": "#/$defs/Box"
+        },
+        "kind": {
+          "const": "highlight",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "marker",
+            "outline",
+            "dim"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "kind",
+        "mode"
+      ],
+      "title": "Highlight",
+      "type": "object"
+    },
+    "LibraryGraphic": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "animation",
+          "title": "Kind",
+          "type": "string"
+        },
+        "template_id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Template Id",
+          "type": "string"
+        },
+        "params_json": {
+          "default": "{}",
+          "maxLength": 8000,
+          "title": "Params Json",
+          "type": "string"
+        },
+        "category": {
+          "default": "insert",
+          "enum": [
+            "chart",
+            "insert"
+          ],
+          "title": "Category",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "template_id"
+      ],
+      "title": "LibraryGraphic",
+      "type": "object"
+    },
+    "Money": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "money",
+          "title": "Kind",
+          "type": "string"
+        },
+        "first": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000000000,
+          "title": "First",
+          "type": "integer"
+        },
+        "last": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000000000,
+          "title": "Last",
+          "type": "integer"
+        },
+        "prefix": {
+          "maxLength": 10,
+          "title": "Prefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "first",
+        "last",
+        "prefix"
+      ],
+      "title": "Money",
+      "type": "object"
+    },
+    "Parallax": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "parallax",
+          "title": "Kind",
+          "type": "string"
+        },
+        "foreground": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Foreground",
+          "type": "string"
+        },
+        "background": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Background",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "margin": {
+          "exclusiveMinimum": 0,
+          "maximum": 0.2,
+          "title": "Margin",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "foreground",
+        "background",
+        "direction",
+        "margin"
+      ],
+      "title": "Parallax",
+      "type": "object"
+    },
+    "Paths": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "paths",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path1": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 200,
+          "minItems": 2,
+          "title": "Path1",
+          "type": "array"
+        },
+        "path2": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 200,
+          "minItems": 2,
+          "title": "Path2",
+          "type": "array"
+        },
+        "unit": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "period": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Period",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path1",
+        "path2",
+        "unit",
+        "period"
+      ],
+      "title": "Paths",
+      "type": "object"
+    },
+    "PhotoBrief": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Subject",
+          "type": "string"
+        },
+        "era": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Era"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place"
+        },
+        "cue": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Cue",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "image_type": {
+          "enum": [
+            "documentary",
+            "illustrative"
+          ],
+          "title": "Image Type",
+          "type": "string"
+        },
+        "query": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "cue",
+        "duration_seconds",
+        "image_type",
+        "query"
+      ],
+      "title": "PhotoBrief",
+      "type": "object"
+    },
+    "PhotoSource": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "pattern": "^https?://[^/\\s]+",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "author": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "terms": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Terms",
+          "type": "string"
+        },
+        "license_url": {
+          "default": "",
+          "maxLength": 1500,
+          "title": "License Url",
+          "type": "string"
+        },
+        "credit": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Credit",
+          "type": "string"
+        },
+        "evidence": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "author",
+        "terms",
+        "credit",
+        "evidence"
+      ],
+      "title": "PhotoSource",
+      "type": "object"
+    },
+    "Rate": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "rate",
+          "title": "Kind",
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "sample",
+            "hour",
+            "day"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "samples": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "minutes": {
+          "exclusiveMinimum": 0,
+          "maximum": 1440,
+          "title": "Minutes",
+          "type": "integer"
+        },
+        "hours": {
+          "exclusiveMinimum": 0,
+          "maximum": 24,
+          "title": "Hours",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "phase",
+        "samples",
+        "minutes",
+        "hours"
+      ],
+      "title": "Rate",
+      "type": "object"
+    },
+    "ScreenTime": {
+      "additionalProperties": false,
+      "properties": {
+        "presenter": {
+          "maximum": 30,
+          "minimum": 18,
+          "title": "Presenter",
+          "type": "integer"
+        },
+        "photo": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Photo",
+          "type": "integer"
+        },
+        "chart": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Chart",
+          "type": "integer"
+        },
+        "insert": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Insert",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "presenter",
+        "photo",
+        "chart",
+        "insert"
+      ],
+      "title": "ScreenTime",
+      "type": "object"
+    },
+    "Share": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "share",
+          "title": "Kind",
+          "type": "string"
+        },
+        "percent": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Percent",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "percent"
+      ],
+      "title": "Share",
+      "type": "object"
+    },
+    "Statement": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "statement",
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 110,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "maxLength": 110,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        }
+      },
+      "required": [
+        "kind",
+        "title"
+      ],
+      "title": "Statement",
+      "type": "object"
+    },
+    "Still": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "still",
+          "title": "Kind",
+          "type": "string"
+        },
+        "crop": {
+          "$ref": "#/$defs/Box"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Still",
+      "type": "object"
+    },
+    "Trace": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "trace",
+          "title": "Kind",
+          "type": "string"
+        },
+        "crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "points": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 200,
+          "minItems": 2,
+          "title": "Points",
+          "type": "array"
+        },
+        "reverse": {
+          "default": false,
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "line": {
+          "default": "solid",
+          "enum": [
+            "solid",
+            "dotted"
+          ],
+          "title": "Line",
+          "type": "string"
+        },
+        "illustrative": {
+          "default": false,
+          "title": "Illustrative",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "points"
+      ],
+      "title": "Trace",
+      "type": "object"
+    },
+    "Zoom": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "zoom",
+          "title": "Kind",
+          "type": "string"
+        },
+        "start_crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "end_crop": {
+          "$ref": "#/$defs/Box"
+        },
+        "region": {
+          "$ref": "#/$defs/Box"
+        }
+      },
+      "required": [
+        "kind",
+        "end_crop",
+        "region"
+      ],
+      "title": "Zoom",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "scenes": {
+      "items": {
+        "$ref": "#/$defs/DirectedScene"
+      },
+      "maxItems": 80,
+      "minItems": 7,
+      "title": "Scenes",
+      "type": "array"
+    },
+    "captions": {
+      "items": {
+        "$ref": "#/$defs/CaptionPhrase"
+      },
+      "minItems": 1,
+      "title": "Captions",
+      "type": "array"
+    },
+    "numbers": {
+      "items": {
+        "$ref": "#/$defs/DisplayNumber"
+      },
+      "title": "Numbers",
+      "type": "array"
+    },
+    "target_percent": {
+      "$ref": "#/$defs/ScreenTime"
+    },
+    "mix_reason": {
+      "maxLength": 600,
+      "minLength": 1,
+      "title": "Mix Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "scenes",
+    "captions",
+    "target_percent",
+    "mix_reason"
+  ],
+  "title": "StoryboardDecisions",
+  "type": "object"
+}
