@@ -2,7 +2,7 @@
 
 import json
 
-from app.domain.video import editing_direction
+from app.editing_resources import editing_direction
 from app.infrastructure.starter_prompts.templates import load_catalog
 
 

@@ -22,7 +22,7 @@ from app.application.videos.presenter_photo import approve_photo
 from app.application.videos.references import planning_stage
 from app.domain.project import ProjectContext, ProjectNotFound
 from app.domain.video import (
-    EDITING_DIRECTIONS,
+    EDITING_STYLES,
     MOCK_SECONDS,
     REEL_EDIT_STYLE,
     VIDEO_DURATIONS,
@@ -249,7 +249,7 @@ class VideoService:
                 "duration": current.video_duration,
                 **settings,
             }
-            if settings["editing_style"] not in EDITING_DIRECTIONS:
+            if settings["editing_style"] not in EDITING_STYLES:
                 raise InvalidVideo("Проверьте параметры ролика")
             settings["editing_style"] = REEL_EDIT_STYLE
             settings["edit_profile"] = "edit"

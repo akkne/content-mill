@@ -13,16 +13,14 @@ from app.application.videos.spoken_script import ScriptScene, format_script
 from app.application.videos.style_guide import GuideReader, attach_style_guide
 from app.domain.project import ProjectContext
 from app.domain.video import (
-    FRAGMENT_DIRECTION,
     NARRATION_DIRECTION,
-    SHORT_SHOT_DIRECTION,
     SPEECH_PACING_DIRECTION,
     VideoSource,
     VideoTextUnavailable,
-    editing_direction,
     scene_count,
 )
 from app.domain.voice import DEFAULT_SPEED, narration_word_target
+from app.editing_resources import editing_direction, editing_text
 
 VideoText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)
@@ -269,7 +267,10 @@ class VideoTextGenerator:
                 + " "
                 + SPEECH_PACING_DIRECTION
                 + (
-                    " " + SHORT_SHOT_DIRECTION + " " + FRAGMENT_DIRECTION
+                    " "
+                    + editing_text("shoot.short")
+                    + " "
+                    + editing_text("shoot.fragment")
                     if settings.get("short_shots")
                     else ""
                 ),

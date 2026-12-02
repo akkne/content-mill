@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Text, and_, cast, delete, literal, or_, select
+from sqlalchemy import Text, and_, case, cast, delete, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -137,9 +137,16 @@ class SqlAgentRepository:
             .join(Version, Version.id == latest_id)
         )
         if query:
-            stmt = stmt.where(
+            path_match = tree.c.path.icontains(query, autoescape=True)
+            in_storage = and_(Node.kind == "document", Version.search_text.is_(None))
+            needs_content = and_(in_storage, ~path_match)
+            stmt = stmt.add_columns(
+                case((needs_content, Version.storage_key)).label("search_key"),
+                case((needs_content, Version.sha256)).label("search_sha"),
+            ).where(
                 or_(
-                    tree.c.path.icontains(query, autoescape=True),
+                    path_match,
+                    in_storage,
                     Version.search_text.icontains(query, autoescape=True),
                 )
             )

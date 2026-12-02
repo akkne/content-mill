@@ -8,6 +8,8 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
+from app.domain.video import EDITING_STYLES
+from app.editing_resources import RUNTIME_KEYS
 from app.infrastructure.starter_prompts.templates import BLOBS, INDEX, EditingCatalog
 from app.infrastructure.storage.s3_documents import S3DocumentStore
 
@@ -42,7 +44,19 @@ def export(store, folder):
     )
 
 
-TEXT_SUFFIXES = {".md", ".py", ".json", ".txt", ".sh"}
+TEXT_SUFFIXES = {
+    ".md",
+    ".py",
+    ".json",
+    ".txt",
+    ".sh",
+    ".ass",
+    ".srt",
+    ".toml",
+    ".yaml",
+    ".yml",
+    ".js",
+}
 
 
 def validate_content(name, data):
@@ -55,12 +69,14 @@ def validate_content(name, data):
                 parts = PurePosixPath(item.filename)
                 if parts.is_absolute() or ".." in parts.parts:
                     raise ValueError(f"Файл вне архива: {item.filename}")
-                if parts.suffix.lower() in TEXT_SUFFIXES:
+                if parts.suffix.lower() in TEXT_SUFFIXES | {".zip"}:
                     validate_content(f"{name}/{item.filename}", archive.read(item))
 
 
 def publish(store, folder, previous):
-    definition = json.loads((folder / "catalog.json").read_bytes())
+    metadata = (folder / "catalog.json").read_bytes()
+    validate_content("catalog.json", metadata)
+    definition = json.loads(metadata)
     files = {}
     for path in sorted(folder.rglob("*")):
         if not path.is_file() or path == folder / "catalog.json":
@@ -72,6 +88,22 @@ def publish(store, folder, previous):
     if "michelin" not in definition["styles"] or not definition["workflow"]:
         raise ValueError("Нужны базовый стиль и порядок этапов MCP")
     required = list(definition["workflow"])
+    required.extend(
+        [
+            "runtime/instructions.json",
+            "runtime/reference.ass",
+            "fonts/presets.json",
+            "examples/tree.json",
+        ]
+    )
+    examples = json.loads((folder / "examples/tree.json").read_bytes())
+    required.extend(item["catalog_path"] for item in examples if "catalog_path" in item)
+    instructions = json.loads((folder / "runtime/instructions.json").read_bytes())
+    if (
+        RUNTIME_KEYS - instructions.keys()
+        or set(EDITING_STYLES) - instructions["style.directions"].keys()
+    ):
+        raise ValueError("Неполный комплект инструкций автоматического монтажа")
     documents = list(definition["general"])
     for slug, style in definition["styles"].items():
         if slug != style["slug"] or not style["documents"]:

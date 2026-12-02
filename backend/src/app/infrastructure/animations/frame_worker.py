@@ -72,9 +72,9 @@ def isolate():
 
 def main():
     job = json.load(sys.stdin)
-    fonts = Path(__file__).resolve().parent.parent / "video/reference_fonts"
-    if not fonts.is_dir():  # Exported scene folder, or a standalone Linux installation.
-        fonts = Path("/usr/share/fonts/truetype/dejavu")
+    fonts = Path.cwd()
+    if not (fonts / "DejaVuSans-Bold.ttf").is_file():
+        fonts = Path(__file__).parent
     faces = [
         (fonts / name).read_bytes()
         for name in ("DejaVuSans-Bold.ttf", "DejaVuSerif-Italic.ttf")

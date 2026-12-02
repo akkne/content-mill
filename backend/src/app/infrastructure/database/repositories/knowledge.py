@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.knowledge import DocumentVersion, KnowledgeNode, MediaUpload
 from app.domain.public_links import public_id
+from app.infrastructure.database.editing_documents import editing_documents
 from app.infrastructure.database.models import (
     DocumentVersionModel,
     KnowledgeNodeModel,
@@ -317,6 +318,7 @@ class SqlAlchemyKnowledgeRepository:
             .where(
                 KnowledgeNodeModel.project_id == project_id,
                 KnowledgeNodeModel.archived_at.is_(None),
+                KnowledgeNodeModel.kind == "document",
                 DocumentVersionModel.search_text.is_(None),
             )
         ).all()
@@ -344,10 +346,17 @@ class SqlAlchemyKnowledgeRepository:
                 ),
             )
             .values(revision=revision + 1)
-            .returning(KnowledgeNodeModel.id)
+            .returning(KnowledgeNodeModel.project_id)
         )
         if changed is None:
             return None
+        if format in {"markdown", "plain"} and self.session.scalar(
+            select(KnowledgeNodeModel.id).where(
+                KnowledgeNodeModel.id == node_id,
+                KnowledgeNodeModel.id.in_(editing_documents(changed)),
+            )
+        ):
+            search_text = None
         model = DocumentVersionModel(
             node_id=node_id,
             version=version,

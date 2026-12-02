@@ -60,16 +60,42 @@ class AgentFiles:
         offset: int,
         limit: int,
     ) -> dict:
+        query = query.strip()
+        rows = []
+        cursor = 0 if query else offset
+        skip = offset if query else 0
+        batch = max(limit + 1, 50)
         with self.work() as work:
-            rows = work.agent.find(
-                scope.project_id,
-                query.strip(),
-                kind,
-                folder_id,
-                character_id,
-                offset,
-                limit + 1,
-            )
+            while len(rows) <= limit:
+                candidates = work.agent.find(
+                    scope.project_id,
+                    query,
+                    kind,
+                    folder_id,
+                    character_id,
+                    cursor,
+                    batch,
+                )
+                for row in candidates:
+                    key = row.pop("search_key", None)
+                    digest = row.pop("search_sha", None)
+                    if key:
+                        content = self.store.get(key)
+                        if sha256(content).hexdigest() != digest:
+                            raise InvalidNodeOperation(
+                                "Контрольная сумма файла не совпала"
+                            )
+                        if query.casefold() not in content.decode().casefold():
+                            continue
+                    if skip:
+                        skip -= 1
+                    else:
+                        rows.append(row)
+                        if len(rows) > limit:
+                            break
+                if len(candidates) < batch:
+                    break
+                cursor += batch
         return {
             "items": rows[:limit],
             "next_offset": offset + limit if len(rows) > limit else None,

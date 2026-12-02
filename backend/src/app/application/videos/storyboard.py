@@ -30,29 +30,6 @@ FORMAT = {
     "statement": "insert",
 }
 
-EDITORIAL_CONTEXT = {
-    "default_screen_time_percent": DEFAULT_MIX,
-    "reference_examples": [
-        (
-            "Apple, 22.60 s: 4.87 s presenter, 7.50 s photos including a masked logo, "
-            "5.00 s charts (share and comparison), 5.23 s calendar and money counter."
-        ),
-        (
-            "House, 30.60 s: four presenter turns (8.43 s), about 20.03 s of photos "
-            "showing the people, house, construction and key; 2.13 s age counter."
-        ),
-        (
-            "Kiosk pilot: a conditional estimate. Show the sample first, convert to an "
-            "hour, then a day. Reveal the result on its word and keep the assumption audible."
-        ),
-    ],
-    "editorial_rule": (
-        "Start from the average for the whole recording. Adapt to the niche, audience, "
-        "available evidence and the viewer's question at each beat. An unsupported "
-        "format may get zero. Do not invent figures, events or photos to fill a quota."
-    ),
-}
-
 
 class ScreenTime(Data):
     presenter: int = Field(ge=18, le=30)
