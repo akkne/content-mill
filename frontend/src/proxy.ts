@@ -35,13 +35,7 @@ export async function proxy(request: NextRequest) {
     path !== "/login"
   )
     return new NextResponse(null, { status: 404 });
-  if (
-    !adminRoute &&
-    !/^\/(api-checks|expenses|files|projects|knowledge|contents|videos)(\/|$)/.test(
-      path,
-    ) &&
-    path !== "/"
-  )
+  if (["/login", "/register", "/owner-setup"].includes(path))
     return NextResponse.next();
   // Preserve bookmarks to the original home-page language switch.
   const lang = request.nextUrl.searchParams.get("lang");
@@ -64,8 +58,9 @@ export async function proxy(request: NextRequest) {
         cache: "no-store",
       });
       if (check.ok) return NextResponse.next();
+      if (check.status !== 401) return new NextResponse(null, { status: 503 });
     } catch {
-      return NextResponse.next();
+      return new NextResponse(null, { status: 503 });
     }
   }
 
@@ -95,8 +90,9 @@ export async function proxy(request: NextRequest) {
       );
       return response;
     }
+    if (result.status !== 401) return new NextResponse(null, { status: 503 });
   } catch {
-    return NextResponse.next();
+    return new NextResponse(null, { status: 503 });
   }
   const response = redirectOnHost(request, "/login");
   response.cookies.delete(accessCookie);
@@ -105,5 +101,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|mill-logo.png).*)"],
+  matcher: [
+    "/((?!_next/static/|_next/image$|favicon\\.ico$|mill-(?:logo|mascot)\\.png$|(?:icons|effects|transitions)/[^/]+\\.(?:png|webp)$).*)",
+  ],
 };
