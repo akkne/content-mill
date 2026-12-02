@@ -19,6 +19,7 @@ from app.domain.auth import (
 
 ACCESS_LIFETIME = timedelta(minutes=15)
 REFRESH_LIFETIME = timedelta(days=14)
+REFRESH_RETRY_WINDOW = timedelta(seconds=10)
 ATTEMPT_WINDOW = timedelta(minutes=15)
 
 
@@ -119,20 +120,39 @@ class AuthService:
     def refresh(self, refresh_token: str) -> TokenPair:
         if not refresh_token.startswith("cm_rt_"):
             raise InvalidSession
-        now = datetime.now(UTC)
         with self.unit_of_work() as work:
             repo = work.repository
             session = repo.session_by_refresh(self.tokens.hash(refresh_token))
+            now = datetime.now(UTC)
             if not session:
                 raise InvalidSession
-            if session.rotated_at:
+            if session.rotated_at and now > session.rotated_at + REFRESH_RETRY_WINDOW:
                 repo.revoke_family(session.family_id, now)
                 work.commit()
                 raise InvalidSession
-            if session.revoked_at or session.expires_at <= now:
+            if session.expires_at <= now or (
+                session.revoked_at and not session.rotated_at
+            ):
                 raise InvalidSession
+
+            issued_at = (
+                session.rotated_at.astimezone(UTC) if session.rotated_at else now
+            )
+            access, refresh = self.tokens.rotation_tokens(refresh_token, session.id)
+            pair = TokenPair(
+                access,
+                issued_at + ACCESS_LIFETIME,
+                refresh,
+                issued_at + REFRESH_LIFETIME,
+            )
+            if session.rotated_at:
+                successor = repo.session_by_refresh(self.tokens.hash(refresh))
+                if not successor or successor.revoked_at:
+                    raise InvalidSession
+                return pair
+
             repo.rotate_session(session.id, now)
-            pair = self._issue_tokens(repo, session.user_id, session.family_id, now)
+            self._save_pair(repo, session.user_id, session.family_id, pair)
             work.commit()
             return pair
 
@@ -160,17 +180,24 @@ class AuthService:
     def _issue_tokens(
         self, repo: AuthRepository, user_id: UUID, family_id: UUID, now: datetime
     ) -> TokenPair:
-        access = self.tokens.create_access()
-        refresh = self.tokens.create_refresh()
-        access_expiry = now + ACCESS_LIFETIME
-        refresh_expiry = now + REFRESH_LIFETIME
+        pair = TokenPair(
+            self.tokens.create_access(),
+            now + ACCESS_LIFETIME,
+            self.tokens.create_refresh(),
+            now + REFRESH_LIFETIME,
+        )
+        self._save_pair(repo, user_id, family_id, pair)
+        return pair
+
+    def _save_pair(
+        self, repo: AuthRepository, user_id: UUID, family_id: UUID, pair: TokenPair
+    ) -> None:
         repo.save_session(
             uuid4(),
             user_id,
             family_id,
-            self.tokens.hash(refresh),
-            refresh_expiry,
-            self.tokens.hash(access),
-            access_expiry,
+            self.tokens.hash(pair.refresh_token),
+            pair.refresh_expires_at,
+            self.tokens.hash(pair.access_token),
+            pair.access_expires_at,
         )
-        return TokenPair(access, access_expiry, refresh, refresh_expiry)

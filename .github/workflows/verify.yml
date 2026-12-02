@@ -51,4 +51,17 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Check session renewal through Next.js
+        env:
+          BACKEND_URL: http://127.0.0.1:8000
+          TEST_FRONTEND_URL: http://127.0.0.1:3000
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          api_pid=$!
+          node frontend/node_modules/next/dist/bin/next start frontend -H 127.0.0.1 -p 3000 &
+          frontend_pid=$!
+          trap 'kill "$api_pid" "$frontend_pid" || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$BACKEND_URL/health" >/dev/null
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$TEST_FRONTEND_URL/login" >/dev/null
+          python -m pytest -q backend/tests/test_auth.py::test_page_refresh_after_access_cookie_expires
       - run: docker compose config --quiet

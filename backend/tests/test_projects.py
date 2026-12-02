@@ -2238,6 +2238,7 @@ def test_reference_edit_preview_approval_and_reusable_presenter_windows(
             worker.reference_renderer.office_photo.return_value = b"office png"
         payload = {
             "title": "Пилот",
+            "duration": 20,
             "sources": [photo],
             "presenter_photo_id": photo,
             "narrator_id": add_narrator(client, project),

@@ -16,6 +16,7 @@ from app.application.videos.reel import caption_phrases
 from app.application.videos.reel_media import Word
 from app.application.videos.references import planning_stage
 from app.domain.video import Video
+from app.domain.voice import narration_window_ms
 
 
 class WordInterval(BaseModel):
@@ -67,6 +68,27 @@ def prepare_narration(job: VideoProduction, video: Video):
             return [], 10
         track, length = job.editor.narration_track(audio)
         state.pop("operation")
+        seconds = settings["duration"]
+        minimum, maximum = narration_window_ms(seconds)
+        if length <= 0:
+            raise ValueError("Empty narration track")
+        if not minimum <= length <= maximum:
+            words = sum(
+                any(c.isalnum() for c in token) for token in video.script.split()
+            )
+            state["narration_measurement"] = {
+                "recorded_ms": length,
+                "target_words": max(1, round(words * seconds * 1000 / length)),
+            }
+            state.pop("narration_request", None)
+            if state.pop("allow_narration_revision", False):
+                state["stage"] = "script"
+            else:
+                video.status = "draft"
+                state["stage"] = "narration"
+            return [], 0
+        state.pop("narration_measurement", None)
+        state.pop("allow_narration_revision", None)
         state.update(stage="narration_timing", reel_ms=length)
         return [("narration.wav", "audio", "audio/wav", track)], 0
 
