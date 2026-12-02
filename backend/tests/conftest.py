@@ -78,20 +78,23 @@ def sample_package():
             "Fast reel edit with photo inserts",
         ),
     ]:
-        docs = [
+        shared = [
             document("Монтаж", n, n)
             for n in (
                 "Монтажный лист.md",
-                "Хронометраж примера.md",
+                "Персонажи и сцены.md",
                 "Образ персонажа и одежда.md",
             )
         ]
-        scene = document(
-            "Раскадровка",
-            slug + "-scenes.md",
-            "visual.reuse_scene" if slug == "focus" else "Scene",
+        profile = document(
+            "Монтаж",
+            slug + "-profile.md",
+            "visual.reuse_scene" if slug == "focus" else "Story",
         )
-        docs.append({**scene, "name": "Персонажи и сцены.md"})
+        profile["name"] = "Правила стиля.md"
+        path = f"styles/{slug}/profile.md"
+        files[path] = files.pop(profile["path"])
+        profile["path"] = path
         preview = f"preview/{slug}.mp4"
         files[preview] = video
         styles[slug] = {
@@ -100,11 +103,23 @@ def sample_package():
             "english_title": english,
             "description": title,
             "english_description": english,
-            "documents": docs,
+            "documents": [profile],
+            "planner": {
+                "schema": "detail" if slug == "focus" else "storyboard",
+                "context": {
+                    "default_screen_time_percent": (
+                        {"presenter": 25, "photo": 41.67, "chart": 13.33, "insert": 20}
+                        if slug == "focus"
+                        else runtime["storyboard.context"][
+                            "default_screen_time_percent"
+                        ]
+                    )
+                },
+            },
             "preview": preview,
             "samples": [],
             "originals": {},
-            "materials": ["materials/test.schema.json"],
+            "materials": [],
         }
     files["materials/test.schema.json"] = b'{"type":"object"}'
     files["legacy/styles.json"] = json.dumps(
@@ -171,7 +186,9 @@ def sample_package():
     return {
         "general": general,
         "styles": styles,
-        "workflow": [e["path"] for e in general],
+        "workflow": [e["path"] for e in [*general, *shared]],
+        "shared_documents": shared,
+        "shared_materials": ["materials/test.schema.json"],
         "references": {"animation": [], "effect": [], "transition": []},
         "history": {},
     }, files

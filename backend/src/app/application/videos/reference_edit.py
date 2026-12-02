@@ -214,7 +214,12 @@ class ReferenceEdit:
             if s["format"].startswith("video/")
             and s["id"] != self.settings.get("speaker_source_id")
         }
-        focus = self.settings.get("montage_slug") == "focus"
+        planner = self.settings.get("montage_planner")
+        focus = (
+            planner["schema"] == "detail"
+            if planner
+            else self.settings.get("montage_slug") == "focus"
+        )
         payload = {
             "video_ids": clips,
             "profile": self.settings["edit_profile"],
@@ -230,9 +235,9 @@ class ReferenceEdit:
             ),
             "product_photo_id": self.settings.get("product_photo_id"),
             "editorial_context": (
-                editing_text("focus.context")
-                if focus
-                else editing_text("storyboard.context")
+                planner["context"]
+                if planner
+                else editing_text("focus.context" if focus else "storyboard.context")
             ),
             "duration_frames": (samples * 30 + rate - 1) // rate,
             "word_columns": ["id", "text", "start_frame", "end_frame"],
@@ -303,10 +308,11 @@ class ReferenceEdit:
         instruction = editing_text("reference.plan") + editing_text(
             "reference.frame-positions"
         )
-        if focus:
-            instruction += editing_text("focus.direction")
-        else:
-            instruction += editing_text("michelin.graphics")
+        if not planner:
+            # Orders created before planner profiles retain their original contract.
+            instruction += editing_text(
+                "focus.direction" if focus else "michelin.graphics"
+            )
         for attempt in range(3):
             choice = None
             try:

@@ -1,5 +1,7 @@
 """Regression checks for the source-space renderer and its word clock."""
 
+from pathlib import Path
+
 import pytest
 from app.application.videos.detail_motion import DetailStyle, Motion
 from app.application.videos.reel_media import Word
@@ -12,16 +14,20 @@ from pydantic import TypeAdapter
 
 
 def test_focus_preserves_michelin_catalog_and_shared_instructions(published_release):
-    base = load_catalog().template("michelin").documents()
-    focus = load_catalog().template("focus").documents()
-    assert [(doc.name, doc.parent) for doc in focus] == [
-        (doc.name, doc.parent) for doc in base
-    ]
-    for doc, original in zip(focus, base, strict=True):
-        if doc.id == "focus-scenes.md":
-            assert b"41,67%" in doc.content and b"33,33%" in doc.content
-        else:
-            assert doc.content.startswith(original.content)
+    catalog = load_catalog()
+    base = catalog.template("michelin")
+    focus = catalog.template("focus")
+    assert base.documents()[:-1] == focus.documents()[:-1]
+    assert base.documents()[-1].content != focus.documents()[-1].content
+    assert b"41,67%" in focus.documents()[-1].content
+    assert not any(
+        p.endswith((".mp4", "storyboard.json", "reels_spec.md"))
+        for p in focus.material_paths()
+    )
+    assert set(base.material_paths()) - set(focus.material_paths()) == {
+        "materials/storyboard-decisions.schema.json"
+    }
+    assert "reference_examples" not in focus.style["planner"]["context"]
 
 
 def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold():
@@ -92,11 +98,10 @@ def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold(
         )
 
 
-def test_archived_voiceover_plan_remains_renderable(published_release):
-    from io import BytesIO
+def test_archived_voiceover_plan_remains_renderable():
     from zipfile import ZipFile
 
-    path = BytesIO(load_catalog().read("materials/focus/print-register.zip"))
+    path = Path(__file__).resolve().parents[2] / "docs/edit/focus/print-register.zip"
     with ZipFile(path) as archive:
         plan = ReferencePlan.model_validate_json(archive.read("edit-plan.json"))
     assert plan.template_version == 2 and all(

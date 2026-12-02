@@ -124,9 +124,7 @@ def copy_animation(style, animation, nodes, repo, store, cleanup):
             create_entry(style.project_id, folder.id, entry, repo, store, cleanup)
 
 
-def library_snapshot(
-    repo, store, nodes, style, *, include_animation_code=True, download_urls=False
-):
+def library_snapshot(repo, store, nodes, style):
     library = {}
     for kind in SECTIONS:
         folder = section(nodes, style, kind)
@@ -153,7 +151,7 @@ def library_snapshot(
                     raise InvalidNodeOperation(
                         f"Проверьте карточку {folder.name}/{node.name}."
                     ) from exc
-                if kind != "animation" or not include_animation_code:
+                if kind != "animation":
                     data = {
                         k: v
                         for k, v in data.items()
@@ -161,6 +159,12 @@ def library_snapshot(
                     }
                 items[node.name[:-5]] = {**data, "document_version": str(version.id)}
         library[kind] = items
+    roles = {"montage_materials", *("presets:" + kind for kind in SECTIONS)}
+    library["files"] = material_versions(repo, store, nodes, style, roles)
+    return library
+
+
+def material_versions(repo, store, nodes, style, roles, *, download_urls=False):
     children = defaultdict(list)
     for node in nodes:
         children[node.parent_id].append(node)
@@ -169,18 +173,7 @@ def library_snapshot(
     while pending:
         parent, path = pending.pop()
         for node in children[parent]:
-            if node.folder_role in {
-                "montage_outputs",
-                "montage_works",
-                "montage_prompts",
-                "subtitle_library",
-            }:
-                continue
-            if (
-                node.parent_id == style.id
-                and node.kind == "folder"
-                and node.name.casefold() == "промпты"
-            ):
+            if parent == style.id and node.folder_role not in roles:
                 continue
             name = path + node.name
             if node.kind == "folder":
@@ -197,5 +190,4 @@ def library_snapshot(
                         sha256=versions[0].sha256,
                         url=store.download_url(versions[0].storage_key),
                     )
-    library["files"] = materials
-    return library
+    return materials

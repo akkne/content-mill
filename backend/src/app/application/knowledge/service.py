@@ -14,7 +14,7 @@ from app.application.knowledge.ports import (
     KnowledgeUnitOfWorkFactory,
 )
 from app.application.knowledge.seed_documents import create_entry
-from app.application.knowledge.style_library import library_snapshot
+from app.application.knowledge.style_library import material_versions
 from app.application.knowledge.subtitles import (
     current_config,
     install_subtitles,
@@ -120,12 +120,12 @@ class KnowledgeService:
             style = next((s for s in style_folders(nodes) if s.id == identifier), None)
             if not style:
                 raise NodeNotFound
-            return library_snapshot(
+            return material_versions(
                 repo,
                 self.store,
                 nodes,
                 style,
-                include_animation_code=False,
+                {"montage_materials"},
                 download_urls=True,
             )
 

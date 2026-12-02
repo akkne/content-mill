@@ -44,13 +44,12 @@ class EditingCatalog:
         )
 
     def workflow_materials(self):
-        template = self.template("michelin")
         return {
             p.removeprefix("materials/"): {
                 "sha256": self.files[p],
                 "url": self.store.download_url(BLOBS + self.files[p]),
             }
-            for p in template.material_paths()
+            for p in self.definition.get("shared_materials", ())
         }
 
     def template(self, slug):
@@ -112,7 +111,13 @@ class MontageTemplate:
         self.font_entries = catalog.font_entries
 
     def documents(self):
-        return tuple(self.catalog.document(row) for row in self.style["documents"])
+        return tuple(
+            self.catalog.document(row)
+            for row in [
+                *self.catalog.definition.get("shared_documents", ()),
+                *self.style["documents"],
+            ]
+        )
 
     def original(self, entry):
         path = self.style["originals"].get(entry.id)
@@ -129,7 +134,10 @@ class MontageTemplate:
         ]
 
     def material_paths(self):
-        return self.style["materials"]
+        return [
+            *self.catalog.definition.get("shared_materials", ()),
+            *self.style["materials"],
+        ]
 
     def material_entry(self, path):
         return self.catalog.entry(path)

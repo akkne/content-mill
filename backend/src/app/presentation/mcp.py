@@ -58,27 +58,61 @@ def create_mcp() -> FastMCP:
         service = knowledge_service()
         nodes = service.list_nodes(scope.project_id, scope.owner_id)
         styles = style_folders(nodes)
-        if not template_folder and not styles:
-            release = load_catalog()
+        if not template_folder and len(styles) == 1:
+            template_folder = styles[0].id
+        if (template_folder or styles) and not any(
+            n.id == template_folder for n in styles
+        ):
+            raise ValueError("Выберите шаблон монтажа из текущего проекта.")
+        release = load_catalog()
+        by_location = {(n.parent_id, n.name): n for n in nodes}
+        by_path = {}
+        for row in release.definition["general"]:
+            parent = None
+            for part in [*row["parent"].split("/"), row["name"]]:
+                if not (node := by_location.get((parent, part))):
+                    break
+                parent = node.id
+            else:
+                by_path[row["path"]] = node
+        selected = prompt_documents(nodes, template_folder) if template_folder else []
+        shared = {
+            row["name"]: row["path"]
+            for row in release.definition.get("shared_documents", ())
+        }
+        for node in selected:
+            if node.name in shared:
+                by_path[shared[node.name]] = node
+
+        def read(node):
+            return service.document_content(scope.project_id, scope.owner_id, node.id)[
+                2
+            ].strip()
+
+        stages = (
+            [
+                read(by_path[path])
+                if path in by_path
+                else release.read(path).decode().strip()
+                for path in release.definition["workflow"]
+            ]
+            if shared or not template_folder
+            else []
+        )
+        stages.extend(read(node) for node in selected if node.name not in shared)
+        prompts = "\n\n".join(stages)
+        if not template_folder:
             return (
-                release.workflow()
+                prompts
                 + "\n\nСхемы и материалы\n"
                 + json.dumps(release.workflow_materials(), ensure_ascii=False)
             )
-        if not template_folder and len(styles) == 1:
-            template_folder = styles[0].id
-        if not any(n.id == template_folder for n in styles):
-            raise ValueError("Выберите шаблон монтажа из текущего проекта.")
-        prompts = "\n\n".join(
-            service.document_content(scope.project_id, scope.owner_id, n.id)[2]
-            for n in prompt_documents(nodes, template_folder)
-        )
 
         catalog = service.editing_reference(
             scope.project_id, scope.owner_id, template_folder
         )
         prompts += (
-            "\n\nМатериалы стиля (read_document по document_version)\n"
+            "\n\nСхемы и материалы стиля (read_document по version)\n"
             + json.dumps(catalog, ensure_ascii=False)
         )
 

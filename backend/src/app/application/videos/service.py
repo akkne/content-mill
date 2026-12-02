@@ -193,12 +193,15 @@ class VideoService:
                 raise InvalidVideo("Выберите шаблон монтажа из текущего проекта.")
         if len(folders) > 1:
             raise InvalidVideo("Выберите шаблон монтажа из текущего проекта.")
+        template = self.montage_template(
+            folders[0].folder_role.removeprefix("style:") if folders else "michelin"
+        )
         folder = (
             folders[0]
             if folders
             else install_template(
                 project,
-                self.montage_template("michelin"),
+                template,
                 work.knowledge,
                 self.store,
                 cleanup,
@@ -208,11 +211,13 @@ class VideoService:
             install_materials(
                 folder,
                 nodes,
-                self.montage_template(folder.folder_role.removeprefix("style:")),
+                template,
                 work.knowledge,
                 self.store,
                 cleanup,
             )
+        if planner := template.style.get("planner"):
+            settings["montage_planner"] = planner
         settings["montage_folder_id"] = str(folder.id)
 
     def check_assembly(self, settings):
