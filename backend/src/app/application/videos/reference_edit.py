@@ -257,9 +257,9 @@ class ReferenceEdit:
                 {
                     "default_screen_time_percent": {
                         "presenter": 25,
-                        "photo": 12.5,
-                        "chart": 25,
-                        "insert": 37.5,
+                        "photo": 41.67,
+                        "chart": 13.33,
+                        "insert": 20,
                     },
                     "editorial_rule": "Keep the presenter and photo budgets fixed. Divide animation time between chart and insert according to the narration.",
                 }
@@ -345,8 +345,8 @@ switch white lettering to black over white. """
         )
         if focus:
             instruction += """ Build the same presenter-led reel as Michelin: preserve the approved
-character, four face windows, photographic evidence, and project photo search. The four face windows target 25% of duration_frames. Set photo=12.5 and divide 62.5 between chart and insert in half-point increments.
-Use short, distinct shots: typically 0.5–0.8 s per photo and 1.5–2 s per animated action.
+character, four face windows, photographic evidence, and project photo search. The four face windows target 25% of duration_frames. Reserve 5/12 of the recording for photos and video cutaways, and 1/3 for animation. In target_percent set photo=41.67 and divide 33.33 between chart and insert to two decimal places.
+Use short, distinct shots: 1–1.2 s per photo or video cutaway and typically 1.5–2 s per animated action.
 Choose the number of cuts from the time budget and spoken cues, preserving readable holds. Count a photographed artwork as photo. First plan the cuts and source photos, then direct movement inside these windows.
 Choose detail_style from project directions, using caption_face=project for Michelin typography. Use intent on stills and give exact additional image
 IDs in references for a second state or registered foreground and clean plate. The photo editor
@@ -356,8 +356,7 @@ swipe (horizontal whip cut on peak blur), zoom_in (punch in), zoom_out (pull bac
 wipe (near-lens street object masking the join), or dissolve (plain short mix).
 Choose version=3 and 2–10 frames. Treat each cutaway as footage on a fixed stage.
 Keep captions in one layer, with a short accent on one spoken word.
-Omit sliding cards, decorative badges and film burns. Place photos and archival cutaways in the rounded Michelin photo window on black. Keep captions below it. Use full-bleed (photo_window=false) only for an explicitly directed composition, such as the closing book over paper. Use a fast optical zoom for a word accent. Reserve a slow push
-for a readable detail with 60–120 frames before the cue, followed by a steady hold.
+Omit sliding cards, decorative badges and film burns. Place photos and archival cutaways in the rounded Michelin photo window on black. Keep captions below it. Use full-bleed (photo_window=false) only for an explicitly directed composition, such as the closing book over paper. Use a fast optical zoom for a word accent. Choose an effect that fits the cutaway and leaves a steady hold.
 Finish before or on its result word. Keep a straight cut when it reads better.
 Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal for a new discovery on a reused image."""
         else:
