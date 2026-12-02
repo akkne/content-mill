@@ -1,5 +1,6 @@
 """Editorial brief shared by the screenwriter, storyboard planner and scene agents."""
 
+from math import isclose
 from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
@@ -61,7 +62,7 @@ class ScreenTime(Data):
 
     @model_validator(mode="after")
     def whole_recording(self):
-        if sum(self.model_dump().values()) != 100:
+        if not isclose(sum(self.model_dump().values()), 100, abs_tol=1e-9, rel_tol=0):
             raise ValueError("Target screen-time percentages must total 100")
         return self
 
@@ -79,9 +80,9 @@ class StoryboardDecisions(Decisions):
 
 class FocusScreenTime(ScreenTime):
     presenter: Literal[25]
-    photo: float = Field(ge=12.5, le=12.5)
-    chart: float = Field(ge=0, le=62.5, multiple_of=0.5)
-    insert: float = Field(ge=0, le=62.5, multiple_of=0.5)
+    photo: float = Field(ge=41.67, le=41.67)
+    chart: float = Field(ge=0, le=33.33, multiple_of=0.01)
+    insert: float = Field(ge=0, le=33.33, multiple_of=0.01)
 
 
 class FocusDecisions(StoryboardDecisions):

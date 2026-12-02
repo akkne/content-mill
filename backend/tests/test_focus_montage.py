@@ -19,7 +19,7 @@ def test_focus_preserves_michelin_catalog_and_shared_instructions():
     ]
     for doc, original in zip(focus, base, strict=True):
         if doc.id == "focus-scenes.md":
-            assert b"12,5%" in doc.content and b"62,5%" in doc.content
+            assert b"41,67%" in doc.content and b"33,33%" in doc.content
         else:
             assert doc.content.startswith(original.content)
 
@@ -48,7 +48,12 @@ def test_focus_arrives_on_frame_containing_word_and_requires_presenter_and_hold(
         ]
     ]
     params = {
-        "target_percent": {"presenter": 25, "photo": 12.5, "chart": 25, "insert": 37.5},
+        "target_percent": {
+            "presenter": 25,
+            "photo": 41.67,
+            "chart": 13.33,
+            "insert": 20,
+        },
         "mix_reason": "Хронометраж Мишлен",
         "detail_style": {},
         "scenes": scenes,
