@@ -97,7 +97,7 @@ def organize_style(style, nodes, template, repo):
     for node in loose:
         if node.kind == "video" and node.name in samples:
             versions = repo.versions(node.id)
-            if len(versions) == 1 and versions[0].sha256 == samples[node.name]:
+            if versions and versions[0].sha256 == samples[node.name]:
                 if not repo.archive(project, [], node.id, node.revision):
                     raise RevisionConflict
                 continue
