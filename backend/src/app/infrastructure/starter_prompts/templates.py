@@ -1,131 +1,149 @@
-from dataclasses import dataclass
-from importlib.resources import files
+"""One published S3 catalog snapshot, shared by installation, preview and MCP."""
+
+import json
+from hashlib import sha256
 from mimetypes import guess_type
+from pathlib import PurePosixPath
 
-from app.domain.knowledge import ExampleEntry
-from app.infrastructure.editing.subtitle_fonts import font_entries
-from app.infrastructure.starter_prompts import MICHELIN
+from app.domain.knowledge import DocumentStorageError, ExampleEntry
+from app.infrastructure.storage.s3_documents import S3DocumentStore
+
+INDEX = "editing/catalog.json"
+BLOBS = "editing/objects/"
 
 
-@dataclass(frozen=True)
-class MontageTemplate:
-    slug: str
-    title: str
-    english_title: str
-    description: str
-    english_description: str
-    preview: str
-    catalog: tuple[tuple[str, str, str], ...]
+class EditingCatalog:
+    def __init__(self, store, index):
+        self.store = store
+        self.files = index["files"]
+        self.definition = index["catalog"]
 
-    samples: tuple[tuple[str, str, str], ...] = ()
+    def read(self, path):
+        digest = self.files[path]
+        body = self.store.get(BLOBS + digest)
+        if sha256(body).hexdigest() != digest:
+            raise DocumentStorageError(f"Не совпала контрольная сумма файла {path}")
+        return body
 
-    font_entries = staticmethod(font_entries)
+    def document(self, row):
+        return ExampleEntry(
+            row["id"],
+            row["parent"],
+            row["name"],
+            "document",
+            self.read(row["path"]),
+            "markdown",
+        )
 
-    @staticmethod
-    def reference_entries(kind):
-        if kind == "animation":
-            return []
-        editing = files("app.infrastructure.editing")
-        sources = [editing.joinpath("street_v2", "catalog.json")]
-        sources.extend(editing.joinpath("transitions", "v3", "footage").iterdir())
-        sources.extend(editing.joinpath("street_v2", "assets").iterdir())
-        if kind == "transition":
-            sources.append(editing.joinpath("transitions", "v3", "lamppost.png"))
-        entries = []
-        for source in sources:
-            if source.name.startswith(".") or not source.is_file():
-                continue
-            mime = guess_type(source.name)[0]
-            category = mime.split("/")[0] if mime else "file"
-            document = source.name.endswith(".json")
-            entries.append(
-                ExampleEntry(
-                    source.name,
-                    None,
-                    source.name,
-                    "document" if document else category,
-                    source.read_bytes(),
-                    "plain" if document else mime,
-                )
+    def starter_prompts(self):
+        return tuple(self.document(row) for row in self.definition["general"])
+
+    def workflow(self):
+        return "\n\n".join(
+            self.read(path).decode().strip() for path in self.definition["workflow"]
+        )
+
+    def workflow_materials(self):
+        template = self.template("michelin")
+        return {
+            p.removeprefix("materials/"): {
+                "sha256": self.files[p],
+                "url": self.store.download_url(BLOBS + self.files[p]),
+            }
+            for p in template.material_paths()
+        }
+
+    def template(self, slug):
+        return MontageTemplate(self, self.definition["styles"][slug])
+
+    def preset_paths(self, kind):
+        prefix = f"presets/{kind}/"
+        return sorted(
+            p for p in self.files if p.startswith(prefix) and p.endswith(".json")
+        )
+
+    def preset(self, kind, slug):
+        return json.loads(self.read(f"presets/{kind}/{slug}.json"))
+
+    def presets(self, kind):
+        return [json.loads(self.read(path)) for path in self.preset_paths(kind)]
+
+    def preview(self, kind, slug):
+        path = f"presets/{kind}/{slug}.mp4"
+        return self.read(path) if path in self.files else None
+
+    def entry(self, path):
+        name = PurePosixPath(path).name
+        ext = PurePosixPath(path).suffix
+        mime = guess_type(name)[0] or "application/octet-stream"
+        if ext in {".md", ".json", ".py", ".txt"}:
+            kind, fmt = "document", "markdown" if ext == ".md" else "plain"
+        else:
+            category = mime.split("/")[0]
+            kind, fmt = (
+                category if category in {"video", "image", "audio"} else "file",
+                mime,
             )
-        return entries
+        return ExampleEntry(path, None, name, kind, self.read(path), fmt)
+
+    def font_entries(self, required):
+        for name in sorted(required):
+            fmt = "text/plain" if name == "licenses.txt" else "font/ttf"
+            yield ExampleEntry(
+                name, None, name, "file", self.read("fonts/" + name), fmt
+            )
+
+
+def load_catalog():
+    store = S3DocumentStore()
+    return EditingCatalog(store, json.loads(store.get(INDEX)))
+
+
+class MontageTemplate:
+    def __init__(self, catalog, style):
+        self.catalog = catalog
+        self.style = style
+        self.slug = style["slug"]
+        self.title = style["title"]
+        self.english_title = style["english_title"]
+        self.description = style["description"]
+        self.english_description = style["english_description"]
+        self.samples = style["samples"]
+        self.font_entries = catalog.font_entries
+
+    def documents(self):
+        return tuple(self.catalog.document(row) for row in self.style["documents"])
+
+    def original(self, entry):
+        path = self.style["originals"].get(entry.id)
+        return self.catalog.read(path) if path else None
+
+    def editing_presets(self, kind):
+        for row in self.catalog.presets(kind):
+            yield row["slug"], row, self.catalog.preview(kind, row["slug"])
+
+    def reference_entries(self, kind):
+        return [
+            self.catalog.entry(path)
+            for path in self.catalog.definition["references"][kind]
+        ]
+
+    def material_paths(self):
+        return self.style["materials"]
+
+    def material_entry(self, path):
+        return self.catalog.entry(path)
 
     def sample_entries(self):
-        for title, _, filename in self.samples:
+        for title, _, path in self.samples:
             yield ExampleEntry(
-                filename,
+                path,
                 None,
                 title + ".mp4",
                 "video",
-                files(__package__)
-                .joinpath(self.slug + "-samples", filename)
-                .read_bytes(),
+                self.catalog.read(path),
                 "video/mp4",
             )
 
-    def preview_path(self):
-        return files(__package__).joinpath(self.preview)
-
-    def documents(self):
-        root = files(__package__)
-        return tuple(
-            ExampleEntry(
-                filename,
-                stage,
-                name,
-                "document",
-                root.joinpath(filename).read_bytes(),
-                "markdown",
-            )
-            for stage, name, filename in self.catalog
-        )
-
-    def original(self, entry):
-        path = files(__package__).joinpath(self.slug + "-original", entry.id)
-        return path.read_bytes() if path.is_file() else None
-
-
-FOCUS_OVERLAYS = {
-    "05-scenes.md": "focus-scenes.md",
-    "06-assets.md": "focus-assets.md",
-    "07-motion.md": "focus-motion.md",
-    "08-edit.md": "focus-edit.md",
-    "09-review.md": "focus-review.md",
-}
-
-
-TEMPLATES = {
-    template.slug: template
-    for template in (
-        MontageTemplate(
-            "michelin",
-            "Братья Мишлен",
-            "Michelin brothers",
-            "25 секунд о том, как появился гид Мишлен. Четыре выхода ведущего чередуются с фотографиями, раскрытием деталей и перелистыванием календаря.",
-            "A 25-second history of the Michelin Guide. Four presenter appearances alternate with photos, masked reveals and a flipping calendar.",
-            "michelin.mp4",
-            MICHELIN,
-        ),
-        MontageTemplate(
-            "focus",
-            "Быстрый монтаж рилса с вставкой фото",
-            "Fast reel edit with photo inserts",
-            "Четыре выхода ИИ-ведущего, документальные фото и короткая графика в ритме «Братьев Мишлен». Камера ведёт взгляд к детали на слове ведущего.",
-            "Four AI presenter appearances, documentary photos and brief graphics follow the Michelin brothers edit. The camera lands on each detail as the presenter names it.",
-            "focus.mp4",
-            tuple(
-                (stage, name, FOCUS_OVERLAYS.get(filename, filename))
-                for stage, name, filename in MICHELIN
-            ),
-            (
-                ("Приближение к детали", "Fast push-in", "zoom.mp4"),
-                ("Медленный наезд", "Slow push-in", "zoom-slow.mp4"),
-                ("Счётчик года", "Year counter", "year.mp4"),
-                ("Подсветка фрагмента", "Selective focus", "highlight.mp4"),
-                ("Прорисовка маршрута", "Route trace", "trace.mp4"),
-                ("Сравнение состояний", "Registered reveal", "compare.mp4"),
-                ("Параллакс фотографии", "Photo parallax", "parallax.mp4"),
-            ),
-        ),
-    )
-}
+    def preview(self, path=None):
+        return self.catalog.read(path or self.style["preview"])

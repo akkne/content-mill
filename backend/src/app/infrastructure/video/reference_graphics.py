@@ -1,4 +1,4 @@
-"""Version 1 motion curves and geometry adapted from docs/edit/motion_templates.py."""
+"""Version 1 motion curves and geometry for reference edits."""
 
 import math
 from functools import lru_cache

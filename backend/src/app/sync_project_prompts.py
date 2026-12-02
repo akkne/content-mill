@@ -1,19 +1,21 @@
-"""Version and verify the packaged editing prompts in one existing project."""
+"""Version and verify the published S3 editing prompts in one existing project."""
 
 import argparse
 import json
 import sys
+from contextlib import ExitStack
 from dataclasses import replace
+from hashlib import sha256
 from uuid import UUID
 
 from app.application.knowledge.montage import loose_style_files, prompt_folder
+from app.application.knowledge.seed_documents import append_version, create_entry
 from app.application.knowledge.style_library import SECTIONS, section
 from app.application.knowledge.subtitles import library_folder
 from app.container import knowledge_service
 from app.infrastructure.database.models import ProjectModel
 from app.infrastructure.database.session import session_factory
-from app.infrastructure.starter_prompts import starter_prompts
-from app.infrastructure.starter_prompts.templates import TEMPLATES
+from app.infrastructure.starter_prompts.templates import load_catalog
 
 
 def sync(project, owner, service, entries, history, apply):
@@ -58,12 +60,78 @@ def sync(project, owner, service, entries, history, apply):
     return pending
 
 
+def sync_style_files(project, owner, service, style, template, apply):
+    catalog = template.catalog
+    paths = {("Пример.mp4",): template.style["preview"]}
+    for path in template.material_paths():
+        paths[("Схемы и материалы", *path.removeprefix("materials/").split("/"))] = path
+    for kind, (name, _) in SECTIONS.items():
+        for path in catalog.preset_paths(kind):
+            stem = path.removesuffix(".json")
+            for key in (path, stem + ".mp4"):
+                if key in catalog.files:
+                    paths[(name, key.rsplit("/", 1)[1])] = key
+        for path in catalog.definition["references"][kind]:
+            paths[(name, "Исходники", path.rsplit("/", 1)[1])] = path
+
+    pending = []
+    with service.unit_of_work() as work, ExitStack() as cleanup:
+        repo = work.repository
+        service._owned(work, project, owner)
+        nodes = {(n.parent_id, n.name): n for n in repo.list(project)}
+        for parts, path in paths.items():
+            parent = style
+            for name in parts[:-1]:
+                parent = nodes.get((parent.id, name)) if parent else None
+            node = nodes.get((parent.id, parts[-1])) if parent else None
+            display = "/".join([style.name, *parts])
+            if not node:
+                pending.append(display)
+                if apply and parent:
+                    create_entry(
+                        project,
+                        parent.id,
+                        replace(catalog.entry(path), name=parts[-1]),
+                        repo,
+                        service.store,
+                        cleanup,
+                    )
+                continue
+            versions = repo.versions(node.id)
+            if versions:
+                current = versions[0]
+                if (
+                    sha256(service.store.get(current.storage_key)).hexdigest()
+                    != current.sha256
+                ):
+                    raise ValueError(f"Не совпала контрольная сумма: {display}")
+                if current.sha256 == catalog.files[path]:
+                    continue
+                if current.sha256 not in catalog.definition["history"].get(path, []):
+                    raise ValueError(f"Файл изменён редактором: {display}")
+            pending.append(display)
+            if apply:
+                append_version(
+                    node,
+                    catalog.entry(path),
+                    versions[0].version + 1 if versions else 1,
+                    repo,
+                    service.store,
+                    cleanup,
+                )
+        if apply:
+            work.commit()
+            cleanup.pop_all()
+    return pending
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=UUID)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
-    history = json.load(sys.stdin)
+    catalog = load_catalog()
+    history = catalog.definition["history"]
     with session_factory()() as session:
         project = session.get(ProjectModel, args.project)
         if not project:
@@ -71,10 +139,11 @@ def main():
         owner = project.owner_id
     service = knowledge_service()
     nodes = service.list_nodes(args.project, owner)
-    entries = list(starter_prompts())
+    entries = list(catalog.starter_prompts())
     by_id = {n.id: n for n in nodes}
     missing_libraries = []
-    for template in TEMPLATES.values():
+    for slug in catalog.definition["styles"]:
+        template = catalog.template(slug)
         folder = next(
             (n for n in nodes if n.folder_role == "style:" + template.slug), None
         )
@@ -113,8 +182,16 @@ def main():
                 for n in loose_style_files(current_nodes, folder.id)
             )
             parts.append(prompts.name if prompts else "Промпты")
+            missing_libraries.extend(
+                sync_style_files(args.project, owner, service, folder, template, False)
+            )
             if args.apply:
                 service.add_montage(args.project, owner, template)
+                sync_style_files(args.project, owner, service, folder, template, True)
+                if sync_style_files(
+                    args.project, owner, service, folder, template, False
+                ):
+                    raise RuntimeError("Остались отличия в материалах стиля")
             entries.extend(
                 replace(e, parent="/".join(parts)) for e in template.documents()
             )

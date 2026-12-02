@@ -1,0 +1,71 @@
+{
+  "down": [
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "dissolve"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "swipe"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "wipe"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "zoom_in"
+    },
+    {
+      "kind": "transition",
+      "remove": true,
+      "slug": "zoom_out"
+    }
+  ],
+  "up": [
+    {
+      "english": "Cross dissolve",
+      "kind": "transition",
+      "name": "Мягкий наплыв",
+      "preview": "57fcae3e651886111cfe5c1c6e808321dc24b52a92cb3c25c175f99c03eb3391",
+      "slug": "dissolve",
+      "source": "ed05dc0bbd798e477ae2dc99b752a246e3dc69bce95c3b68033ec1be7e7e520e"
+    },
+    {
+      "english": "Horizontal swipe",
+      "kind": "transition",
+      "name": "Горизонтальный свайп",
+      "preview": "1b0911a1c70c91c0a59aaecd1ae2dbb7398b61419ff20b2baa2433b2e47d0212",
+      "slug": "swipe",
+      "source": "63494d8a00256ddc2b4fc9efc5396445652abb73782468aa858701162bba6678"
+    },
+    {
+      "english": "Upward wipe",
+      "kind": "transition",
+      "name": "Раскрытие снизу",
+      "preview": "325fdeda57114f79ca52b37cdcea0891ecb5bb121e592fcc60cd1426dc8a544b",
+      "slug": "wipe",
+      "source": "2ba67563beb4702b445a6e18b8e138832f1c8d043fc330e186436389c556e431"
+    },
+    {
+      "english": "Push in",
+      "kind": "transition",
+      "name": "Склейка с приближением",
+      "preview": "53666cc04feabcb6589d694033e8b1f3527a6d26507a04bb3fe905d7ae97e8ce",
+      "slug": "zoom_in",
+      "source": "27b31088472a7b41a80bc5512a784c2d1a3f44ae9439e0bb786bb62782b19139"
+    },
+    {
+      "english": "Pull back",
+      "kind": "transition",
+      "name": "Склейка с отдалением",
+      "preview": "14ab4e072b2406c91388ca04318603a90c8637978a81917674573a495106a852",
+      "slug": "zoom_out",
+      "source": "a9edf2f58142946bbb1a04410cd41c5de8cb85acaf63202b453daf4f144349e8"
+    }
+  ]
+}

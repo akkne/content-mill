@@ -10,8 +10,8 @@ from fastapi.responses import Response
 from app.application.expenses.reports import ExpenseReader
 from app.application.videos.service import VideoService
 from app.container import expense_reports, video_service
-from app.domain.motion import REELS, STYLES
 from app.domain.video import Video
+from app.infrastructure.starter_prompts.legacy_motion import motion_guide
 from app.presentation.http.dependencies import CurrentUser
 from app.presentation.http.schemas.videos import VideoAction, VideoInput
 
@@ -89,8 +89,8 @@ def detail(
     video = service.detail(user.id, project_id, video_id)
     progress = video.progress()
     journal = video.journal
-    style = REELS.get(video.settings.get("reel_format")) or STYLES.get(
-        video.settings.get("motion_template")
+    style = motion_guide("reels", video.settings.get("reel_format")) or motion_guide(
+        "styles", video.settings.get("motion_template")
     )
     return {
         **asdict(video),

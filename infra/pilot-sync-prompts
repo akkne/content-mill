@@ -2,8 +2,6 @@
 """Apply or check current prompt documents on the pilot, preserving custom versions."""
 
 import argparse
-import hashlib
-import json
 from pathlib import Path
 import subprocess
 from uuid import UUID
@@ -13,17 +11,7 @@ parser.add_argument("project", type=UUID)
 parser.add_argument("--apply", action="store_true")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-directory = Path("backend/src/app/infrastructure/starter_prompts")
-history = {}
-for path in (root / directory).glob("*.md"):
-    relative = path.relative_to(root).as_posix()
-    commits = subprocess.check_output(["git", "log", "--format=%H", "--", relative], cwd=root, text=True)
-    digests = set()
-    for commit in commits.splitlines():
-        content = subprocess.check_output(["git", "show", f"{commit}:{relative}"], cwd=root)
-        digests.add(hashlib.sha256(content).hexdigest())
-    history[path.name] = sorted(digests)
 command = f"docker exec -i mill-backend-1 python -m app.sync_project_prompts {args.project}"
 if args.apply:
     command += " --apply"
-raise SystemExit(subprocess.run([root / "infra/pilot-ssh", command], input=json.dumps(history).encode()).returncode)
+raise SystemExit(subprocess.run([root / "infra/pilot-ssh", command], check=False).returncode)

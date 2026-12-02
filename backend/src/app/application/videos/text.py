@@ -92,7 +92,9 @@ class VideoTextGenerator:
         model: ScriptModel | None,
         files: AgentFiles,
         style_guide: GuideReader | None = None,
+        direction=editing_direction,
     ):
+        self.direction = direction
         self.style_guide = style_guide
         self.model = model
         self.files = files
@@ -196,7 +198,7 @@ class VideoTextGenerator:
             data = {
                 "title": title,
                 "settings": script_settings,
-                "editing_direction": editing_direction(settings),
+                "editing_direction": self.direction(settings),
                 "scene_count": scene_count(settings),
                 "context": asdict(context),
                 "materials": materials,

@@ -169,12 +169,12 @@ class VideoService:
         generator: VideoGenerator,
         assembly_error: str = "",
         *,
-        montage_default,
+        montage_template,
         store,
         media_error: str = "",
         lipsync_available: bool = False,
     ):
-        self.montage_default = montage_default
+        self.montage_template = montage_template
         self.store = store
         self.media_error = media_error
         self.work = work
@@ -197,14 +197,18 @@ class VideoService:
             folders[0]
             if folders
             else install_template(
-                project, self.montage_default, work.knowledge, self.store, cleanup
+                project,
+                self.montage_template("michelin"),
+                work.knowledge,
+                self.store,
+                cleanup,
             )
         )
         if folders:
             install_materials(
                 folder,
                 nodes,
-                self.montage_default,
+                self.montage_template(folder.folder_role.removeprefix("style:")),
                 work.knowledge,
                 self.store,
                 cleanup,

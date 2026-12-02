@@ -686,6 +686,19 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
             if plan.detail_style
             else {}
         )
+        runtime = {}
+        material = (
+            self.settings.get("editing_catalog", {})
+            .get("files", {})
+            .get("Схемы и материалы/editing-runtime.zip")
+        )
+        if material:
+            runtime["editing-runtime.zip"] = self.asset(material["version"])
+            runtime["REBUILD.txt"] = (
+                "Распакуйте editing-runtime.zip рядом с edit-plan.json. Установите FFmpeg.\n"
+                "python -m pip install -r requirements.txt\n"
+                "python -m app.infrastructure.video.reference_render .\n"
+            ).encode()
         return [
             *((name, "image", "image/jpeg", data) for name, data in sheets.items()),
             ("final.mp4", "video", "video/mp4", film),
@@ -715,7 +728,8 @@ Use sequence to connect adjacent beats, reuse_scene (1-based) and return_reveal 
                             and not name.endswith("/layer.mov")
                         )
                     }
-                    | sheets,
+                    | sheets
+                    | runtime,
                     music=music,
                 ),
             ),

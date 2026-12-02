@@ -40,19 +40,5 @@ line-length = 88
 
 [tool.setuptools.package-data]
 "app.domain.subtitles" = ["catalog.json"]
-"app.infrastructure.editing.subtitle_fonts" = ["*.ttf", "licenses.txt"]
 "app.infrastructure.examples" = ["*.json", "*.m4a", "*.mp4", "*.png"]
-"app.infrastructure.starter_prompts" = ["*.md", "*.mp4", "michelin-original/*.md", "focus-samples/*.mp4"]
-"app.domain.motion" = ["styles.json", "reels.json"]
-
 "app.infrastructure.video" = ["reference_fonts/*"]
-
-"app.infrastructure.animations" = ["samples/*.mp4"]
-
-"app.infrastructure.editing.transitions.v3" = ["*.json", "*.mp4", "*.png", "footage/*.mp4"]
-"app.infrastructure.editing.transitions.v2" = ["*.json", "*.mp4"]
-"app.infrastructure.editing.transitions" = ["*.json", "*.jpg", "*.mp4"]
-"app.infrastructure.editing.transitions.focus" = ["*.json", "*.mp4"]
-"app.infrastructure.editing.effects" = ["*.mp4"]
-"app.infrastructure.editing.street_v2" = ["catalog.json", "*.mp4", "assets/*"]
-"app.infrastructure.animations.editorial_v2" = ["config.json", "samples/*.mp4"]

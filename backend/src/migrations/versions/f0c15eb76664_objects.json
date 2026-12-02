@@ -1,0 +1,198 @@
+{
+  "down": [
+    {
+      "english": "Age counter",
+      "kind": "animation",
+      "name": "Счётчик возраста",
+      "preview": "a49fd62d4824fc797206eff65a8e194debad5697acb9f59fa4e82c02d573fcd7",
+      "slug": "age",
+      "source": "9781d17e28c15c840e10c943982b87eb80c886c60ee5a8429b533403bca8017c"
+    },
+    {
+      "english": "Comparison bars",
+      "kind": "animation",
+      "name": "Сравнение величин",
+      "preview": "7f2748fd83126684a2e076cdfb0ffd9aaf0be0c67f954c1474f1ac814b5ab617",
+      "slug": "bars",
+      "source": "1703cea3c63b3adefeb335c7285caf6ac8c04ae69de08e8b5d0f891ed18982e3"
+    },
+    {
+      "english": "Flip calendar",
+      "kind": "animation",
+      "name": "Перелистной календарь",
+      "preview": "83ae4e6223ef68cae3efe81450cf723201e64a706924e72249b748a83da39b98",
+      "slug": "calendar",
+      "source": "329d5bc86dacb474cbbadc1bd9b76db7c7bec197c0a2eaf24cbf4c04f6ed1dd6"
+    },
+    {
+      "english": "Indicator dial",
+      "kind": "animation",
+      "name": "Шкала показателя",
+      "preview": "b7a7e1e841b6b5242718405f48c00e4ac1ec2410db80f397703bc82986e918e7",
+      "slug": "dial",
+      "source": "5eeb516446a1b394a129dcd50fe0ce5310bb07a4aa03a98e118bf5a8deabd207"
+    },
+    {
+      "english": "Unit grid",
+      "kind": "animation",
+      "name": "Сетка количества",
+      "preview": "dccf163b047af9c12d60f4bf910a591b15a723a26526a909a46ed78f2a846c81",
+      "slug": "grid",
+      "source": "5f4d3e8c6bf52dfa8da0662909f0b8d8aa34750cd44a5ef592a10154780d78e2"
+    },
+    {
+      "english": "Milestones",
+      "kind": "animation",
+      "name": "Этапы процесса",
+      "preview": "3ec538ad0709771de1360a81eab5186042f88ae31e97062e37f9ddb9a4a32456",
+      "slug": "milestones",
+      "source": "768209e1525a901b5e83909f34c50bcf8bff5045a0f720d78ee326f0293c8153"
+    },
+    {
+      "english": "Money counter",
+      "kind": "animation",
+      "name": "Денежный счётчик",
+      "preview": "dd904f2a06f115990f68e4fabfd92f536043c1d06d0763175b329d09f3a1f036",
+      "slug": "money",
+      "source": "42529b5079f9100c1d0c144297572890c5e7611a108efce9d99b1a1ade24a88f"
+    },
+    {
+      "english": "Two trajectories",
+      "kind": "animation",
+      "name": "Две траектории",
+      "preview": "261143f93872f716986581874a03c5aaf57f9a853981e09a9cc50cc7565b9fe9",
+      "slug": "paths",
+      "source": "e9cfbbea345d78049572ccff910c56606f76554f57eac219c4a17e4bcf3cfa4e"
+    },
+    {
+      "english": "Rate projection",
+      "kind": "animation",
+      "name": "Пересчёт темпа",
+      "preview": "5d5ae3acd4db9bf872b72fe1e69a127a3c3708a47a7337378e982b9232bbb2eb",
+      "slug": "rate",
+      "source": "346e414ce6c24a03175ea4ea6607005bbe5a60a81f2c466aa759f16263d4646c"
+    },
+    {
+      "english": "Progress ring",
+      "kind": "animation",
+      "name": "Кольцо прогресса",
+      "preview": "0ee47537fb9bb0b1c24e9094224f9706af0d0dda77d5690334f8e45edfed623d",
+      "slug": "ring",
+      "source": "03dd2172eebf975c397f571ca4f4ed9d10bbe1c2b1a64d250fd93c7cb9249507"
+    },
+    {
+      "english": "Share of a whole",
+      "kind": "animation",
+      "name": "Сектор доли",
+      "preview": "3d0f33efc36481ea04d3bbbb9939c99d1245346446666fe7ddbc3d352a58312f",
+      "slug": "share",
+      "source": "b78b1c5e4c4ddefa9ccc628175f94edb789e1a96c46788b6207240e74defaa16"
+    },
+    {
+      "english": "Statement card",
+      "kind": "animation",
+      "name": "Акцент на выводе",
+      "preview": "db09981a0b6a25645f8e71a68cb64a91bc435f54d44d336ba78df66b8d7b43c7",
+      "slug": "statement",
+      "source": "42338ec40ccee438bb015e657a2d9d7e276756fabf853a93e363be5a1931d0f2"
+    }
+  ],
+  "up": [
+    {
+      "english": "Age counter",
+      "kind": "animation",
+      "name": "Счётчик возраста",
+      "preview": "7352e1e82c2e5a8c91319acd9cbf344d13d6e9d817b43cd23786ca2918e60d1d",
+      "slug": "age",
+      "source": "2df094afdc34ac2124abae5cd731bb2081167a16597341c7c37d2f6d32114bf9"
+    },
+    {
+      "english": "Comparison bars",
+      "kind": "animation",
+      "name": "Сравнение величин",
+      "preview": "e98541b5652e54d9ddd1be3dd7ba2adc1ec4f6f88d3ee253d4feb6949f18ed64",
+      "slug": "bars",
+      "source": "0a01c6535244c74fc9d416087452f8d3073b7a337a6fdea9e92b580e7f83061e"
+    },
+    {
+      "english": "Flip calendar",
+      "kind": "animation",
+      "name": "Перелистной календарь",
+      "preview": "dd205cdad36bf03848bf7458c7e95e45b07562d984a07a6e64eca355e150ba8f",
+      "slug": "calendar",
+      "source": "47f50fb77d082ab2a562191bfa7cae981b1bcb6a2e9498a146a02b2e8f26af32"
+    },
+    {
+      "english": "Indicator dial",
+      "kind": "animation",
+      "name": "Шкала показателя",
+      "preview": "5498a60efb86ed99a2f2408366ce71451e310c2b4b72008d50e90aff46cf5b9c",
+      "slug": "dial",
+      "source": "565cf4f05c30d9e3bbf22c87643715410d6c9d9d15830468dc3f688f6ee98e97"
+    },
+    {
+      "english": "Unit grid",
+      "kind": "animation",
+      "name": "Сетка количества",
+      "preview": "da7a1933098037b82d36fcca814eb4df1743cda5cdf4495bda86f6d44d261366",
+      "slug": "grid",
+      "source": "d15c6d1a1cc9f6346adb6ababc6f22a86ffdb2928f1cceda2ba9161071b742c3"
+    },
+    {
+      "english": "Milestones",
+      "kind": "animation",
+      "name": "Этапы процесса",
+      "preview": "e7cb99f1e5898063507490a13838996d566cc122a4dcb715535fbf898bf162bb",
+      "slug": "milestones",
+      "source": "a42228d52bb2141fa1e9b14939503f22523e55994448b6af03abdafe1611282d"
+    },
+    {
+      "english": "Money counter",
+      "kind": "animation",
+      "name": "Денежный счётчик",
+      "preview": "601355b7798e5d224b3429ed691da374dd242eac148865878cfade2c1bb27ccf",
+      "slug": "money",
+      "source": "29e1f799522e83dd7ac87c4672e5f286d61cf7adff37212e8d2733707839446f"
+    },
+    {
+      "english": "Two trajectories",
+      "kind": "animation",
+      "name": "Две траектории",
+      "preview": "5d67523b007d2bdd59f46064f7cfe5e9b2ba8cd4513e6dafa50613c32bb2e4d5",
+      "slug": "paths",
+      "source": "401dbb22c92e52ed9a08191bd0ca05d02f3f07f6c01769ac14f16ac5da5bf6ed"
+    },
+    {
+      "english": "Rate projection",
+      "kind": "animation",
+      "name": "Пересчёт темпа",
+      "preview": "b98ca831afc4fb230920462fb8998373829c669fa0d228b4fb9e12bb1d08a3b2",
+      "slug": "rate",
+      "source": "1e419bd608f3fd8f3d1a014ba27a2e308db5a6eb2d28a1d5f99a104d18048bac"
+    },
+    {
+      "english": "Progress ring",
+      "kind": "animation",
+      "name": "Кольцо прогресса",
+      "preview": "745ba65bd54e42449ed0982bd9e47eccfe4e3855d09a56a741d4243868782c1d",
+      "slug": "ring",
+      "source": "f991e5c7f017dcc4233a92c34206ac8c10f0063fdd4f913c6605067ba54dcf64"
+    },
+    {
+      "english": "Share of a whole",
+      "kind": "animation",
+      "name": "Сектор доли",
+      "preview": "20fa7bcf54baca44439d0008169db0eacf3103b7123735ba17b2d9a858f07606",
+      "slug": "share",
+      "source": "b4e67e8121d4c404df68a0e95a83e500f71bafa1d4d299d5e073f3afb0217dbe"
+    },
+    {
+      "english": "Statement card",
+      "kind": "animation",
+      "name": "Акцент на выводе",
+      "preview": "b5dac4d04e035fff85c26a29c9c0b35bb5dd31b985954c18fe84e5efde44152e",
+      "slug": "statement",
+      "source": "63476e617e1a14c9e89cafcc6bc1d3122605e9712f5ca2413d204805381fbd72"
+    }
+  ]
+}

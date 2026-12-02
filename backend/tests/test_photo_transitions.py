@@ -1,8 +1,7 @@
-from pathlib import Path
-
 import pytest
 from app.application.videos.reference_plan import Transition
 from app.infrastructure.editing.transitions import EFFECTS, compose
+from app.infrastructure.starter_prompts.templates import load_catalog
 from PIL import Image, ImageDraw
 
 
@@ -55,11 +54,10 @@ def test_swipe_moves_both_images_horizontally():
     assert frame.getpixel((8, 4)) == (0, 0, 255)
 
 
-def test_demo_keeps_michelin_clock_and_pins_transition_before_result():
+def test_demo_keeps_michelin_clock_and_pins_transition_before_result(published_release):
     import json
 
-    demo = Path(__file__).resolve().parents[2] / "docs/edit/focus/storyboard.json"
-    board = json.loads(demo.read_text())
+    board = json.loads(load_catalog().read("materials/focus/storyboard.json"))
     assert board["format_frames"] == {
         "presenter": 227,
         "photo": 481,

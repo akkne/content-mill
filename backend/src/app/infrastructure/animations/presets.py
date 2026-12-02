@@ -1,5 +1,6 @@
-"""Current edition of the built-in editable animations."""
+from app.application.videos.animation_types import AnimationSource
+from app.infrastructure.starter_prompts.templates import load_catalog
 
-from .editorial_v2 import preset_source
 
-__all__ = ["preset_source"]
+def preset_source(kind: str) -> AnimationSource:
+    return AnimationSource.model_validate(load_catalog().preset("animation", kind))

@@ -481,6 +481,7 @@ class VideoProduction:
         reel_media: ReelMedia | None = None,
         legacy_clip_result: Callable[[str], bytes | None] | None = None,
         style_guide: GuideReader | None = None,
+        direction=editing_direction,
         lipsync: LipSync | None = None,
         precision: PrecisionSync | None = None,
         describe_error: Callable[[BaseException, str], dict],
@@ -493,6 +494,7 @@ class VideoProduction:
         self.reel_media = reel_media
         self.motion = motion
         self.legacy_clip_result = legacy_clip_result
+        self.direction = direction
         self.style_guide = style_guide
         self.describe_error = describe_error
         self.speech = speech
@@ -1049,7 +1051,7 @@ class VideoProduction:
             }
             payload = {
                 "card_image_ids": sorted(card_ids),
-                "editing_direction": editing_direction(video.settings),
+                "editing_direction": self.direction(video.settings),
                 "product_photo_id": video.settings.get("product_photo_id"),
                 "first_frames": [
                     {"version_id": ref, "name": name}
@@ -1418,7 +1420,7 @@ class VideoProduction:
             "brief": settings["brief"],
             "script": video.script,
             "language": settings["language"],
-            "editing_direction": editing_direction(settings),
+            "editing_direction": self.direction(settings),
             "product_photo": version == settings.get("product_photo_id"),
             "cast_roles": [
                 {"name": c["display_name"], "role": f["role"]}
@@ -1529,7 +1531,7 @@ class VideoProduction:
             "platform": video.settings["platform"],
             "product": video.settings.get("product", ""),
             "method": video.settings["method"],
-            "editing_direction": editing_direction(video.settings),
+            "editing_direction": self.direction(video.settings),
             "materials": materials,
         }
         attach_style_guide(

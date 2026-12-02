@@ -40,7 +40,7 @@ def preset_files(slug, data, preview):
         yield ExampleEntry(slug, None, slug + ".mp4", "video", preview, "video/mp4")
 
 
-def install_library(style, nodes, repo, store, cleanup, reference_entries):
+def install_library(style, nodes, repo, store, cleanup, template):
     for kind, (name, english) in SECTIONS.items():
         if section(nodes, style, kind):
             continue
@@ -52,7 +52,7 @@ def install_library(style, nodes, repo, store, cleanup, reference_entries):
             "presets:" + kind,
             english_name=english,
         )
-        assets = reference_entries(kind)
+        assets = template.reference_entries(kind)
         if assets:
             sources = repo.create(
                 style.project_id,
@@ -63,7 +63,7 @@ def install_library(style, nodes, repo, store, cleanup, reference_entries):
             )
             for entry in assets:
                 create_entry(style.project_id, sources.id, entry, repo, store, cleanup)
-        for slug, data, preview in repo.editing_presets(kind):
+        for slug, data, preview in template.editing_presets(kind):
             for entry in preset_files(slug, data, preview):
                 create_entry(style.project_id, folder.id, entry, repo, store, cleanup)
 
@@ -124,7 +124,9 @@ def copy_animation(style, animation, nodes, repo, store, cleanup):
             create_entry(style.project_id, folder.id, entry, repo, store, cleanup)
 
 
-def library_snapshot(repo, store, nodes, style, *, include_animation_code=True):
+def library_snapshot(
+    repo, store, nodes, style, *, include_animation_code=True, download_urls=False
+):
     library = {}
     for kind in SECTIONS:
         folder = section(nodes, style, kind)
@@ -190,5 +192,10 @@ def library_snapshot(repo, store, nodes, style, *, include_animation_code=True):
                     "version": str(versions[0].id),
                     "format": versions[0].format,
                 }
+                if download_urls:
+                    materials[name].update(
+                        sha256=versions[0].sha256,
+                        url=store.download_url(versions[0].storage_key),
+                    )
     library["files"] = materials
     return library

@@ -1,0 +1,175 @@
+{
+  "down": [
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "age"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "bars"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "calendar"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "dial"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "grid"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "milestones"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "money"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "paths"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "rate"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "ring"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "share"
+    },
+    {
+      "kind": "animation",
+      "remove": true,
+      "slug": "statement"
+    },
+    {
+      "kind": "montage",
+      "remove": true,
+      "slug": "michelin"
+    }
+  ],
+  "up": [
+    {
+      "english": "Age counter",
+      "kind": "animation",
+      "name": "Счётчик возраста",
+      "preview": "a49fd62d4824fc797206eff65a8e194debad5697acb9f59fa4e82c02d573fcd7",
+      "slug": "age",
+      "source": "9781d17e28c15c840e10c943982b87eb80c886c60ee5a8429b533403bca8017c"
+    },
+    {
+      "english": "Comparison bars",
+      "kind": "animation",
+      "name": "Сравнение величин",
+      "preview": "7f2748fd83126684a2e076cdfb0ffd9aaf0be0c67f954c1474f1ac814b5ab617",
+      "slug": "bars",
+      "source": "1703cea3c63b3adefeb335c7285caf6ac8c04ae69de08e8b5d0f891ed18982e3"
+    },
+    {
+      "english": "Flip calendar",
+      "kind": "animation",
+      "name": "Перелистной календарь",
+      "preview": "83ae4e6223ef68cae3efe81450cf723201e64a706924e72249b748a83da39b98",
+      "slug": "calendar",
+      "source": "329d5bc86dacb474cbbadc1bd9b76db7c7bec197c0a2eaf24cbf4c04f6ed1dd6"
+    },
+    {
+      "english": "Indicator dial",
+      "kind": "animation",
+      "name": "Шкала показателя",
+      "preview": "b7a7e1e841b6b5242718405f48c00e4ac1ec2410db80f397703bc82986e918e7",
+      "slug": "dial",
+      "source": "5eeb516446a1b394a129dcd50fe0ce5310bb07a4aa03a98e118bf5a8deabd207"
+    },
+    {
+      "english": "Unit grid",
+      "kind": "animation",
+      "name": "Сетка количества",
+      "preview": "dccf163b047af9c12d60f4bf910a591b15a723a26526a909a46ed78f2a846c81",
+      "slug": "grid",
+      "source": "5f4d3e8c6bf52dfa8da0662909f0b8d8aa34750cd44a5ef592a10154780d78e2"
+    },
+    {
+      "english": "Milestones",
+      "kind": "animation",
+      "name": "Этапы процесса",
+      "preview": "3ec538ad0709771de1360a81eab5186042f88ae31e97062e37f9ddb9a4a32456",
+      "slug": "milestones",
+      "source": "768209e1525a901b5e83909f34c50bcf8bff5045a0f720d78ee326f0293c8153"
+    },
+    {
+      "english": "Money counter",
+      "kind": "animation",
+      "name": "Денежный счётчик",
+      "preview": "dd904f2a06f115990f68e4fabfd92f536043c1d06d0763175b329d09f3a1f036",
+      "slug": "money",
+      "source": "42529b5079f9100c1d0c144297572890c5e7611a108efce9d99b1a1ade24a88f"
+    },
+    {
+      "english": "Two trajectories",
+      "kind": "animation",
+      "name": "Две траектории",
+      "preview": "261143f93872f716986581874a03c5aaf57f9a853981e09a9cc50cc7565b9fe9",
+      "slug": "paths",
+      "source": "e9cfbbea345d78049572ccff910c56606f76554f57eac219c4a17e4bcf3cfa4e"
+    },
+    {
+      "english": "Rate projection",
+      "kind": "animation",
+      "name": "Пересчёт темпа",
+      "preview": "5d5ae3acd4db9bf872b72fe1e69a127a3c3708a47a7337378e982b9232bbb2eb",
+      "slug": "rate",
+      "source": "346e414ce6c24a03175ea4ea6607005bbe5a60a81f2c466aa759f16263d4646c"
+    },
+    {
+      "english": "Progress ring",
+      "kind": "animation",
+      "name": "Кольцо прогресса",
+      "preview": "0ee47537fb9bb0b1c24e9094224f9706af0d0dda77d5690334f8e45edfed623d",
+      "slug": "ring",
+      "source": "03dd2172eebf975c397f571ca4f4ed9d10bbe1c2b1a64d250fd93c7cb9249507"
+    },
+    {
+      "english": "Share of a whole",
+      "kind": "animation",
+      "name": "Сектор доли",
+      "preview": "3d0f33efc36481ea04d3bbbb9939c99d1245346446666fe7ddbc3d352a58312f",
+      "slug": "share",
+      "source": "b78b1c5e4c4ddefa9ccc628175f94edb789e1a96c46788b6207240e74defaa16"
+    },
+    {
+      "english": "Statement card",
+      "kind": "animation",
+      "name": "Акцент на выводе",
+      "preview": "db09981a0b6a25645f8e71a68cb64a91bc435f54d44d336ba78df66b8d7b43c7",
+      "slug": "statement",
+      "source": "42338ec40ccee438bb015e657a2d9d7e276756fabf853a93e363be5a1931d0f2"
+    },
+    {
+      "english": "Michelin brothers",
+      "kind": "montage",
+      "name": "Братья Мишлен",
+      "preview": null,
+      "slug": "michelin",
+      "source": null
+    }
+  ]
+}
