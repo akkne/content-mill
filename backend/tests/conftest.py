@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 from app.domain.motion import DEFAULT_STYLE
 from app.domain.subtitles import FONT_FILES, REFERENCE_ITALIC
+from app.domain.video import EDITING_STYLES
+from app.editing_resources import RUNTIME_KEYS
 from app.infrastructure.starter_prompts.templates import BLOBS, INDEX
 from app.infrastructure.storage.s3_documents import S3DocumentStore
 from PIL import Image
@@ -31,9 +33,42 @@ def sample_package():
             ("Голос", "Подготовка речи.md"),
         ]
     ]
-    video = (
-        Path(__file__).parents[1] / "src/app/infrastructure/examples/sample-video.mp4"
-    ).read_bytes()
+    video = (Path(__file__).parent / "fixtures/moving-pattern.mp4").read_bytes()
+    example_tree = [
+        {"id": "root", "parent": None, "name": "Fixture", "type": "folder"},
+        {"id": "media", "parent": "root", "name": "Test media", "type": "folder"},
+        {
+            "id": "image",
+            "parent": "media",
+            "name": "Still.png",
+            "type": "image",
+            "catalog_path": "examples/test.png",
+        },
+        {
+            "id": "video",
+            "parent": "media",
+            "name": "Clip.mp4",
+            "type": "video",
+            "catalog_path": "examples/test.mp4",
+        },
+    ]
+    still = BytesIO()
+    Image.new("RGB", (32, 32), "orange").save(still, "PNG")
+    files["examples/test.png"] = still.getvalue()
+    files["examples/test.mp4"] = video
+    files["examples/tree.json"] = json.dumps(example_tree).encode()
+    runtime = {name: "Test instruction " + name for name in RUNTIME_KEYS}
+    runtime["style.directions"] = {name: "Test " + name for name in EDITING_STYLES}
+    runtime["photos.illustration-review"] += " representative"
+    runtime["storyboard.context"] = runtime["focus.context"] = {
+        "default_screen_time_percent": {
+            "presenter": 25,
+            "photo": 50,
+            "chart": 10,
+            "insert": 15,
+        }
+    }
+    files["runtime/instructions.json"] = json.dumps(runtime).encode()
     styles = {}
     for slug, title, english in [
         ("michelin", "Братья Мишлен", "Michelin brothers"),
@@ -81,14 +116,19 @@ def sample_package():
             for s in ("story", "pulse")
         ]
     ).encode()
-    reference = (
-        Path(__file__).parents[1] / "src/app/infrastructure/video/reference_fonts"
-    )
+    # CI runs on Linux, and local development supports macOS system fonts.
+    reference = Path("/usr/share/fonts/truetype/dejavu")
     for name in set(FONT_FILES.values()) | {REFERENCE_ITALIC}:
-        files["fonts/" + name] = (
-            reference
-            / (name if (reference / name).is_file() else "DejaVuSans-Bold.ttf")
-        ).read_bytes()
+        serif = name == REFERENCE_ITALIC
+        font = reference / (
+            "DejaVuSerif-Italic.ttf" if serif else "DejaVuSans-Bold.ttf"
+        )
+        if not font.is_file():
+            font = Path("/System/Library/Fonts/Supplemental") / (
+                "Times New Roman Italic.ttf" if serif else "Arial Bold.ttf"
+            )
+        files["fonts/" + name] = font.read_bytes()
+    files["runtime/reference.ass"] = b"[Script Info]\nTitle: Fixture\n[Events]\n"
     files["fonts/presets.json"] = json.dumps(
         [
             {

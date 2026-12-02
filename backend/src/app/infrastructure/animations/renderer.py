@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 
 from app.domain.knowledge import InvalidNodeOperation
+from app.infrastructure.editing.subtitle_fonts import REFERENCE_FONTS, font_data
 
 WORKER = Path(__file__).with_name("frame_worker.py")
 slots = BoundedSemaphore(2)
@@ -33,6 +34,8 @@ def render_animation(code, params, frames, result_frame, *, layer=False):
     try:
         with TemporaryDirectory(prefix="cm-animation-") as tmp:
             path = Path(tmp)
+            for name in REFERENCE_FONTS:
+                (path / name).write_bytes(font_data(name))
             source = path / "input.json"
             source.write_text(json.dumps(job, ensure_ascii=False))
             output = path / "layer.mov"

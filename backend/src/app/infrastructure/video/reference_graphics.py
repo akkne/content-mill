@@ -2,9 +2,11 @@
 
 import math
 from functools import lru_cache
-from pathlib import Path
+from io import BytesIO
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+from app.infrastructure.editing.subtitle_fonts import font_data
 
 PAPER, INK, RED, GRID = "#F5F4EE", "#151718", "#DB3349", "#494B50"
 
@@ -20,9 +22,7 @@ def ease_out(x):
 @lru_cache(maxsize=128)
 def font(size, italic=False):
     name = "DejaVuSerif-Italic.ttf" if italic else "DejaVuSans-Bold.ttf"
-    return ImageFont.truetype(
-        str(Path(__file__).with_name("reference_fonts") / name), size
-    )
+    return ImageFont.truetype(BytesIO(font_data(name)), size)
 
 
 def label(draw, xy, value, size, color, italic=False, max_width=950):

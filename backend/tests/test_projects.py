@@ -14,7 +14,7 @@ from alembic.config import Config
 from app.application.knowledge.service import KnowledgeService
 from app.container import auth_service, knowledge_service
 from app.domain.knowledge import DocumentStorageError
-from app.domain.video import EDITING_DIRECTIONS
+from app.editing_resources import editing_text
 from app.infrastructure.database.models import (
     AccessTokenModel,
     AvatarWorkspaceModel,
@@ -1076,7 +1076,10 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
 
     def storyboard(instructions, text, images, materials):
         data = json.loads(text)
-        assert data["editing_direction"] == EDITING_DIRECTIONS["Детали товара"]
+        assert (
+            data["editing_direction"]
+            == editing_text("style.directions")["Детали товара"]
+        )
         assert "prompt_guides" not in data and data["script"] == "Авторский сценарий"
         assert [m["origin"] for m in data["materials"]] == ["user"]
         assert [entry[0] for entry in materials] == [source_id]
@@ -1093,7 +1096,10 @@ def test_project_video_lifecycle(login, video_model, monkeypatch):
     def edit(instructions, text, images, clips, materials):
         assert len(images) == len(clips) == 2
         data = json.loads(text)
-        assert data["editing_direction"] == EDITING_DIRECTIONS["Детали товара"]
+        assert (
+            data["editing_direction"]
+            == editing_text("style.directions")["Детали товара"]
+        )
         frames = data["first_frames"]
         source, *frame_inputs = list(materials)
         assert source[0] == source_id and source[1] == "markdown" and source[2]
@@ -1394,6 +1400,12 @@ def test_project_mcp_tools_and_scope(login, monkeypatch):
             "structuredContent"
         ]
         assert len(text["text"]) == 8 and text["next_offset"] == 8
+        from app.infrastructure.database.models import DocumentVersionModel
+
+        with session_factory().begin() as session:
+            assert session.get(DocumentVersionModel, UUID(vid)).search_text is None
+        match = call(token, "find_assets", query=text["text"], limit=1)
+        assert not match["isError"] and match["structuredContent"]["items"]
         assert call(issue(other), "read_document", version_id=vid)["isError"]
         project_id = UUID(project.rsplit("/", 1)[1])
         user_id = UUID(client.get("/api/v1/me", headers=owner).json()["id"])

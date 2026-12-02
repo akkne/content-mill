@@ -4,10 +4,11 @@ import base64
 
 from pydantic import Field
 
-from app.application.knowledge.animations import AUTHOR, GeneratedAnimation
+from app.application.knowledge.animations import GeneratedAnimation
 from app.application.videos.production import model_json
 from app.application.videos.reference_plan import Data, LibraryGraphic
 from app.domain.knowledge import InvalidNodeOperation
+from app.editing_resources import editing_text
 
 
 class TemplateMatch(Data):
@@ -71,10 +72,7 @@ def produce_animation(edit, plan, scene):
         match = model_json(
             job.model.generate,
             TemplateMatch,
-            "Match the approved physical action and subject to a template. Return null for template_id "
-            "when the action needs an original mechanism. Independently select two or three distinct "
-            "example_ids from available_style_examples (one if only one exists) whose visual language "
-            "best fits this beat. These movies will guide art direction even for an original mechanism.",
+            editing_text("scene.match"),
             selection,
             [],
         )
@@ -121,17 +119,7 @@ def produce_animation(edit, plan, scene):
             design = model_json(
                 job.model.generate_edit,
                 GeneratedAnimation,
-                AUTHOR
-                + " Implement the exact storyboard action. When style_reference is present, "
-                "adapt its Python source to this scene. Otherwise draw original artwork. "
-                "Each attached image samples a style MP4 left to right. Inspect any intermediate frame "
-                "with inspect_material(version_id=version, at_ms=...). "
-                "Match its palette, type weight, geometry, margins, scale and movement rhythm. "
-                "Use these movies as the authority on visual style, including for new artwork. "
-                "Preserve the narrative action; translate conflicting decorative directions into this style. "
-                "Animate the subject itself. Text labels may support the action. "
-                "The frame argument is already local. Reveal on local_result_frame and hold. "
-                "Use the language of the reel for all visible text.",
+                editing_text("animation.author") + editing_text("scene.animate"),
                 payload,
                 reference_images,
                 [],
@@ -165,14 +153,7 @@ def produce_animation(edit, plan, scene):
             review = model_json(
                 job.model.generate_edit,
                 MotionReview,
-                "The first images are reference strips from the selected style in style_examples order; "
-                "the remaining images are individual candidate frames in sample_frames order. "
-                "Compare the candidate with the references: palette, shape, type, scale, negative space "
-                "and motion rhythm. Mark matches_style false for a different visual language and give "
-                "a concrete correction. Inspect the rendered action against the approved brief. "
-                "Approve only when a legible illustrated object visibly changes state, "
-                "the result lands on the cue, and stays readable at the end. Reject "
-                "a static card or moving lettering alone. Describe any needed correction.",
+                editing_text("scene.review"),
                 {**brief, "style_examples": examples, "sample_frames": indices},
                 [*reference_images, *samples],
                 [],

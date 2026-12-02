@@ -17,6 +17,7 @@ from app.application.videos.reel_media import Word
 from app.application.videos.references import planning_stage
 from app.domain.video import Video
 from app.domain.voice import narration_window_ms
+from app.editing_resources import editing_text
 
 
 class WordInterval(BaseModel):
@@ -116,11 +117,7 @@ def prepare_narration(job: VideoProduction, video: Video):
             alignment = model_json(
                 job.timing_model.generate_storyboard,
                 NarrationTiming,
-                "Align the entire approved narration with the actual recording. Inspect the audio using "
-                "inspect_material(audio_version, at_ms), in successive eight-second windows. Use the supplied "
-                "word recognition times as acoustic anchors. Account for pauses, numbers and recognition "
-                "errors. Return one chronological millisecond interval per script_token in exact order. "
-                "If the recording does not contain the script, return an empty list. Schema is in the input.",
+                editing_text("narration.alignment"),
                 payload,
                 [],
                 [(version, "audio/wav", audio)],

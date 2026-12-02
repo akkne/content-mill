@@ -1043,6 +1043,7 @@ class ReferenceMedia:
         from app.infrastructure.database.repositories.editing_catalog import (
             animation_entry,
         )
+        from app.infrastructure.editing.subtitle_fonts import REFERENCE_FONTS, font_data
 
         visual = scene.visual
         versions = {}
@@ -1106,6 +1107,7 @@ class ReferenceMedia:
                 json.dumps(metadata, ensure_ascii=False, indent=2).encode(),
             ),
             ("frame_worker.py", "document", "plain", WORKER.read_bytes()),
+            *((name, "file", "font/ttf", font_data(name)) for name in REFERENCE_FONTS),
             ("preview.mp4", "video", "video/mp4", preview),
             ("layer.mov", "file", "video/quicktime", layer),
         ]

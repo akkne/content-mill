@@ -4,7 +4,7 @@ from uuid import UUID
 from app.application.knowledge.montage import OUTPUT_ROLE
 from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.domain.project import ProjectNotFound, RevisionConflict
-from app.domain.video import EDITING_DIRECTIONS, REEL_EDIT_STYLE, VIDEO_DURATIONS
+from app.domain.video import EDITING_STYLES, REEL_EDIT_STYLE, VIDEO_DURATIONS
 
 SalesMode = Literal["unassigned", "saas", "implementation"]
 
@@ -102,7 +102,7 @@ class ClientAdministration:
     def save(self, project_id: UUID, revision: int, settings: dict):
         if (
             settings["video_duration"] not in VIDEO_DURATIONS
-            or settings["video_style"] not in EDITING_DIRECTIONS
+            or settings["video_style"] not in EDITING_STYLES
         ):
             raise ValueError("Недопустимые настройки ролика")
         with self.work() as work:
