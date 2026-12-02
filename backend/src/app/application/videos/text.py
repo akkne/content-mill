@@ -22,6 +22,7 @@ from app.domain.video import (
     editing_direction,
     scene_count,
 )
+from app.domain.voice import DEFAULT_SPEED, narration_word_target
 
 VideoText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)
@@ -160,9 +161,20 @@ class VideoTextGenerator:
                 schema = (
                     ReferenceCopy if settings.get("edit_profile") else NarrationCopy
                 )
-                direction = NARRATION_DIRECTION
+                narrator = settings.get("narrator") or {}
+                speed = narrator.get("speed", DEFAULT_SPEED)
+                target = narration_word_target(settings["duration"], speed)
+                revision = settings.get("narration_revision")
+                if revision:
+                    target = revision["target_words"]
+                direction = NARRATION_DIRECTION + (
+                    " Напиши около target_words произносимых слов. Раскрой числа и сокращения. "
+                    "Объём уже рассчитан для скорости рассказчика и включает естественные паузы. "
+                    "Если передан narration_revision, отредактируй предыдущий текст до указанного "
+                    "объёма, сохраняя факты, оговорки и вывод."
+                )
                 if schema is ReferenceCopy:
-                    direction += " Начни с конкретного события или противоречия. Ориентир 1,95–2 произносимых слова в секунду (115–125 в минуту с паузами). Раскрой числа словами. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода. Для каждого фрагмента с фотографией заполни photo: объект, эпоха и место при необходимости, точная опорная фраза, длительность, documentary или illustrative и поисковый запрос. Для каждого фрагмента укажи suggested_format и visual_intent: конкретный предмет, сравнение или действие, которое раскрывает фразу. Привяжи утверждения к фактам проекта. Границы сцен уточнит раскадровщик по записи."
+                    direction += " Начни с конкретного события или противоречия. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода. Для каждого фрагмента с фотографией заполни photo: объект, эпоха и место при необходимости, точная опорная фраза, длительность, documentary или illustrative и поисковый запрос. Для каждого фрагмента укажи suggested_format и visual_intent: конкретный предмет, сравнение или действие, которое раскрывает фразу. Привяжи утверждения к фактам проекта. Границы сцен уточнит раскадровщик по записи."
                 result = self.model.generate(
                     direction
                     + " Верни JSON по output_schema. В script помести речь, в caption — подпись к публикации.",
@@ -177,7 +189,10 @@ class VideoTextGenerator:
                             "method": settings["method"],
                             "product": settings.get("product"),
                             "characters": [p["display_name"] for p in cast],
-                            "narrator": (settings.get("narrator") or {}).get("name"),
+                            "narrator": narrator.get("name"),
+                            "speech_speed": speed,
+                            "target_words": target,
+                            "narration_revision": revision,
                             "context": asdict(context),
                             "materials": materials,
                             "output_schema": schema.model_json_schema(),
