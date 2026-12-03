@@ -26,6 +26,10 @@ from PIL import Image, ImageChops, ImageDraw
         "dial",
         "milestones",
         "rate",
+        "chapter-shutter",
+        "evidence-file",
+        "circle-of-players",
+        "decision-fork",
     ],
 )
 def test_editable_preset_moves_and_holds_its_result(slug, published_release):
