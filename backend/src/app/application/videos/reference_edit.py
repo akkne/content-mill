@@ -645,9 +645,16 @@ class ReferenceEdit:
             },
         )
         if plan.profile == "product-ugc":
-            report["generated_video_model"] = "google/veo3_fast"
+            report["generated_video_model"] = self.settings.get(
+                "product_video_model", "google/veo3_fast"
+            )
             report["new_lipsync_orders"] = sum(s["visible_speech"] for s in shots)
-            report["costs"]["HeyGen"] = None if report["new_lipsync_orders"] else 0
+            report["costs"]["HeyGen"] = (
+                None
+                if report["new_lipsync_orders"]
+                or report["generated_video_model"] == "heygen-video-1"
+                else 0
+            )
         sheets = (
             self.job.reference_renderer.phone_review(film, plan)
             if plan.detail_style

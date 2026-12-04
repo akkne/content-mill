@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -42,7 +43,8 @@ def test_product_folders_pin_latest_owned_versions_with_direct_cards():
         pin_products({"product_ids": [unrelated.id]}, nodes, library, [])
 
 
-def test_product_ad_routes_two_products_and_syncs_only_visible_speech():
+@pytest.mark.parametrize("location_source", [None, "brief", "inferred"])
+def test_product_ad_routes_two_products_and_syncs_only_visible_speech(location_source):
     photos = [uuid4(), uuid4()]
     products = [
         {"id": str(uuid4()), "files": [{"id": str(photo), "format": "image/jpeg"}]}
@@ -97,6 +99,17 @@ def test_product_ad_routes_two_products_and_syncs_only_visible_speech():
         "edit-plan.json": plan.model_dump_json().encode(),
         "narration.wav": b"master",
     }
+    if location_source:
+        video.settings["product_video_model"] = "heygen-video-1"
+        assets["storyboard.json"] = json.dumps(
+            {
+                **board.model_dump(mode="json"),
+                "location_source": location_source,
+                "location": "Florist counter with side light",
+            }
+        ).encode()
+        job.clips.submit.side_effect = ("heygen:first", "heygen:second")
+        job.clips.collect.side_effect = (None, b"first video", b"second video")
     job.artifact.side_effect = lambda _, name: assets[name]
     job.read.side_effect = lambda _, key: ("image/jpeg", key.encode())
     job.preview.render.side_effect = lambda data, _: data
@@ -128,14 +141,32 @@ def test_product_ad_routes_two_products_and_syncs_only_visible_speech():
     job.product_clips.submit_shot.assert_not_called()
     state["stage"] = "ugc_video"
     advance("reference_final")
-    assert [c.args[2] for c in job.product_clips.submit_shot.call_args_list] == [
-        [str(p).encode()] for p in photos
-    ]
+    if location_source:
+        assert all(
+            json.loads(call.args[0])["filming_location"]
+            == "Florist counter with side light"
+            for call in job.frames.submit.call_args_list
+        )
+        assert [c.args[1] for c in job.clips.submit.call_args_list] == [
+            b"first opening",
+            b"second opening",
+        ]
+        assert (
+            job.clips.submit.call_args_list[0].args[2]
+            != job.clips.submit.call_args_list[1].args[2]
+        )
+        assert job.clips.collect.call_count == 3
+        job.product_clips.submit_shot.assert_not_called()
+        job.product_clips.collect.assert_not_called()
+    else:
+        job.clips.submit.assert_not_called()
+        assert [c.args[2] for c in job.product_clips.submit_shot.call_args_list] == [
+            [str(p).encode()] for p in photos
+        ]
     job.precision.submit.assert_called_once()
     job.editor.narration_excerpt.assert_called_once_with(b"master", 0, 3000)
     assert (
         assets["ugc-01-synced.mp4"] == b"synchronised"
         and "ugc-02-synced.mp4" not in assets
     )
-    job.clips.submit.assert_not_called()
     job.lipsync.submit.assert_not_called()

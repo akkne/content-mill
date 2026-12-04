@@ -568,6 +568,8 @@ class VideoProduction:
                 ]:
                     state.pop("operation", None)
                     state["stage"] = retry[1]
+                    if state["stage"] == "ugc_video":
+                        state["video_retry"] = str(uuid4())
                     if state["stage"] == "ugc_sync":
                         state["sync_retry"] = str(uuid4())
                 if state["stage"] == "collect_office" and code == "frame_rejected":

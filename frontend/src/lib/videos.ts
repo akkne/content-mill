@@ -53,11 +53,12 @@ export type ProjectVideo = Omit<VideoCard, "duration" | "platform"> & {
     edit_profile?: "edit" | "numbers" | "story";
     montage_title?: string;
     montage_slug?: string;
+    product_video_model?: string;
     music?: { name: string } | null;
     montage_english_title?: string | null;
     narration_first?: boolean;
     narrator?: {name: string} | null;
-    production?: { narration_measurement?: { recorded_ms: number; target_words: number }; stop_requested?: boolean; photo_issue?: {id:string;scene:number;start_frame:number;end_frame:number;reasons:string[];brief:{subject:string;cue:string;era?:string|null;place?:string|null;query:string;image_type:"documentary"|"illustrative"}}; reel_ms?: number; motion_export?: { project: string }; stage: string; clip_model?: string; index?: number; line?: number; operation?: string; error?: string; failure?: VideoFailure; files?: Record<string, { node: string; version: string }> };
+    production?: { location?: string; narration_measurement?: { recorded_ms: number; target_words: number }; stop_requested?: boolean; photo_issue?: {id:string;scene:number;start_frame:number;end_frame:number;reasons:string[];brief:{subject:string;cue:string;era?:string|null;place?:string|null;query:string;image_type:"documentary"|"illustrative"}}; reel_ms?: number; motion_export?: { project: string }; stage: string; clip_model?: string; index?: number; line?: number; operation?: string; error?: string; failure?: VideoFailure; files?: Record<string, { node: string; version: string }> };
     short_shots?: boolean;
     presenter_photo_id?: string;
     speaker_source_id?: string;

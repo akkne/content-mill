@@ -17,6 +17,8 @@ dependencies = [
   "httpx>=0.27,<1",
   "email-validator>=2.2,<3",
   "fastapi>=0.120,<1",
+  # FastAPI telemetry calls get_logger with positional version and provider.
+  "opentelemetry-api<1.46",
   "uvicorn>=0.35,<1",
   "psycopg[binary]>=3.2,<4",
   "argon2-cffi>=23.1,<26",

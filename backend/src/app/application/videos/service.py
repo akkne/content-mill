@@ -297,6 +297,8 @@ class VideoService:
             nodes = work.knowledge.list(project)
             library = work.videos.sources(project)
             pin_montage(settings, nodes, library, work.knowledge, self.store)
+            if settings.get("montage_slug") == "product-ugc":
+                settings["product_video_model"] = "heygen-video-1"
             materials = pin_products(settings, nodes, library, materials)
             check_product_ad(settings)
             materials = edit_materials(nodes, library, materials)
@@ -723,6 +725,8 @@ class VideoService:
                                 None,
                             ),
                         )
+                    if state["stage"] == "ugc_video" and value == "new_order":
+                        state["video_retry"] = str(uuid4())
                     if state["stage"] == "ugc_sync" and value == "new_order":
                         state["sync_retry"] = str(uuid4())
                     state.pop("error", None)
