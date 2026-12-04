@@ -32,6 +32,7 @@ from app.domain.knowledge import (
     MediaUpload,
     NodeConflict,
     NodeNotFound,
+    product_root_ids,
 )
 from app.domain.media import MAX_MEDIA_BYTES, MEDIA_TYPES, verify_media
 from app.domain.music import mp3_duration_ms
@@ -216,6 +217,49 @@ class KnowledgeService:
             for n in nodes
         ):
             raise NodeConflict
+
+    def create_product(
+        self,
+        project_id: UUID,
+        owner_id: UUID,
+        parent_id: UUID,
+        name: str,
+        description: str,
+    ) -> dict[str, KnowledgeNode]:
+        with self.unit_of_work() as work, ExitStack() as cleanup:
+            self._owned(work, project_id, owner_id)
+            repo = work.repository
+            nodes = repo.list(project_id)
+            if parent_id not in product_root_ids(nodes):
+                raise InvalidNodeOperation("Выберите папку товаров проекта")
+            self._unique(nodes, parent_id, name)
+            folder = repo.create(project_id, parent_id, "folder", name)
+            card = create_entry(
+                project_id,
+                folder.id,
+                ExampleEntry(
+                    "description",
+                    None,
+                    "Описание товара.md",
+                    "document",
+                    description.encode(),
+                    "markdown",
+                ),
+                repo,
+                self.store,
+                cleanup,
+            )
+            photos = repo.create(
+                project_id,
+                folder.id,
+                "folder",
+                "Фото товара",
+                "photos",
+                "Product photos",
+            )
+            work.commit()
+            cleanup.pop_all()
+            return {"folder": folder, "description": card, "photos": photos}
 
     def create_node(
         self,

@@ -23,6 +23,7 @@ from app.presentation.http.schemas.knowledge import (
     DocumentInput,
     MoveInput,
     NodeInput,
+    ProductInput,
     RenameInput,
     VersionResponse,
 )
@@ -140,6 +141,26 @@ def tree(
     except ProjectNotFound as error:
         raise translate(error) from error
     return {"items": nodes}
+
+
+@router.post("/products", status_code=201)
+def create_product(
+    project_id: UUID,
+    payload: ProductInput,
+    user: CurrentUser,
+    service: KnowledgeServiceDependency,
+):
+    try:
+        return service.create_product(
+            project_id, user.id, payload.parent_id, payload.name, payload.description
+        )
+    except (
+        ProjectNotFound,
+        InvalidNodeOperation,
+        NodeConflict,
+        DocumentStorageError,
+    ) as error:
+        raise translate(error) from error
 
 
 @router.post("", status_code=201)

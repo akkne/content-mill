@@ -1,5 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ProductForm } from "../../knowledge/product-form";
+import { productRoots } from "../../knowledge/product-roots";
 import { optionLabel } from "../video-labels";
 import { useTranslator } from "@/app/interface-language";
 import { EditingMaterials } from "../editing-materials";
@@ -49,6 +52,9 @@ export function Wizard({
   const selectedStyle = data.montages.find(m => m.id === montage);
   const productAd = selectedStyle?.slug === "product-ugc";
   const [productIds, setProductIds] = useState<string[]>([]);
+  const router = useRouter();
+  const productRoot = productRoots(data.folders)[0];
+  const [creatingProduct, setCreatingProduct] = useState(false);
   const products = data.knowledge_products.filter(item => productIds.includes(item.id));
   const styleName = selectedStyle
     ? t(selectedStyle.name, selectedStyle.english ?? selectedStyle.name)
@@ -108,6 +114,12 @@ export function Wizard({
   const recording = recordings.find(source => source.id === recordingId);
   return (
     <>
+      {creatingProduct && productRoot && <ProductForm project={projectId} parent={productRoot.id} onCancel={() => setCreatingProduct(false)}
+        onSave={card => {
+          setProductIds(previous => [...previous, card.folder.id]);
+          setCreatingProduct(false);
+          router.refresh();
+        }} />}
       <h1 className={pageTitle}>{t("Создать ролик", "Create video")}</h1>
       <p className={pageLead}>
         {t("Ваши материалы, голос бренда и подходящий формат.", "Your materials, brand voice and preferred format.")}
@@ -202,7 +214,10 @@ export function Wizard({
                       onChange={event => setProductIds(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
                     {item.name}
                   </label>)}
-                  {!data.knowledge_products.length && <span className="text-sm text-muted">{t("Добавьте карточку или папку с описанием и фото в «Бренд → Товары».", "Add a product card or a folder with details and photos under Brand → Products.")}</span>}
+                  {productRoot && <button type="button" className={secondaryButton + " w-fit"} onClick={() => setCreatingProduct(true)}>
+                    {t("+ Товар", "+ Product")}
+                  </button>}
+                  {!productRoot && !data.knowledge_products.length && <span className="text-sm text-muted">{t("Добавьте карточку или папку с описанием и фото в «Бренд → Товары».", "Add a product card or a folder with details and photos under Brand → Products.")}</span>}
                 </fieldset>
               </div>
               <div className="grid gap-2">

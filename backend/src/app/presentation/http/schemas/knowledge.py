@@ -28,6 +28,18 @@ class RenameInput(BaseModel):
         return NodeInput.clean_name(value)
 
 
+class ProductInput(RenameInput):
+    parent_id: UUID
+    description: str = Field(min_length=1, max_length=20000)
+
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Добавьте описание товара")
+        return value.strip()
+
+
 class MoveInput(BaseModel):
     new_parent_id: UUID | None = None
 

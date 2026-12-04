@@ -12,6 +12,8 @@ import { DocumentEditor } from "./document-editor";
 import { DocumentBody } from "./file-preview";
 import { FolderIcon, FileIcon } from "./file-icons";
 import { FolderProfile } from "./folder-profile";
+import { ProductForm } from "./product-form";
+import { productRoots } from "./product-roots";
 import { VoicePicker } from "./voice-picker";
 import { isPreviewable, QuickLook } from "./quick-look";
 import { MediaPreview } from "./media-preview";
@@ -30,20 +32,6 @@ const folderButton =
 export function KnowledgeBrowser({ initialFolder, initial, initialSources, projectId, projectCode, projectName, avatarProjects, avatarAssignments, libraryVoices }: { initialFolder?: string; avatarAssignments?: Record<string, string[]>; libraryVoices?: SavedVoice[]; avatarProjects?: Project[]; initialSources: ContextSources; initial: KnowledgeNode[]; projectId: string; projectCode: string; projectName: string }) {
   const locale = useInterfaceLanguage();
   const t = useTranslator();
-  function displayName(node: KnowledgeNode) {
-    if (node.english_name) return t(node.name,node.english_name);
-    if (node.folder_role === "animation_library") return t(node.name,"Animations");
-    const defaults: Record<string,string> = {
-      "Аватары":"Avatars", "Голоса":"Voices", "Одежда":"Wardrobe", "Разрешения":"Permissions",
-      "Лицо крупным планом":"Face close-ups", "В полный рост":"Full body", "Дополнительные ракурсы":"Additional angles",
-      "Сгенерированные фотографии":"Generated photos", "Описание аватара.md":"Avatar description.md",
-    };
-    if (node.folder_role === "montage" && node.name === "Монтаж") return t(node.name, "Editing");
-    if (node.folder_role === "montage_outputs" && node.name === "Готовые работы") return t(node.name, "Completed works");
-    if (node.folder_role === "montage_works" && node.name === "Готовые работы.md") return t(node.name, "Completed works.md");
-    if(!["avatars","voices","photos","wardrobe","consent"].includes(node.folder_role??"") && !(node.kind==="document" && node.name==="Описание аватара.md")) return node.name;
-    return t(node.name, defaults[node.name]??node.name);
-  }
   const picker = useRef<HTMLInputElement>(null);
   const [mediaId, setMediaId] = useState<string | null>(null);
   const [sources, setSources] = useState(initialSources);
@@ -76,6 +64,27 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
   const folderLabel = labelsByRole[role] ?? t("Папка", "Folder");
   const mediaOnly = ["voice", "photos", "outfit"].includes(role);
   const folders = nodes.filter((node) => node.kind === "folder");
+  const roots = productRoots(folders);
+  const productRoot = roots.find(item => item.id === folderId) ??
+    (!folderId || roots.some(item => item.parent_id === folderId) ? roots[0] : undefined);
+  const [creatingProduct, setCreatingProduct] = useState(false);
+  function displayName(node: KnowledgeNode) {
+    if (node.name === "Описание товара.md" && roots.some(root => root.id === byId.get(node.parent_id ?? "")?.parent_id)) return t(node.name, "Product description.md");
+    if (roots.some(root => root.id === node.id)) return t(node.name, "Products");
+    if (roots.some(root => root.parent_id === node.id)) return t(node.name, "Brand");
+    if (node.english_name) return t(node.name,node.english_name);
+    if (node.folder_role === "animation_library") return t(node.name,"Animations");
+    const defaults: Record<string,string> = {
+      "Аватары":"Avatars", "Голоса":"Voices", "Одежда":"Wardrobe", "Разрешения":"Permissions",
+      "Лицо крупным планом":"Face close-ups", "В полный рост":"Full body", "Дополнительные ракурсы":"Additional angles",
+      "Сгенерированные фотографии":"Generated photos", "Описание аватара.md":"Avatar description.md",
+    };
+    if (node.folder_role === "montage" && node.name === "Монтаж") return t(node.name, "Editing");
+    if (node.folder_role === "montage_outputs" && node.name === "Готовые работы") return t(node.name, "Completed works");
+    if (node.folder_role === "montage_works" && node.name === "Готовые работы.md") return t(node.name, "Completed works.md");
+    if(!["avatars","voices","photos","wardrobe","consent"].includes(node.folder_role??"") && !(node.kind==="document" && node.name==="Описание аватара.md")) return node.name;
+    return t(node.name, defaults[node.name]??node.name);
+  }
   const orderedFolders: KnowledgeNode[] = [];
   function visit(parentId: string | null) {
     folders.filter((node) => node.parent_id === parentId).sort((a, b) => a.name.localeCompare(b.name, locale))
@@ -369,6 +378,9 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
                   event.target.value = "";
                 }}
               />
+              {!query && productRoot && !avatarProjects && <button className={primaryButton} disabled={pending} onClick={() => setCreatingProduct(true)} type="button">
+                {t("+ Товар", "+ Product")}
+              </button>}
               {!query && downloadLink(folder)}
               <button className={secondaryButton} disabled={pending || role === "wardrobe"} onClick={() => picker.current?.click()}>
                 {t("Загрузить файл", "Upload file")}
@@ -381,6 +393,12 @@ export function KnowledgeBrowser({ initialFolder, initial, initialSources, proje
               </button>
             </div>
           </div>
+          {creatingProduct && productRoot && <ProductForm project={projectId} parent={productRoot.id} onCancel={() => setCreatingProduct(false)}
+            onSave={(card, images) => {
+              setNodes(previous => [...previous, card.folder, card.description, card.photos, ...images]);
+              setCreatingProduct(false);
+              enter(card.folder.id);
+            }} />}
           {addingProfile && role === "voices" && folderId && (
             <VoicePicker project={projectId} onClose={() => setAddingProfile(false)}
               onSave={(node, items) => { setNodes(items); enter(node.id); }} />

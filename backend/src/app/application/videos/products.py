@@ -1,17 +1,11 @@
 """Resolve product folders and individual cards inside the current project's brand."""
 
+from app.domain.knowledge import product_root_ids
 from app.domain.video import InvalidVideo
 
 
 def product_catalog(nodes, versions):
-    brands = {n.id for n in nodes if n.parent_id is None and n.name == "Бренд"}
-    roots = {
-        n.id
-        for n in nodes
-        if n.parent_id in brands
-        and n.kind == "folder"
-        and n.name in {"Продукты", "Товары"}
-    }
+    roots = product_root_ids(nodes)
     by_id = {n.id: n for n in nodes}
     entries = {n.id: [] for n in nodes if n.parent_id in roots}
     latest = {}
