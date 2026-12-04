@@ -47,6 +47,9 @@ export function Wizard({
   };
   const [montage, setMontage] = useState(data.montages.find(m => m.id === initialMontage)?.id ?? data.montages[0]?.id ?? "");
   const selectedStyle = data.montages.find(m => m.id === montage);
+  const productAd = selectedStyle?.slug === "product-ugc";
+  const [productIds, setProductIds] = useState<string[]>([]);
+  const products = data.knowledge_products.filter(item => productIds.includes(item.id));
   const styleName = selectedStyle
     ? t(selectedStyle.name, selectedStyle.english ?? selectedStyle.name)
     : t("Братья Мишлен (при запуске)", "Michelin brothers (on launch)");
@@ -55,7 +58,9 @@ export function Wizard({
   const savedIds = new Set(data.sources.map(source => source.id));
   const sources = [...uploadedSources.filter(source => !savedIds.has(source.id)), ...data.sources];
   const [manualSelection, setManualSelection] = useState(() => [
-    ...data.folders.filter(f => !f.parent_id && ["Промпты", "Бренд"].includes(f.name)).map(f => f.id),
+    ...data.folders.filter(f => (!f.parent_id && f.name === "Промпты") ||
+      (data.folders.some(parent => parent.id === f.parent_id && !parent.parent_id && parent.name === "Бренд") && !["Продукты", "Товары"].includes(f.name))).map(f => f.id),
+    ...data.sources.filter(s => data.folders.some(f => f.id === s.parent_id && !f.parent_id && f.name === "Бренд")).map(s => s.id),
     ...data.sources.filter(source => source.selected).map(source => source.id),
   ]);
   const [excludedCastFolders, setExcludedCastFolders] = useState<string[]>([]);
@@ -92,10 +97,11 @@ export function Wizard({
   const [pending, start] = useTransition();
   const saving = pending || opening;
   const selectedVersions = resolveMaterials(selection, data.folders, sources, avatarFolders);
+  for (const product of products) for (const id of product.versions) selectedVersions.add(id);
   const attachments = sources.filter(source => selectedVersions.has(source.id));
   const materialCount = attachments.length + 1 + Number(!!music);
   const photos = attachments.filter(source => source.format?.startsWith("image/"));
-  const selectedPhoto = photos.find(photo => photo.id === productPhoto);
+  const selectedPhoto = productAd ? undefined : photos.find(photo => photo.id === productPhoto);
   const castFaces = photos.filter(photo => photo.character_id && avatarFolders.has(photo.character_id) && photo.path?.includes("/Лицо крупным планом/"));
   const portrait = photos.find(photo => photo.id === portraitId) ?? (castFaces.length === 1 ? castFaces[0] : undefined);
   const recordings = attachments.filter(source => source.format?.startsWith("video/"));
@@ -124,13 +130,18 @@ export function Wizard({
             e.preventDefault();
             if (saving || uploading) return;
             if(cast.some(r=>!r.character_id)){setError(t("Выберите аватар в каждой строке.","Choose an avatar for each row."));setStep(0);return;}
+            if (productAd && !products.length) {
+              setError(t("Выберите хотя бы один товар из базы знаний.", "Select at least one product from the knowledge base."));
+              setStep(0);
+              return;
+            }
             if (selectedVersions.size > 100) {
               setError(t("Выберите не более 100 файлов для ролика.", "Select up to 100 files for the video."));
               setStep(0);
               return;
             }
             if (step === 2 && !recording && !portrait) {
-              setError(t("Для четырёх окон ведущего выберите его портрет или запись.", "Choose a presenter portrait or recording for the four appearances."));
+              setError(t("Выберите портрет ведущего или запись.", "Choose a presenter portrait or recording."));
               setStep(0);
               return;
             }
@@ -175,7 +186,7 @@ export function Wizard({
                   {t("Проект", "Project")}
                   <input className={field} disabled value={data.project} />
                 </label>
-                <label className={fieldLabel}>
+                {!productAd && !products.length && data.products.length > 0 && <label className={fieldLabel}>
                   {t("Товар или услуга", "Product or service")}
                   <select className={field} name="product">
                     <option value="">{t("Не выбран", "None selected")}</option>
@@ -183,7 +194,16 @@ export function Wizard({
                       <option key={p}>{p}</option>
                     ))}
                   </select>
-                </label>
+                </label>}
+                <fieldset className="grid gap-2">
+                  <legend className={fieldLabel}>{t("Товары из базы знаний", "Knowledge base products")}</legend>
+                  {data.knowledge_products.map(item => <label key={item.id} className="flex items-center gap-2">
+                    <input type="checkbox" name="product_ids" value={item.id} checked={productIds.includes(item.id)}
+                      onChange={event => setProductIds(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
+                    {item.name}
+                  </label>)}
+                  {!data.knowledge_products.length && <span className="text-sm text-muted">{t("Добавьте карточку или папку с описанием и фото в «Бренд → Товары».", "Add a product card or a folder with details and photos under Brand → Products.")}</span>}
+                </fieldset>
               </div>
               <div className="grid gap-2">
                 {data.montages.length > 0 && <label className={fieldLabel}>
@@ -295,14 +315,14 @@ export function Wizard({
                 </select>
                 {portrait && <input type="hidden" name="presenter_photo_id" value={portrait.id} />}
               </label>}
-              <label className={fieldLabel}>
+              {!productAd && <label className={fieldLabel}>
                 {t("Фото товара для показа в ролике", "Product photo to show in the video")}
                 <select className={field} value={selectedPhoto?.id ?? ""} onChange={e => setProductPhoto(e.target.value)}>
                   <option value="">{t("Без фотовставки", "No photo cutaway")}</option>
                   {photos.map(photo => <option key={photo.id} value={photo.id}>{photo.name} · v{photo.version}</option>)}
                 </select>
                 <span className="text-sm font-normal text-muted">{t("Выбери изображение из материалов выше. В нужный момент зритель увидит оригинал на весь экран поверх звуковой дорожки.", "Choose an image from the materials above. The original appears full-screen at the relevant moment while the audio continues.")}</span>
-              </label>
+              </label>}
               {selectedPhoto && <input type="hidden" name="product_photo_id" value={selectedPhoto.id} />}
               {Array.from(selectedVersions, id => <input key={id} type="hidden" name="sources" value={id} />)}
             </div>
@@ -346,7 +366,7 @@ export function Wizard({
               {[
                 ...(montage ? [[t("Шаблон монтажа", "Editing template"), selectedStyle ? t(selectedStyle.name, selectedStyle.english ?? selectedStyle.name) : ""]] : []),
                 [t("Идея", "Idea"), title],
-                [t("Товар", "Product"), review?.get("product") || t("Не выбран", "None selected")],
+                [t("Товар", "Product"), products.map(item => item.name).join(", ") || review?.get("product") || t("Не выбран", "None selected")],
                 [
                   t("Формат", "Format"),
                   optionLabel(String(review?.get("method") ?? ""), t) + " · " + optionLabel(String(review?.get("platform") ?? ""), t),
@@ -374,7 +394,7 @@ export function Wizard({
                 <ul className="mt-2 grid max-h-52 gap-1 overflow-auto text-sm"><EditingMaterials styleName={styleName} trackName={music?.track.name} />{attachments.map(file=><li key={file.id}>{file.path??file.name} · v{file.version}</li>)}</ul>
               </details>}
               <p className="text-muted">
-                {recording ? t("Используем всю запись ведущего. Склейки, титры и графика привязаны к словам.", "The full presenter recording sets the timing for cuts, captions and graphics.") : t("Одна озвучка задаёт таймкоды для титров и графики. После утверждения черновика HeyGen создаст четыре коротких фрагмента ведущего и отдельно синхронизирует губы.", "One narration track sets the timing for captions and graphics. After you approve the preview, HeyGen creates four short presenter clips and lip-syncs each one.")}
+                {productAd ? t("Veo создаст сцены по выбранным товарам. HeyGen синхронизирует губы в кадрах с речью.", "Veo generates scenes from your selected products. HeyGen lip-syncs shots with visible speech.") : recording ? t("Используем всю запись ведущего. Склейки, титры и графика привязаны к словам.", "The full presenter recording sets the timing for cuts, captions and graphics.") : t("Одна озвучка задаёт таймкоды для титров и графики. После утверждения черновика HeyGen создаст четыре коротких фрагмента ведущего и отдельно синхронизирует губы.", "One narration track sets the timing for captions and graphics. After you approve the preview, HeyGen creates four short presenter clips and lip-syncs each one.")}
               </p>
             </div>
           )}

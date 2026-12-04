@@ -19,6 +19,11 @@ from app.application.projects.ports import ProjectUnitOfWorkFactory
 from app.application.videos.cancellation import INTERRUPTIBLE_STAGES
 from app.application.videos.cast import cast_options, narrator_voice, resolve_cast
 from app.application.videos.presenter_photo import approve_photo
+from app.application.videos.products import (
+    check_product_ad,
+    pin_products,
+    product_catalog,
+)
 from app.application.videos.references import planning_stage
 from app.domain.project import ProjectContext, ProjectNotFound
 from app.domain.video import (
@@ -292,6 +297,8 @@ class VideoService:
             nodes = work.knowledge.list(project)
             library = work.videos.sources(project)
             pin_montage(settings, nodes, library, work.knowledge, self.store)
+            materials = pin_products(settings, nodes, library, materials)
+            check_product_ad(settings)
             materials = edit_materials(nodes, library, materials)
             speaker = settings.get("speaker_source_id")
             if speaker:
@@ -376,7 +383,9 @@ class VideoService:
                     settings["presenter_photo_id"] = str(portrait)
                 if assemble and not speaker and not portrait:
                     raise InvalidVideo(
-                        "Для четырёх окон ведущего выберите его портрет или запись."
+                        "Выберите портрет ведущего или запись."
+                        if settings.get("montage_slug") == "product-ugc"
+                        else "Для четырёх окон ведущего выберите его портрет или запись."
                     )
             settings = {
                 **settings,
@@ -445,6 +454,7 @@ class VideoService:
                 raise ProjectNotFound
             context = work.repository.context(project)
             nodes = work.knowledge.list(project)
+            versions = work.videos.sources(project)
             _, ignored = edit_folders(nodes)
             by_id = {n.id: n for n in nodes}
 
@@ -471,7 +481,12 @@ class VideoService:
                 "project": current.name,
                 "options": OPTIONS,
                 "montages": [
-                    {"id": n.id, "name": n.name, "english": n.english_name}
+                    {
+                        "id": n.id,
+                        "name": n.name,
+                        "english": n.english_name,
+                        "slug": n.folder_role.removeprefix("style:"),
+                    }
                     for n in style_folders(nodes)
                 ],
                 "defaults": {
@@ -486,6 +501,14 @@ class VideoService:
                     for n in nodes
                     if n.kind == "folder" and n.id not in ignored
                 ],
+                "knowledge_products": [
+                    {
+                        "id": p["id"],
+                        "name": p["name"],
+                        "versions": [str(v.id) for v in p["versions"]],
+                    }
+                    for p in product_catalog(nodes, versions)
+                ],
                 "products": [p.name for p in context.products],
                 "sources": [
                     {
@@ -496,7 +519,7 @@ class VideoService:
                         **source_labels(s.node_id),
                         "selected": s.id in context.source_version_ids,
                     }
-                    for s in work.videos.sources(project)
+                    for s in versions
                     if s.node_id not in ignored
                 ],
             }
@@ -621,8 +644,11 @@ class VideoService:
                         or video.settings.get("speaker_source_id")
                     ):
                         raise InvalidVideo(
-                            "Для четырёх окон ведущего выберите его портрет или запись."
+                            "Выберите портрет ведущего или запись."
+                            if video.settings.get("montage_slug") == "product-ugc"
+                            else "Для четырёх окон ведущего выберите его портрет или запись."
                         )
+                    check_product_ad(video.settings)
                     self.check_assembly(video.settings)
                     if video.settings.get("narration_first") and not video.settings.get(
                         "narrator"
@@ -671,7 +697,9 @@ class VideoService:
                         if photo := state.get("office", {}).get("photo"):
                             approve_photo(work, project, photo)
                         state["stage"] = (
-                            "reference_presenter"
+                            "ugc_video"
+                            if video.settings.get("montage_slug") == "product-ugc"
+                            else "reference_presenter"
                             if state.get("face_indices", True)
                             else "reference_final"
                         )
@@ -695,6 +723,8 @@ class VideoService:
                                 None,
                             ),
                         )
+                    if state["stage"] == "ugc_sync" and value == "new_order":
+                        state["sync_retry"] = str(uuid4())
                     state.pop("error", None)
                     if state.get("motion_export") and state.get("failure", {}).get(
                         "terminal"

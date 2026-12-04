@@ -31,6 +31,7 @@ export async function createVideo(project: string, data: FormData) {
     duration: Number(data.get("duration")),
     music: data.has("music") ? JSON.parse(String(data.get("music"))) : undefined,
     characters: JSON.parse(String(data.get("characters") || "[]")),
+    product_ids: data.getAll("product_ids"),
     sources: data.getAll("sources"),
     assemble: data.get("action") === "assemble",
   });

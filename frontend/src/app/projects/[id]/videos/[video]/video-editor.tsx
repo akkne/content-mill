@@ -80,6 +80,13 @@ export function VideoEditor({
     precision: t("Синхронизация губ готового клипа", "Lip-syncing the generated clip"),
     collect_precision: t("Получение клипа с синхронизацией губ", "Retrieving the lip-synced clip"),
     reference_precision: t("Синхронизация губ ведущего · HeyGen Precision", "Presenter lip sync · HeyGen Precision"),
+    ugc_plan: t("Раскадровка рекламы", "Planning the product ad"),
+    ugc_frame: t("Стартовый кадр", "Creating the opening frame"),
+    ugc_collect_frame: t("Получение стартового кадра", "Retrieving the opening frame"),
+    ugc_video: t("Сцена товара · Veo", "Product shot · Veo"),
+    ugc_collect_video: t("Получение сцены · Veo", "Retrieving the Veo shot"),
+    ugc_sync: t("Синхронизация губ · HeyGen", "Lip sync · HeyGen"),
+    ugc_collect_sync: t("Получение синхронизации губ", "Retrieving the lip-synced shot"),
     reference_presenter: t("Четыре появления ведущего", "Generating four presenter appearances"),
     reference_final: t("Финальный монтаж", "Rendering the final edit"),
     reference_analysis: t("Анализ визуальных референсов", "Analyzing visual references"),
@@ -107,10 +114,10 @@ export function VideoEditor({
   const stoppedStage = failure?.stage ?? production?.stage ?? "";
   const resumeStage = production?.stage ?? "";
   const referenceOrder = ["reference_presenter", "reference_precision"].includes(resumeStage);
-  const polling = (resumeStage.startsWith("collect") || referenceOrder) && !!production?.operation;
-  const newOrder = ["reference_office", "narration", "frame", "submit", "sync", "precision", "speech"].includes(resumeStage);
+  const polling = (resumeStage.startsWith("collect") || resumeStage.startsWith("ugc_collect_") || referenceOrder) && !!production?.operation;
+  const newOrder = ["ugc_frame", "ugc_video", "ugc_sync", "reference_office", "narration", "frame", "submit", "sync", "precision", "speech"].includes(resumeStage);
   const sceneStage = ["frame", "collect_frame", "submit", "collect", "speech", "collect_speech", "sync", "collect_sync", "mix_speech", "dub"].includes(stoppedStage);
-  const uncertainOrder = (referenceOrder && reason === "lipsync_failed") || ["reference_presenter", "reference_precision", "reference_office", "precision", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
+  const uncertainOrder = (referenceOrder && reason === "lipsync_failed") || ["ugc_frame", "ugc_video", "ugc_sync", "reference_presenter", "reference_precision", "reference_office", "precision", "narration", "frame", "submit", "sync"].includes(resumeStage) && !production?.operation && stoppedStage === resumeStage && ["order_unconfirmed", "network", "timeout"].includes(reason);
   const failed = item.status === "failed";
   const stopped = item.status === "stopped";
   const draft = item.status === "draft";
@@ -299,9 +306,9 @@ export function VideoEditor({
         ) : approval ? (
           <div className={workPanel + " grid gap-4"}>
             <h2 className="text-xl font-bold">{t("Проверка монтажного черновика", "Review your edit preview")}</h2>
-            <p>{t("Проверьте ритм, цифры и субтитры в плеере. Для каждого из четырёх фрагментов оплачиваются генерация ведущего и отдельная синхронизация губ по озвучке.", "Check the pacing, numbers and captions in the player. Each of the four clips has two billable steps: presenter generation and lip sync against the narration.")}</p>
+            <p>{item.settings.montage_slug === "product-ugc" ? t("Проверьте товары, кадры и титры. После утверждения Veo создаст видео, а HeyGen синхронизирует губы в сценах с видимой речью.", "Review the products, frames and captions. Approval starts Veo video generation and HeyGen lip sync for visible speech.") : t("Проверьте ритм, цифры и субтитры в плеере. Для каждого из четырёх фрагментов оплачиваются генерация ведущего и отдельная синхронизация губ по озвучке.", "Check the pacing, numbers and captions in the player. Each of the four clips has two billable steps: presenter generation and lip sync against the narration.")}</p>
             <button className={primaryButton} disabled={pending} onClick={() => act("assemble")}>
-              {t("Утвердить и заказать ведущего · платно", "Approve and order presenter clips · paid")}
+              {item.settings.montage_slug === "product-ugc" ? t("Утвердить и сгенерировать рекламу · платно", "Approve and generate ad · paid") : t("Утвердить и заказать ведущего · платно", "Approve and order presenter clips · paid")}
             </button>
           </div>
         ) : draft || tab === "script" ? (

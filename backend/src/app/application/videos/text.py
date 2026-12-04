@@ -2,6 +2,7 @@ import base64
 import json
 from dataclasses import asdict
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -173,7 +174,18 @@ class VideoTextGenerator:
                     "Если передан narration_revision, отредактируй предыдущий текст до указанного "
                     "объёма, сохраняя факты, оговорки и вывод."
                 )
-                if schema is ReferenceCopy:
+                product_style = {}
+                if settings.get("montage_slug") == "product-ugc":
+                    product_style = {
+                        s["name"]: self.files.read(scope, UUID(s["id"]), 0, 20000)[
+                            "text"
+                        ]
+                        for s in settings.get("montage_prompts", [])
+                        if s["name"] == "Правила стиля.md"
+                    }
+                    schema = NarrationCopy
+
+                elif schema is ReferenceCopy:
                     direction += " Начни с конкретного события или противоречия. Оставь 0,3–0,6 с на смысловых поворотах. Раздели речь на дословные смысловые действия: опорное слово, экранная форма чисел и источник факта или пометка об условном примере. Уточни допущение до последнего вывода. Для каждого фрагмента с фотографией заполни photo: объект, эпоха и место при необходимости, точная опорная фраза, длительность, documentary или illustrative и поисковый запрос. Для каждого фрагмента укажи suggested_format и visual_intent: конкретный предмет, сравнение или действие, которое раскрывает фразу. Привяжи утверждения к фактам проекта. Границы сцен уточнит раскадровщик по записи."
                 result = self.model.generate(
                     direction
@@ -188,6 +200,8 @@ class VideoTextGenerator:
                             "platform": settings["platform"],
                             "method": settings["method"],
                             "product": settings.get("product"),
+                            "selected_products": settings.get("selected_products", []),
+                            **({"style": product_style} if product_style else {}),
                             "characters": [p["display_name"] for p in cast],
                             "narrator": narrator.get("name"),
                             "speech_speed": speed,

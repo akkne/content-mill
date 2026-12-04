@@ -23,6 +23,7 @@ class VideoInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     title: str = Field(min_length=1, max_length=180)
     brief: str = Field(default="", max_length=2000)
+    product_ids: list[UUID] = Field(default_factory=list, max_length=100)
     product: str = Field(default="", max_length=200)
     platform: str = "Instagram Reels"
     method: str = "Проблема → решение"

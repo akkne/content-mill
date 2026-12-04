@@ -46,6 +46,7 @@ from app.editing_resources import editing_direction, editing_text
 
 if TYPE_CHECKING:
     from app.application.videos.photo_selection import PhotoCatalog
+    from app.application.videos.product_ad import ProductVideoGenerator
     from app.application.videos.reference_edit import ReferenceRenderer
 
 
@@ -409,6 +410,7 @@ class VideoProduction:
         missing_model_error: str = "codex_unavailable",
         motion: MotionRenderer | None = None,
         reel_media: ReelMedia | None = None,
+        product_clips: "ProductVideoGenerator | None" = None,
         legacy_clip_result: Callable[[str], bytes | None] | None = None,
         style_guide: GuideReader | None = None,
         direction=editing_direction,
@@ -416,6 +418,7 @@ class VideoProduction:
         precision: PrecisionSync | None = None,
         describe_error: Callable[[BaseException, str], dict],
     ):
+        self.product_clips = product_clips
         self.photo_catalog = photo_catalog
         self.reference_renderer = reference_renderer
         self.timing_model = timing_model
@@ -454,6 +457,9 @@ class VideoProduction:
                     "narration",
                     "sync",
                     "precision",
+                    "ugc_frame",
+                    "ugc_video",
+                    "ugc_sync",
                     "reference_office",
                     "overlay_design",
                     "overlay_animate",
@@ -489,6 +495,7 @@ class VideoProduction:
                     stack.callback(claim_active.reset, claim_active.set(active))
                 if state["stage"] in {
                     "script",
+                    "ugc_plan",
                     "reference_source",
                     "reference_plan",
                     "reference_photo_search",
@@ -533,6 +540,9 @@ class VideoProduction:
                     else:
                         state.pop("operation", None)
                 if state["stage"] in {
+                    "ugc_frame",
+                    "ugc_video",
+                    "ugc_sync",
                     "reference_office",
                     "overlay_design",
                     "overlay_animate",
@@ -548,6 +558,18 @@ class VideoProduction:
                         state["clip_model"] = attempted["clip_model"]
                     for key in ("operation", "submitted", "stage"):
                         state[key] = attempted[key]
+                retry_product_stage = {
+                    "ugc_collect_frame": ("frame_rejected", "ugc_frame"),
+                    "ugc_collect_video": ("clip_rejected", "ugc_video"),
+                    "ugc_collect_sync": ("lipsync_failed", "ugc_sync"),
+                }
+                if (retry := retry_product_stage.get(state["stage"])) and code == retry[
+                    0
+                ]:
+                    state.pop("operation", None)
+                    state["stage"] = retry[1]
+                    if state["stage"] == "ugc_sync":
+                        state["sync_retry"] = str(uuid4())
                 if state["stage"] == "collect_office" and code == "frame_rejected":
                     state.pop("operation", None)
                     state["stage"] = "reference_office"
@@ -779,6 +801,10 @@ class VideoProduction:
     def step(self, video: Video):
         state = video.settings["production"]
         stage = state["stage"]
+        if stage.startswith("ugc_"):
+            from app.application.videos.product_ad import ProductAd
+
+            return ProductAd(self, video).step()
         if stage == "script":
             return self.prepare_script(video)
         if stage in {"narration", "collect_narration", "narration_timing"}:

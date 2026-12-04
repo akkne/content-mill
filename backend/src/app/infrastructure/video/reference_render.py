@@ -444,6 +444,10 @@ def render_files(
                                 )
                             )
                             stack.callback(decoder.terminate)
+                        elif draft and plan.profile == "product-ugc":
+                            still = ImageOps.fit(
+                                photo(images[f"ugc-opening-{idx}"]), SIZE
+                            ).convert("RGB")
                         elif kind == "face" and draft and "presenter-office" in images:
                             still = ImageOps.fit(
                                 photo(images["presenter-office"]), SIZE

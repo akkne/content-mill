@@ -46,6 +46,7 @@ from app.infrastructure.providers.media.heygen_lipsync import HeyGenLipSync
 from app.infrastructure.providers.media.heygen_video import HeyGenVideo
 from app.infrastructure.providers.media.polza_media import PolzaMedia
 from app.infrastructure.providers.media.polza_nano_banana import PolzaNanoBanana21
+from app.infrastructure.providers.media.polza_veo_fast import PolzaVeoFast
 from app.infrastructure.providers.model_health import active_probes
 from app.infrastructure.providers.speech.lumean import LumeanElevenLabs
 from app.infrastructure.providers.text.astra_script import AstraCli
@@ -175,6 +176,7 @@ def video_production() -> VideoProduction:
             models.get(selected), agent_files(), read_style_guide, montage_direction
         ),
         missing_model_error=missing,
+        product_clips=PolzaVeoFast(api),
         legacy_clip_result=partial(
             api.collect, limit=64 * 1024 * 1024, rejected="clip_rejected"
         ),

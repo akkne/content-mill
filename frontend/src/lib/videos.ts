@@ -18,7 +18,8 @@ export type VideoSource = {
 export type VideoOptions = {
   project: string;
   products: string[];
-  montages: { id: string; name: string; english: string | null }[];
+  knowledge_products: { id: string; name: string; versions: string[] }[];
+  montages: { id: string; slug: string; name: string; english: string | null }[];
   folders: { id: string; parent_id: string | null; name: string }[];
   sources: VideoSource[];
   avatars: {id:string;name:string;default_voice_id:string|null}[];
@@ -51,6 +52,7 @@ export type ProjectVideo = Omit<VideoCard, "duration" | "platform"> & {
   settings: {
     edit_profile?: "edit" | "numbers" | "story";
     montage_title?: string;
+    montage_slug?: string;
     music?: { name: string } | null;
     montage_english_title?: string | null;
     narration_first?: boolean;
