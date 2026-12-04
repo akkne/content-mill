@@ -93,11 +93,24 @@ class ProductBoard(Data):
         )
 
 
+class LocatedProductBoard(ProductBoard):
+    location: str = Field(
+        min_length=1,
+        max_length=400,
+        description="Use the filming place requested in the brief, or choose one plausible setting for the demonstration. Describe the setting, surface and direction of light in the requested language.",
+    )
+    location_source: Literal["brief", "inferred"]
+
+
 class ProductCuts(Decisions):
     scenes: list[Decision] = Field(min_length=1, max_length=120)
 
 
 class ProductAd(ReferenceEdit):
+    @property
+    def uses_heygen_video(self):
+        return self.settings.get("product_video_model") == "heygen-video-1"
+
     def plan_shots(self):
         audio = self.read("narration.wav")
         words = [
@@ -127,6 +140,7 @@ class ProductAd(ReferenceEdit):
                 images.append((item["id"], frame))
         payload = {
             "brief": self.settings["brief"],
+            "title": self.video.title,
             "language": self.language,
             "duration_ms": self.state["reel_ms"],
             "words": [w.model_dump() for w in words],
@@ -143,7 +157,7 @@ class ProductAd(ReferenceEdit):
             try:
                 board = model_json(
                     self.job.model.generate_word_plan,
-                    ProductBoard,
+                    LocatedProductBoard if self.uses_heygen_video else ProductBoard,
                     payload["style"]["Правила стиля.md"],
                     payload,
                     [base64.b64encode(frame).decode() for _, frame in images],
@@ -157,6 +171,8 @@ class ProductAd(ReferenceEdit):
                 payload["correction"] = str(error)[:1000]
         if subtitles := self.settings.get("subtitles"):
             plan.subtitle_style = SubtitleStyle.model_validate(subtitles["style"])
+        if isinstance(board, LocatedProductBoard):
+            self.state["location"] = board.location
         self.state.update(
             stage="ugc_frame",
             index=0,
@@ -180,7 +196,8 @@ class ProductAd(ReferenceEdit):
             if self.job.model is None:
                 raise ProductionError(self.job.missing_model_error)
             return self.plan_shots()
-        board = ProductBoard.model_validate_json(self.read("storyboard.json"))
+        schema = LocatedProductBoard if self.uses_heygen_video else ProductBoard
+        board = schema.model_validate_json(self.read("storyboard.json"))
         index = self.state["index"]
         shot = board.scenes[index]
         prefix = f"ugc-{index + 1:02d}"
@@ -201,10 +218,13 @@ class ProductAd(ReferenceEdit):
             if index:
                 roles.append("setting_light_and_wardrobe")
             roles.extend("product_packaging" for _ in photos)
-            prompt = json.dumps(
-                {"image_roles": roles, "opening_frame": shot.opening},
-                ensure_ascii=False,
-            )
+            framing = {"image_roles": roles, "opening_frame": shot.opening}
+            if isinstance(board, LocatedProductBoard):
+                framing["filming_location"] = board.location
+                framing["portrait_use"] = (
+                    "Use the portrait for identity. Set the scene in filming_location."
+                )
+            prompt = json.dumps(framing, ensure_ascii=False)
             operation = self.job.frames.submit(prompt, refs)
         elif stage == "ugc_video":
             timeline = json.loads(self.read("edit-plan.json"))
@@ -214,12 +234,12 @@ class ProductAd(ReferenceEdit):
             spoken = " ".join(
                 timeline["words"][i]["text"] for i in scene["source_word_ids"]
             )
+            image_roles = ["opening_frame"]
+            if not self.uses_heygen_video:
+                image_roles.extend("product_packaging" for _ in photos)
             prompt = json.dumps(
                 {
-                    "image_roles": [
-                        "opening_frame",
-                        *("product_packaging" for _ in photos),
-                    ],
+                    "image_roles": image_roles,
                     "action": shot.movement,
                     "result_at_seconds": round(offset, 2),
                     "spoken_cue": cue["text"],
@@ -228,13 +248,24 @@ class ProductAd(ReferenceEdit):
                 },
                 ensure_ascii=False,
             )
-            if len(prompt) > 2000:
+            if self.uses_heygen_video:
+                key = str(
+                    uuid5(
+                        self.video.id,
+                        prefix + "-video-" + self.state.get("video_retry", ""),
+                    )
+                )
+                operation = self.job.clips.submit(
+                    prompt, self.read(prefix + ".png"), key
+                )
+            elif len(prompt) > 2000:
                 raise ValueError("Veo shot prompt exceeds 2000 characters")
-            operation = self.job.product_clips.submit_shot(
-                prompt,
-                self.read(prefix + ".png"),
-                [self.preview(photo, formats[photo]) for photo in photos],
-            )
+            else:
+                operation = self.job.product_clips.submit_shot(
+                    prompt,
+                    self.read(prefix + ".png"),
+                    [self.preview(photo, formats[photo]) for photo in photos],
+                )
         elif stage == "ugc_sync":
             scene = json.loads(self.read("edit-plan.json"))["scenes"][index]
             excerpt = self.job.editor.narration_excerpt(
@@ -250,7 +281,9 @@ class ProductAd(ReferenceEdit):
         else:
             providers = {
                 "ugc_collect_frame": self.job.frames,
-                "ugc_collect_video": self.job.product_clips,
+                "ugc_collect_video": self.job.clips
+                if self.uses_heygen_video
+                else self.job.product_clips,
                 "ugc_collect_sync": self.job.precision,
             }
             provider = providers[stage]

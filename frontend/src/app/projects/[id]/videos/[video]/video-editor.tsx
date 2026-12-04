@@ -48,6 +48,7 @@ export function VideoEditor({
     original && fileCodes[original.node_id] &&
     `/files/${fileCodes[original.node_id]}/${original.version}`;
   const production = item.settings.production;
+  const productModel = item.settings.product_video_model === "heygen-video-1" ? "HeyGen Video 1" : "Veo 3.1 Fast";
   const files = production?.files ?? {};
   const fileUrl = (node: string) => fileCodes[node] ? `/files/${fileCodes[node]}/1` : undefined;
   const final = files["final.mp4"];
@@ -83,8 +84,8 @@ export function VideoEditor({
     ugc_plan: t("Раскадровка рекламы", "Planning the product ad"),
     ugc_frame: t("Стартовый кадр", "Creating the opening frame"),
     ugc_collect_frame: t("Получение стартового кадра", "Retrieving the opening frame"),
-    ugc_video: t("Сцена товара · Veo", "Product shot · Veo"),
-    ugc_collect_video: t("Получение сцены · Veo", "Retrieving the Veo shot"),
+    ugc_video: t(`Сцена товара · ${productModel}`, `Product shot · ${productModel}`),
+    ugc_collect_video: t(`Получение сцены · ${productModel}`, `Retrieving shot · ${productModel}`),
     ugc_sync: t("Синхронизация губ · HeyGen", "Lip sync · HeyGen"),
     ugc_collect_sync: t("Получение синхронизации губ", "Retrieving the lip-synced shot"),
     reference_presenter: t("Четыре появления ведущего", "Generating four presenter appearances"),
@@ -306,7 +307,8 @@ export function VideoEditor({
         ) : approval ? (
           <div className={workPanel + " grid gap-4"}>
             <h2 className="text-xl font-bold">{t("Проверка монтажного черновика", "Review your edit preview")}</h2>
-            <p>{item.settings.montage_slug === "product-ugc" ? t("Проверьте товары, кадры и титры. После утверждения Veo создаст видео, а HeyGen синхронизирует губы в сценах с видимой речью.", "Review the products, frames and captions. Approval starts Veo video generation and HeyGen lip sync for visible speech.") : t("Проверьте ритм, цифры и субтитры в плеере. Для каждого из четырёх фрагментов оплачиваются генерация ведущего и отдельная синхронизация губ по озвучке.", "Check the pacing, numbers and captions in the player. Each of the four clips has two billable steps: presenter generation and lip sync against the narration.")}</p>
+            {production?.location && <p><strong>{t("Место съёмки", "Filming location")}</strong> · {production.location}</p>}
+            <p>{item.settings.montage_slug === "product-ugc" ? t(`Проверьте локацию, товары и титры. После утверждения ${productModel} создаст видеосцены, а HeyGen Precision синхронизирует губы в кадрах с речью.`, `Review the setting, products and captions. Approval starts ${productModel} generation and HeyGen Precision lip sync for visible speech.`) : t("Проверьте ритм, цифры и субтитры в плеере. Для каждого из четырёх фрагментов оплачиваются генерация ведущего и отдельная синхронизация губ по озвучке.", "Check the pacing, numbers and captions in the player. Each of the four clips has two billable steps: presenter generation and lip sync against the narration.")}</p>
             <button className={primaryButton} disabled={pending} onClick={() => act("assemble")}>
               {item.settings.montage_slug === "product-ugc" ? t("Утвердить и сгенерировать рекламу · платно", "Approve and generate ad · paid") : t("Утвердить и заказать ведущего · платно", "Approve and order presenter clips · paid")}
             </button>
