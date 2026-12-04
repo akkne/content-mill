@@ -41,6 +41,17 @@ class KnowledgeNode:
     music_start_ms: int | None = None
 
 
+def product_root_ids(nodes: list[KnowledgeNode]) -> set[UUID]:
+    brands = {n.id for n in nodes if n.parent_id is None and n.name == "Бренд"}
+    return {
+        n.id
+        for n in nodes
+        if n.kind == "folder"
+        and n.parent_id in brands
+        and n.name in {"Продукты", "Товары"}
+    }
+
+
 @dataclass(frozen=True)
 class DocumentVersion:
     id: UUID

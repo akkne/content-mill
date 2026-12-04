@@ -774,6 +774,46 @@ def test_project_creation_rolls_back_partial_prompt_set(login, monkeypatch):
         assert client.get("/api/v1/projects").json()["items"] == []
 
 
+def test_product_card_enters_video_picker_and_preserves_ownership(login):
+    owner, other = login(), login()
+    with TestClient(app, headers=owner) as client:
+        project = client.post("/api/v1/projects", json={"name": "Products"}).json()[
+            "id"
+        ]
+        base = f"/api/v1/projects/{project}"
+        nodes = client.get(base + "/nodes/tree").json()["items"]
+        root = next(n for n in nodes if n["name"] == "Товары")
+        endpoint = base + "/nodes/products"
+        body = {"parent_id": root["id"], "name": "Bottle", "description": "Blue bottle"}
+        assert client.post(endpoint, headers=other, json=body).status_code == 404
+        assert (
+            client.post(
+                endpoint, json=body | {"parent_id": root["parent_id"]}
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(endpoint, json=body | {"description": " "}).status_code == 422
+        )
+        response = client.post(endpoint, json=body)
+        assert response.status_code == 201
+        folder, description, photos = (
+            response.json()[key] for key in ("folder", "description", "photos")
+        )
+        assert folder["parent_id"] == root["id"]
+        assert photos["parent_id"] == description["parent_id"] == folder["id"]
+        assert photos["folder_role"] == "photos"
+        content = client.get(base + f"/nodes/{description['id']}/content").json()
+        assert content["version"] == 1 and content["content"] == "Blue bottle"
+        options = client.get(base + "/videos/options").json()["knowledge_products"]
+        assert (
+            len(options) == 1
+            and options[0]["id"] == folder["id"]
+            and len(options[0]["versions"]) == 1
+        )
+        assert client.post(endpoint, json=body | {"name": "bottle"}).status_code == 409
+
+
 def test_starter_folders_and_reusable_voice(login, video_model):
     owner = login()
     with TestClient(app, headers=owner) as client:

@@ -85,3 +85,22 @@ export async function changeKnowledgeNode(
     return { error: t("Сервер недоступен. Повторите попытку позже.", "Server unavailable. Try again later.") };
   }
 }
+
+export type ProductCard = { folder: KnowledgeNode; description: KnowledgeNode; photos: KnowledgeNode };
+
+export async function createProduct(project: string, parent: string, name: string, description: string) {
+  const t = await getTranslator();
+  try {
+    const response = await projectRequest(`/api/v1/projects/${encodeURIComponent(project)}/nodes/products`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ parent_id: parent, name, description }),
+    });
+    if (response.status === 409) return { error: t("Товар с таким названием уже есть.", "A product with this name already exists.") };
+    if (response.status === 422) return { error: t("Проверьте название, описание и папку товара.", "Check the product name, description and folder.") };
+    if (response.ok) return { card: await response.json() as ProductCard };
+  } catch {
+    return { error: t("Нет связи с сервером. Проверьте соединение.", "Cannot reach the server. Check your connection.") };
+  }
+  return { error: t("Не удалось создать товар.", "Could not create the product.") };
+}
