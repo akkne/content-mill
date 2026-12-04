@@ -88,6 +88,9 @@ class Video:
             self.status == "failed"
             and state.get("stage")
             in {
+                "ugc_frame",
+                "ugc_video",
+                "ugc_sync",
                 "reference_office",
                 "reference_presenter",
                 "reference_precision",
@@ -108,6 +111,13 @@ class Video:
         state = self.settings.get("production")
         if state and self.status in ("generating", "failed", "stopped"):
             stage = state["stage"]
+            if stage.startswith("ugc_"):
+                if stage == "ugc_plan":
+                    return 22
+                frame = stage.endswith("frame")
+                return (25 if frame else 45) + (12 if frame else 48) * state.get(
+                    "index", 0
+                ) // max(1, state.get("shot_count", 1))
             overlays = self.settings.get("generated_overlays")
             if self.settings.get("edit_profile") and stage.startswith("reference_"):
                 return {

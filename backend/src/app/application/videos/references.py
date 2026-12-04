@@ -26,6 +26,8 @@ class ReferenceNotes(BaseModel):
 
 
 def planning_stage(settings: dict) -> str:
+    if settings.get("montage_slug") == "product-ugc":
+        return "ugc_plan"
     if settings.get("edit_profile") == "edit":
         return "reference_plan"
     if visual_references(settings):

@@ -18,7 +18,7 @@ from app.application.videos.reel_media import Word
 from app.domain.subtitles import SubtitleStyle
 
 FPS = 30
-Profile = Literal["edit", "numbers", "story"]
+Profile = Literal["edit", "numbers", "story", "product-ugc"]
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=110)
 ]
@@ -414,6 +414,16 @@ class ReferencePlan(Data):
             cursor = scene.end_frame
         if cursor != self.frames or not self.scenes:
             raise ValueError("Cover the entire master")
+        if self.profile == "product-ugc":
+            if face_count != len(self.scenes) or any(
+                s.end_frame - s.start_frame > 8 * FPS
+                or s.result_word not in s.source_word_ids
+                for s in self.scenes
+            ):
+                raise ValueError(
+                    "Use full-screen video shots up to eight seconds with the result word inside each shot"
+                )
+            return self
         if self.template_version == 2 and self.detail_style and not face_count:
             # Archived voice-only effect studies predate presenter-led Focus orders.
             return self

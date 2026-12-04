@@ -146,6 +146,7 @@ class ReferenceEdit:
             return pick_photo(self, plan)
         if (
             stage == "reference_draft"
+            and self.settings.get("montage_slug") != "product-ugc"
             and not self.settings.get("speaker_source_id")
             and self.state.get("face_indices", True)
             and "office" not in self.state
@@ -234,6 +235,7 @@ class ReferenceEdit:
                 else {}
             ),
             "product_photo_id": self.settings.get("product_photo_id"),
+            "selected_products": self.settings.get("selected_products", []),
             "editorial_context": (
                 planner["context"]
                 if planner
@@ -571,7 +573,17 @@ class ReferenceEdit:
         if photo := self.state.get("office", {}).get("photo"):
             images["presenter-office"] = self.asset(photo)
         faces = {}
-        if source := self.settings.get("speaker_source_id"):
+        source = self.settings.get("speaker_source_id")
+        if plan.profile == "product-ugc":
+            shots = json.loads(self.read("storyboard.json"))["scenes"]
+            for i, shot in enumerate(shots):
+                prefix = f"ugc-{i + 1:02d}"
+                if draft:
+                    images[f"ugc-opening-{i}"] = self.read(prefix + ".png")
+                else:
+                    ext = "-synced.mp4" if shot["visible_speech"] else ".mp4"
+                    faces[str(i)] = (self.read(prefix + ext), 0)
+        elif source:
             recording = self.asset(source)
             faces = {
                 str(i): (recording, round(s.start_frame * 1000 / 30))
@@ -604,8 +616,9 @@ class ReferenceEdit:
                 for index, cue in fallbacks.items()
             ]
         if draft:
-            self.state["stage"] = "reference_final" if source else "reference_approve"
-            if not source:
+            approve = not source or plan.profile == "product-ugc"
+            self.state["stage"] = "reference_approve" if approve else "reference_final"
+            if approve:
                 self.video.status = "draft"
             return [
                 ("edit-draft.mp4", "video", "video/mp4", film),
@@ -631,6 +644,10 @@ class ReferenceEdit:
                 "local_render": 0,
             },
         )
+        if plan.profile == "product-ugc":
+            report["generated_video_model"] = "google/veo3_fast"
+            report["new_lipsync_orders"] = sum(s["visible_speech"] for s in shots)
+            report["costs"]["HeyGen"] = None if report["new_lipsync_orders"] else 0
         sheets = (
             self.job.reference_renderer.phone_review(film, plan)
             if plan.detail_style

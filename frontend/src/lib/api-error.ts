@@ -1,6 +1,11 @@
 import type { Translate } from "./interface-language";
 
 const messages: Record<string, string> = {
+  "Выберите товары из базы знаний текущего проекта.": "Select products from this project's knowledge base.",
+  "Выберите хотя бы один товар из базы знаний.": "Select at least one product from the knowledge base.",
+  "Для рекламы выберите фото в папке товара.": "For a product ad, select photos in the product folder.",
+  "Выберите не более 100 файлов для ролика.": "Select up to 100 files for the video.",
+  "Выберите портрет ведущего или запись.": "Select a presenter portrait or recording.",
   "Выберите трек из личной библиотеки.": "Choose a track from your personal library.",
   "Трек изменился. Выберите его снова.": "The track has changed. Select it again.",
   "Выберите MP3-файл.": "Choose an MP3 file.",

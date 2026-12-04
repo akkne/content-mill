@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
+from app.application.videos.product_ad import ProductMix
 from app.application.videos.storyboard import FocusScreenTime, ScreenTime
 from app.domain.video import EDITING_STYLES
 from app.editing_resources import RUNTIME_KEYS
@@ -154,7 +155,11 @@ def publish(store, folder, previous):
         if any(not r["path"].startswith(f"styles/{slug}/") for r in style["documents"]):
             raise ValueError(f"У стиля {slug} должны быть собственные инструкции")
         planner = style["planner"]
-        schemas = {"storyboard": ScreenTime, "detail": FocusScreenTime}
+        schemas = {
+            "storyboard": ScreenTime,
+            "detail": FocusScreenTime,
+            "product-ugc": ProductMix,
+        }
         schemas[planner["schema"]].model_validate(
             planner["context"]["default_screen_time_percent"]
         )
